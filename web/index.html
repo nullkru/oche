@@ -334,19 +334,22 @@ async function saveMatch(){
     Oche.emit('match:saved',{game:id,match:m});return;
   }
   const m={t:Date.now(),game:G.type,ps:G.ps.map(p=>p.id),win:G.winners.map(i=>G.ps[i].id),st:{}};
-  G.ps.forEach(p=>{let v=null,k='';
-    let more=null;
+  G.ps.forEach((p,pi)=>{let v=null,k='';
+    let more=null;const won=G.winners.includes(pi);
     if(G.type==='x01'){if(p.nd){v=+(p.pts/p.nd*3).toFixed(1);k='avg';more={};if(p.bl)more['leg'+G.o.start]=p.bl;if(p.bc)more.co=p.bc;if(p.x?.best)more.ht=p.x.best}}
-    else if(G.type==='golf'){v=sum(p.h);k='golf'+GAMES.golf.nh(G)}
-    else if(G.type==='high'){v=p.s;k='high'+G.o.rounds}
+    else if(G.type==='cricket'){if(p.nd){v=+((p.ok||0)/p.nd*3).toFixed(2);k='mpr';more={};if(won)more.crd=p.nd;if(p.x?.bm)more.bm=p.x.bm}}
+    else if(G.type==='clock'){if(p.nd){v=Math.round((p.ok||0)/p.nd*100);k='clq';if(won&&G.o.hit==='Alles'&&G.o.skip==='Nein')more={['cld'+(G.o.bull==='Ja'?'b':'')]:p.nd}}}
+    else if(G.type==='killer'){if(p.nd){v=Math.round((p.ok||0)/p.nd*100);k='kq'}}
+    else if(G.type==='golf'){v=sum(p.h);k='golf'+GAMES.golf.nh(G);const h1=p.h.filter(h=>h===1).length;if(h1)more={hio:h1}}
+    else if(G.type==='high'){v=p.s;k='high'+G.o.rounds;if(p.x?.best)more={hiht:p.x.best}}
     else if(G.type==='shanghai'){v=p.s;k='sh'+G.o.rounds}
     else if(G.type==='halve'){v=p.s;k='halve'}
-    else if(G.type==='zehn'){if(p.done){v=p.fin;k='zehn'}}
+    else if(G.type==='zehn'){if(p.done){v=p.fin;k='zehn'}if(p.nd)more={zq:Math.round((p.ok||0)/p.nd*100)}}
     else if(G.type==='bob27'){v=p.s;k='b27'}
     else if(G.type==='dbl'){if(p.done){v=p.fin;k='dbl'}}
     else if(G.type==='c121'){if(p.best){v=p.best;k='c121'}}
     else if(G.type==='sc'){if(p.nd){v=+(p.s/p.nd*3).toFixed(1);k='sc'}}
-    if(v!==null)m.st[p.id]=more&&Object.keys(more).length?{k,v,more}:{k,v}});
+    if(v!==null)m.st[p.id]=more&&Object.keys(more).length?{k,v,more}:{k,v};else if(more)m.st[p.id]={more}});
   if(db){try{await db.doc('matches/'+id).set(m)}catch(e){}}
   else{matches.push({id,...m});LS.set('oche.matches',matches)}
   Oche.emit('match:saved',{game:id,match:m});
@@ -475,12 +478,12 @@ function pstats(p){
   const best={};
   const put=(k,v)=>{if(typeof v==='number'&&(!(k in best)||(lowBest(k)?v<best[k]:v>best[k])))best[k]=v};
   ms.forEach(m=>{const x=m.st?.[p.id];if(!x)return;put(x.k,x.v);Object.entries(x.more||{}).forEach(([k,v])=>put(k,v))});
-  const ord=k=>k==='avg'?0:k.startsWith('leg')?1:k==='co'?2:k==='ht'?3:9;
+  const ord=k=>k==='avg'?0:k.startsWith('leg')?1:k==='co'?2:k==='ht'?3:k==='mpr'?4:k==='crd'?5:k==='bm'?6:9;
   const sorted=Object.fromEntries(Object.entries(best).sort((a,b)=>ord(a[0])-ord(b[0])));
   return {ms,by,N,W,best:sorted};
 }
-const lowBest=k=>String(k).startsWith('golf')||String(k).startsWith('leg')||k==='zehn'||k==='dbl';
-const bestLabel=k=>k==='avg'?'X01 höchster Ø (Spiel)':k==='co'?'X01 höchster Checkout':k==='ht'?'X01 höchste Aufnahme':k.startsWith('leg')?'X01 bestes Leg '+k.slice(3)+' (Darts)':k==='b27'?"Bob's 27 Punkte":k==='dbl'?'Doubles-Jagd wenigste Darts':k==='c121'?'Checkout höchstes Finish':k==='sc'?'Scoring Ø pro Aufnahme':k==='zehn'?'10erlä wenigste Darts':k==='halve'?'Halve-It Punkte':k.startsWith('golf')?'Golf '+(+k.slice(4))+' Löcher':k.startsWith('high')?'High Score '+(+k.slice(4))+' Runden':'Shanghai '+(+k.slice(2))+' Runden';
+const lowBest=k=>String(k).startsWith('golf')||String(k).startsWith('leg')||String(k).startsWith('cld')||k==='crd'||k==='zehn'||k==='dbl';
+const bestLabel=k=>k==='mpr'?'Cricket bester Ø Marks/Runde':k==='crd'?'Cricket Sieg mit wenigsten Darts':k==='bm'?'Cricket meiste Marks in einer Aufnahme':k==='clq'?'Around the Clock beste Trefferquote %':k.startsWith('cld')?'Around the Clock wenigste Darts'+(k==='cldb'?' (mit Bull)':''):k==='kq'?'Killer beste Double-Quote %':k==='hio'?'Golf meiste Hole in ones':k==='hiht'?'High Score höchste Aufnahme':k==='zq'?'10erlä beste Trefferquote %':k==='avg'?'X01 höchster Ø (Spiel)':k==='co'?'X01 höchster Checkout':k==='ht'?'X01 höchste Aufnahme':k.startsWith('leg')?'X01 bestes Leg '+k.slice(3)+' (Darts)':k==='b27'?"Bob's 27 Punkte":k==='dbl'?'Doubles-Jagd wenigste Darts':k==='c121'?'Checkout höchstes Finish':k==='sc'?'Scoring Ø pro Aufnahme':k==='zehn'?'10erlä wenigste Darts':k==='halve'?'Halve-It Punkte':k.startsWith('golf')?'Golf '+(+k.slice(4))+' Löcher':k.startsWith('high')?'High Score '+(+k.slice(4))+' Runden':'Shanghai '+(+k.slice(2))+' Runden';
 const isAdm=()=>!db||!!meInfo?.admin; // Statistik anpassen / Spiele löschen nur für Admins
 const pct=(w,n)=>n?Math.round(w/n*100)+' %':'–';
 async function savePlayer(p){
@@ -517,8 +520,8 @@ function statView(){
     <h3>Foto</h3><div class="row">${av({name:E.name,color:E.color,photo:E.photo},'xl')}<button data-a="pphoto">Foto wählen</button>${E.photo?'<button class="danger" data-a="pphotodel">Entfernen</button>':''}</div>
     <h3>Farbe</h3><div class="chips">${COLORS.map(c=>`<button class="swatch${E.color===c?' sel':''}" data-a="color" data-v="${c}" style="background:${c}" aria-label="Farbe ${c}"></button>`).join('')}</div>
     ${A?'<div><button class="danger" data-a="reset">Statistik auf 0 setzen</button></div>':'<small class="muted">Spiele und Siege anpassen kann nur ein Admin.</small>'}</div>`
-  :`<div class="box"><h3>Bestwerte</h3>${Object.keys(S.best).length?`<div class="bests">${Object.entries(S.best).map(([k,v])=>`<div><b>${esc(v)}</b><small>${esc(bestLabel(k))}</small></div>`).join('')}</div>`:'<p class="muted" style="margin:0">Erscheinen nach dem nächsten fertigen X01, 10erlä, Golf, Halve-It, Shanghai oder High Score.</p>'}</div>
-  <div class="box"><h3>Letzte Spiele</h3>${S.ms.length?S.ms.slice(0,30).map(m=>{const x=m.st?.[p.id];return `<div class="pl"><span style="min-width:0;margin-right:auto"><b>${GAMES[m.game]?.name||'Spiel'}</b> · ${m.win?.includes(p.id)?'🏆 Sieg':'Niederlage'}${x?' · '+esc(x.v):''}<br><small class="muted">${new Date(m.t).toLocaleDateString('de-CH')} · ${m.ps.map(id=>esc(players.find(q=>q.id===id)?.name||'gelöscht')).join(', ')}</small></span>${A?`<button class="danger" data-a="delmatch" data-v="${esc(m.id)}">Löschen</button>`:''}</div>`}).join(''):'<p class="muted" style="margin:0">Noch keine gespeicherten Spiele.</p>'}</div>`}`;
+  :`<div class="box"><h3>Bestwerte</h3>${Object.keys(S.best).length?`<div class="bests">${Object.entries(S.best).map(([k,v])=>`<div><b>${esc(v)}</b><small>${esc(bestLabel(k))}</small></div>`).join('')}</div>`:'<p class="muted" style="margin:0">Erscheinen nach dem nächsten fertigen Spiel.</p>'}</div>
+  <div class="box"><h3>Letzte Spiele</h3>${S.ms.length?S.ms.slice(0,30).map(m=>{const x=m.st?.[p.id];return `<div class="pl"><span style="min-width:0;margin-right:auto"><b>${GAMES[m.game]?.name||'Spiel'}</b> · ${m.win?.includes(p.id)?'🏆 Sieg':'Niederlage'}${x&&x.v!=null?' · '+esc(x.v):''}<br><small class="muted">${new Date(m.t).toLocaleDateString('de-CH')} · ${m.ps.map(id=>esc(players.find(q=>q.id===id)?.name||'gelöscht')).join(', ')}</small></span>${A?`<button class="danger" data-a="delmatch" data-v="${esc(m.id)}">Löschen</button>`:''}</div>`}).join(''):'<p class="muted" style="margin:0">Noch keine gespeicherten Spiele.</p>'}</div>`}`;
 }
 
 /* ---------- games ---------- */
@@ -957,6 +960,7 @@ const CROWN='<svg class="crown" viewBox="0 0 24 20" role="img" aria-label="führ
 function legWon(G,p){const ld=p.nd-(p.l0||0);p.bl=p.bl?Math.min(p.bl,ld):ld;p.bc=Math.max(p.bc||0,G.ts.s)}
 function track(d,total){
   const p=G.ps[G.cur],x=p.x||(p.x={T:0,D:0,miss:0,best:0,hio:0});
+  x.bm=Math.max(x.bm||0,(p.ok||0)-(G.ts.ok||0));
   if(d){if(d.m===3)x.T++;else if(d.m===2)x.D++;else if(!d.m)x.miss++}
   if(G.type==='x01'){if(!G.bad)x.best=Math.max(x.best,total??G.ts.s-p.s)}
   else x.best=Math.max(x.best,sum(G.darts.map(val)));
