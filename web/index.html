@@ -423,6 +423,7 @@ async function saveMatch(){
     else if(G.type==='cricket'){if(p.nd){v=+((p.ok||0)/p.nd*3).toFixed(2);k='mpr';more={};if(won)more.crd=p.nd;if(p.x?.bm)more.bm=p.x.bm}}
     else if(G.type==='clock'){if(p.nd){v=Math.round((p.ok||0)/p.nd*100);k='clq';if(won&&G.o.hit==='Alles'&&G.o.skip==='Nein')more={['cld'+(G.o.bull==='Ja'?'b':'')]:p.nd}}}
     else if(G.type==='killer'){if(p.nd){v=Math.round((p.ok||0)/p.nd*100);k='kq'}}
+    else if(G.type==='across'){if(p.done){v=p.fin;k='acr'+(G.o.bull==='Profi'?'':G.o.bull==='Light'?'l':'o')}}
     else if(G.type==='golf'){v=sum(p.h);k='golf'+GAMES.golf.nh(G);const h1=p.h.filter(h=>h===1).length;if(h1)more={hio:h1}}
     else if(G.type==='high'){v=p.s;k='high'+G.o.rounds;if(p.x?.best)more={hiht:p.x.best}}
     else if(G.type==='shanghai'){v=p.s;k='sh'+G.o.rounds}
@@ -563,7 +564,7 @@ function boot(){
 
 /* ---------- stats ---------- */
 // Reihenfolge = Reihenfolge im Menü
-const TYPES=['x01','cricket','zehn','golf','killer','halve','shanghai','clock','high'];
+const TYPES=['x01','cricket','zehn','golf','killer','halve','shanghai','clock','across','high'];
 const TRAIN=['bob27','c121','dbl','sc'];
 let statId=null, editing=null;
 function pstats(p){
@@ -579,10 +580,17 @@ function pstats(p){
   const sorted=Object.fromEntries(Object.entries(best).sort((a,b)=>ord(a[0])-ord(b[0])));
   return {ms,by,N,W,best:sorted};
 }
-const lowBest=k=>String(k).startsWith('golf')||String(k).startsWith('leg')||String(k).startsWith('cld')||k==='crd'||k==='zehn'||k==='dbl';
-const bestLabel=k=>k==='mpr'?'Cricket bester Ø Marks/Runde':k==='crd'?'Cricket Sieg mit wenigsten Darts':k==='bm'?'Cricket meiste Marks in einer Aufnahme':k==='clq'?'Around the Clock beste Trefferquote %':k.startsWith('cld')?'Around the Clock wenigste Darts'+(k==='cldb'?' (mit Bull)':''):k==='kq'?'Killer beste Double-Quote %':k==='hio'?'Golf meiste Hole in ones':k==='hiht'?'High Score höchste Aufnahme':k==='zq'?'10erlä beste Trefferquote %':k==='avg'?'X01 höchster Ø (Spiel)':k==='co'?'X01 höchster Checkout':k==='ht'?'X01 höchste Aufnahme':k.startsWith('leg')?'X01 bestes Leg '+k.slice(3)+' (Darts)':k==='b27'?"Bob's 27 Punkte":k==='dbl'?'Doubles-Jagd wenigste Darts':k==='c121'?'Checkout höchstes Finish':k==='sc'?'Scoring Ø pro Aufnahme':k==='zehn'?'10erlä wenigste Darts':k==='halve'?'Halve-It Punkte':k.startsWith('golf')?'Golf '+(+k.slice(4))+' Löcher':k.startsWith('high')?'High Score '+(+k.slice(4))+' Runden':'Shanghai '+(+k.slice(2))+' Runden';
+const lowBest=k=>String(k).startsWith('golf')||String(k).startsWith('leg')||String(k).startsWith('cld')||k==='crd'||k==='zehn'||k==='dbl'||String(k).startsWith('acr');
+const bestLabel=k=>k.startsWith('acr')?'Across the Clock wenigste Darts'+(k==='acrl'?' (Light)':k==='acro'?' (ohne Bull)':''):k==='mpr'?'Cricket bester Ø Marks/Runde':k==='crd'?'Cricket Sieg mit wenigsten Darts':k==='bm'?'Cricket meiste Marks in einer Aufnahme':k==='clq'?'Around the Clock beste Trefferquote %':k.startsWith('cld')?'Around the Clock wenigste Darts'+(k==='cldb'?' (mit Bull)':''):k==='kq'?'Killer beste Double-Quote %':k==='hio'?'Golf meiste Hole in ones':k==='hiht'?'High Score höchste Aufnahme':k==='zq'?'10erlä beste Trefferquote %':k==='avg'?'X01 höchster Ø (Spiel)':k==='co'?'X01 höchster Checkout':k==='ht'?'X01 höchste Aufnahme':k.startsWith('leg')?'X01 bestes Leg '+k.slice(3)+' (Darts)':k==='b27'?"Bob's 27 Punkte":k==='dbl'?'Doubles-Jagd wenigste Darts':k==='c121'?'Checkout höchstes Finish':k==='sc'?'Scoring Ø pro Aufnahme':k==='zehn'?'10erlä wenigste Darts':k==='halve'?'Halve-It Punkte':k.startsWith('golf')?'Golf '+(+k.slice(4))+' Löcher':k.startsWith('high')?'High Score '+(+k.slice(4))+' Runden':'Shanghai '+(+k.slice(2))+' Runden';
 const isAdm=()=>!db||!!meInfo?.admin; // Statistik anpassen / Spiele löschen nur für Admins
 const zDbl=G=>G.num===25?'Bull (50)':'D'+G.num; // 10erlä: Abschluss-Feld
+// Across the Clock: Beschriftung der Felder
+const acLab=t=>!t?'':t.n===25?(t.any?'Bull (25 oder 50)':t.m===2?'Bull (50)':'Single Bull (25)'):t.m===2?'D'+t.n:t.m===3?'T'+t.n:(t.r==='out'?'grosses '+t.n:'kleines '+t.n);
+const acShort=t=>t.n===25?(t.any?'B':t.m===2?'50':'25'):t.m===2?'D'+t.n:t.m===3?'T'+t.n:(t.r==='out'?'G'+t.n:'K'+t.n);
+function acPad(){const p=G.ps[G.cur],t=G.path[p.i],off=G.over||G.darts.length>=3||!t?'disabled':'';
+  const v=t?(t.n===25&&t.any?'25,1,out':t.n+','+t.m+','+(t.r||(t.m===2?'D':t.m===3?'T':'out'))):'';
+  const nx=t&&G.path[p.i+1];
+  return `<div class="big1"><div class="bt">Ziel: <b>${acLab(t)}</b>${nx?` <small class="muted">danach ${esc(acLab(nx))}</small>`:''}</div><button class="m${t?.m||2}" data-a="hit" data-v="${v}" ${off}>${t?esc(acLab(t)):''}<small>Treffer</small></button><button class="m0" data-a="hit" data-v="0,0,miss" ${off}>Daneben<small>Dart verfehlt</small></button></div>`}
 const pct=(w,n)=>n?Math.round(w/n*100)+' %':'–';
 async function savePlayer(p){
   if(db){const {id,...d}=p;try{await db.doc('players/'+id).set(d)}catch(e){alertBox('Speichern hat nicht geklappt.');return false}}
@@ -683,6 +691,26 @@ cricket:{name:'Cricket',k:'15–20 + BULL',desc:'Zahlen schliessen und punkten.'
   info:G=>['Runde '+G.round,G.o.mode],
   targets:G=>[15,16,17,18,19,20,25].filter(n=>G.ps.some(q=>q.k[n]<3)), big:(p,G)=>G.o.mode==='Ohne Punkte'?'':p.s,
   sub:(G,p)=>'<div class="marks">'+[20,19,18,17,16,15,25].map(n=>`<span class="${G.ps.every(q=>q.k[n]>=3)?'dead':p.k[n]>=3?'cl':p.k[n]?'hit':''}">${n===25?'B':n}<i>${['','╱','╳','⊗'][p.k[n]]}</i></span>`).join('')+'</div>'},
+across:{name:'Across the Clock',reOpts:['a','b'],k:'DOUBLE ÜBER BULL ZUM DOUBLE',desc:'Von einer Zahl Feld für Feld über das Bull zum Double der zweiten Zahl.',
+  help:["Start und Ziel: fest wählen oder «Zufall». Bei Zufall werden zwei verschiedene Zahlen ausgelost.","Bull «Profi»: Single Bull (25), Bull (50), dann wieder Single Bull. «Light»: ein beliebiger Bull-Treffer reicht. «Ohne Bull»: vom kleinen Feld der Startzahl direkt zum kleinen Feld der Zielzahl.","In der Feld-Leiste heisst G = grosses Feld (aussen, zwischen Triple und Double), K = kleines Feld (innen, zwischen Bull und Triple).", "Jeder Treffer auf das aktuelle Feld bringt dich ein Feld weiter. Mit einer Aufnahme kannst du also bis zu 3 Felder schaffen.","Spielende «Runde fertig spielen»: ist jemand durch, dürfen die anderen die Runde noch fertig werfen. Dann gewinnt, wer am wenigsten Darts gebraucht hat. «Erster gewinnt»: wer zuerst durch ist, gewinnt sofort."],
+  rules:'Beispiel 9 → 17: Double 9, grosses Feld 9 (aussen), Triple 9, kleines Feld 9 (innen), Single Bull, Bull, Single Bull, kleines Feld 17, Triple 17, grosses Feld 17 und zum Schluss Double 17. Jeder wirft 3 Darts, dann ist der Nächste dran. Wer mit den wenigsten Darts durch ist, gewinnt.',
+  opts:[['a','Start',['Zufall',...Array.from({length:20},(_,i)=>i+1)],'Zufall'],['b','Ziel',['Zufall',...Array.from({length:20},(_,i)=>i+1)],'Zufall'],['bull','Bull',['Profi','Light','Ohne Bull'],'Profi'],['end','Spielende',['Runde fertig spielen','Erster gewinnt'],'Runde fertig spielen']],
+  init(G){const rnd=()=>1+(Math.random()*20|0);let a=G.o.a==='Zufall'?rnd():+G.o.a,b=G.o.b==='Zufall'?rnd():+G.o.b;
+    while(a===b&&(G.o.a==='Zufall'||G.o.b==='Zufall')){if(G.o.b==='Zufall')b=rnd();else a=rnd()}
+    G.a=a;G.b=b;
+    const bull=G.o.bull==='Light'?[{n:25,any:1}]:G.o.bull==='Ohne Bull'?[]:[{n:25,m:1},{n:25,m:2},{n:25,m:1}];
+    G.path=[{n:a,m:2},{n:a,m:1,r:'out'},{n:a,m:3},{n:a,m:1,r:'in'},...bull,{n:b,m:1,r:'in'},{n:b,m:3},{n:b,m:1,r:'out'},{n:b,m:2}];
+    G.ps.forEach(p=>{p.i=0;p.done=false;p.fin=0})},
+  hit(t,d){return !!t&&d.n===t.n&&(t.any?d.m>0:d.m===t.m&&(!t.r||(d.r||'out')===t.r))},
+  dart(G,p,d){if(p.done)return;const t=G.path[p.i];if(!this.hit(t,d))return;p.i++;
+    if(p.i>=G.path.length){p.done=true;p.fin=(p.nd||0)+1;G.over=true;G.msg=p.name+' ist durch: '+p.fin+' Darts';
+      if(G.o.end==='Erster gewinnt')G.winners=[G.cur]}else G.msg='Weiter: '+acLab(G.path[p.i])},
+  next(G){const done=G.ps.filter(q=>q.done),rest=G.ps.slice(G.cur+1).some(q=>!q.done);
+    if(done.length===G.ps.length||(done.length&&!rest)){const b=Math.min(...done.map(q=>q.fin));G.winners=G.ps.flatMap((q,i)=>q.done&&q.fin===b?[i]:[])}},
+  info(G){const p=G.ps[G.cur];return [p.done?'Durch':'Ziel: '+acLab(G.path[p.i]),G.a+' → '+G.b+' · '+G.o.bull]},
+  targets:G=>{const t=G.path[G.ps[G.cur].i];return t?[t.n]:null}, alive:p=>!p.done,
+  extra(G){const p=G.ps[G.cur];return '<div class="box"><div class="tgs">'+G.path.map((t,i)=>`<span class="${i===p.i?'now':i<p.i?'done':''}">${acShort(t)}</span>`).join('')+'</div></div>'},
+  big:(p,G)=>p.done?'✓':p.i+'/'+G.path.length, sub:(G,p)=>p.done?'Durch mit '+p.fin+' Darts':'Ziel '+acLab(G.path[p.i])},
 clock:{name:'Around the Clock',k:'1 BIS 20',desc:'Alle Zahlen der Reihe nach treffen.',
   help:["Gültig «Alles»: Single, Double und Triple der Zielzahl zählen. «Nur Double» bzw. «Nur Triple»: nur dieser Ring zählt (bei Bull reicht dann 50).", "Double/Triple überspringt: nur mit «Alles». Ein Double rückt 2 Zahlen vor, ein Triple 3.", "Bull am Schluss: nach der 20 musst du noch Bull treffen."],
   rules:'Triff die 1, dann die 2 und so weiter bis 20 (und auf Wunsch Bull). Wer zuerst durch ist, gewinnt. Mit „Überspringen“ rückt ein Double 2 und ein Triple 3 Felder vor.',
@@ -719,11 +747,11 @@ killer:{name:'Killer',k:'AB 2 SPIELERN',desc:'Werde Killer und nimm den anderen 
   info(G){if(G.pick!=null)return ['Zahlen auslosen',esc(G.ps[G.pick].name)+' wirft mit der falschen Hand'];const p=G.ps[G.cur];return [p.kill?'Jagd frei':'Ziel: '+(p.num===25?'Bull (50)':'D'+p.num),p.kill?'Triff die Doubles der Gegner':G.o.become==='Eigene Zahl'?'Triff deine Zahl':'Triff dein Double']},
   targets:G=>{if(G.pick!=null)return null;const p=G.ps[G.cur];return p.kill?G.ps.filter(q=>q.l>0&&q!==p).map(q=>q.num):[p.num]},
   alive:p=>p.l>0, big:p=>p.l?'♥'.repeat(Math.min(p.l,3))+(p.l>3?'+'+(p.l-3):''):'✕', sub:(G,p)=>(p.num===25?'Bull':'Zahl '+(p.num||'?'))+(p.kill?' · Killer':'')},
-zehn:{name:'10erlä',k:'8 PUNKTE + DOUBLE',desc:'Auf 8 Punkte kommen, dann mit dem Double raus. Wenigste Darts gewinnt.',
-  help:["Zahl: wird ausgelost oder fest gewählt und gilt für alle. «Zufall mit Bull» kann auch Bull auslosen, «Bull» spielt immer auf Bull.", "Bei Bull: Single Bull (25) = 1 Punkt, Bull (50) = 2 Punkte. Ab 8 Punkten machst du mit Bull (50) fertig.", "Spielende «Runde fertig spielen»: ist jemand fertig, dürfen die anderen die Runde noch zu Ende werfen. Dann gewinnt, wer am wenigsten Darts gebraucht hat. «Alle fertig»: es wird gespielt, bis alle fertig sind.", "Ein Double, das dich erst auf 8 oder mehr bringt, beendet noch nicht. Erst ein Double ab 8 Punkten macht dich fertig."],
+zehn:{name:'10erlä',reOpts:['num'],k:'8 PUNKTE + DOUBLE',desc:'Auf 8 Punkte kommen, dann mit dem Double raus. Wenigste Darts gewinnt.',
+  help:["Zahl: wird ausgelost oder fest gewählt und gilt für alle. Bei «Zufall» kann auch Bull ausgelost werden.", "Bei Bull: Single Bull (25) = 1 Punkt, Bull (50) = 2 Punkte. Ab 8 Punkten machst du mit Bull (50) fertig.", "Spielende «Runde fertig spielen»: ist jemand fertig, dürfen die anderen die Runde noch zu Ende werfen. Dann gewinnt, wer am wenigsten Darts gebraucht hat. «Alle fertig»: es wird gespielt, bis alle fertig sind.", "Ein Double, das dich erst auf 8 oder mehr bringt, beendet noch nicht. Erst ein Double ab 8 Punkten macht dich fertig."],
   rules:'Zu Beginn wird eine Zahl ausgelost oder gewählt. Nur diese Zahl zählt: Single = 1 Punkt, Double = 2, Triple = 3. Sobald du mindestens 8 Punkte hast, ist nur noch das Double der Zahl offen. Triffst du es, bist du fertig. Wer mit den wenigsten Darts fertig ist, gewinnt. Bei „Runde fertig spielen“ endet das Spiel, sobald nach dem ersten Fertigen alle gleich oft dran waren.',
-  opts:[['num','Zahl',['Zufall','Zufall mit Bull',...Array.from({length:20},(_,i)=>i+1),'Bull'],'Zufall'],['end','Spielende',['Runde fertig spielen','Alle fertig'],'Runde fertig spielen']],
-  init(G){const o=G.o.num;G.num=o==='Zufall'?1+(Math.random()*20|0):o==='Zufall mit Bull'?[...Array.from({length:20},(_,i)=>i+1),25][Math.random()*21|0]:o==='Bull'?25:+o;G.ps.forEach(p=>{p.s=0;p.done=false;p.fin=0})},
+  opts:[['num','Zahl',['Zufall',...Array.from({length:20},(_,i)=>i+1),'Bull'],'Zufall'],['end','Spielende',['Runde fertig spielen','Alle fertig'],'Runde fertig spielen']],
+  init(G){const o=G.o.num;G.num=o==='Zufall'?[...Array.from({length:20},(_,i)=>i+1),25][Math.random()*21|0]:o==='Bull'?25:+o;G.ps.forEach(p=>{p.s=0;p.done=false;p.fin=0})},
   dart(G,p,d){if(d.n!==G.num||!d.m)return;
     if(p.s>=8){if(d.m===2){p.s+=2;p.done=true;p.fin=(p.nd||0)+1;G.over=true;G.msg=p.name+' ist fertig: '+p.fin+' Darts'}return}
     p.s+=d.m;G.msg=p.s>=8?'8 erreicht! Jetzt '+zDbl(G):'+'+d.m},
@@ -848,7 +876,7 @@ function throwDart(d){
   {const p=G.ps[G.cur],i0=p.i,pts0=p.pts||0;GAMES[G.type].dart(G,p,d);
    const mb=curMem(p);if(mb){mb.nd=(mb.nd||0)+1;mb.sc=(mb.sc||0)+(G.type==='x01'?(p.pts||0)-pts0:val(d))}
    if(G.type!=='x01'){p.nd=(p.nd||0)+1;p.tp=(p.tp||0)+val(d);
-     const ok=G.type==='cricket'?(d.n in p.k?d.m:0):G.type==='clock'?+(p.i>i0):G.type==='killer'?+(d.m===2):G.type==='zehn'?+(d.n===G.num&&d.m>0):G.type==='halve'?+GAMES.halve.ok(G,d):0;
+     const ok=G.type==='cricket'?(d.n in p.k?d.m:0):G.type==='clock'||G.type==='across'?+(p.i>i0):G.type==='killer'?+(d.m===2):G.type==='zehn'?+(d.n===G.num&&d.m>0):G.type==='halve'?+GAMES.halve.ok(G,d):0;
      p.ok=(p.ok||0)+ok}}
   if(G.darts.length>=3)G.over=true;
   track(d);mul=1;cheer();
@@ -995,6 +1023,7 @@ function inputArea(g){
   if(mo==='board')return sw+boardSVG(t==='x01'?null:tg);
   if(mo==='keys')return sw+keysPad();
   if(mo==='sum')return sw+sumPad();
+  if(t==='across')return sw+acPad();
   if(t!=='cricket')return sw+(tg&&tg.length===1?bigPad(tg[0]):keysPad());
   const p=G.ps[G.cur],off=G.over||G.darts.length>=3?'disabled':'';
   return sw+'<div class="pad">'+[20,19,18,17,16,15,25].map(n=>{
@@ -1304,6 +1333,9 @@ function playerInfo(i){
    <div class="row" style="justify-content:flex-end"><button class="primary" data-a="no">Schliessen</button></div></div></div>`;
 }
 function renderModal(){
+  if(confirmQ?.re&&G){const g=GAMES[G.type],O=confirmQ.re.o;
+    modal.innerHTML=`<div class="modal"><div class="box"><h3>Revanche: ${esc(g.name)}</h3>${g.reOpts.map(k=>{const op=g.opts.find(x=>x[0]===k);return `<div class="opt"><label>${op[1]}</label><div class="chips">${op[2].map((v,i)=>`<button class="${O[k]===v?'on':''}" data-a="reopt" data-v="${k}|${i}">${v}</button>`).join('')}</div></div>`}).join('')}
+    <div class="row" style="justify-content:flex-end"><button data-a="recancel">Zurück</button><button class="primary" data-a="rematch">Revanche starten</button></div></div></div>`;return}
   if(confirmQ?.pinfo!=null&&G){modal.innerHTML=playerInfo(confirmQ.pinfo);return}
   if(confirmQ?.darts!=null){modal.innerHTML=`<div class="modal"><div class="box"><p style="margin:0">${esc(confirmQ.t)}</p><div class="chips">${[1,2,3].filter(k=>checkout(confirmQ.darts,k)||G.o.out!=='Double').map(k=>`<button class="primary" data-a="sumdarts" data-v="${k}">${k}</button>`).join('')}<button data-a="no">Abbrechen</button></div></div></div>`;return}
   if(confirmQ){modal.innerHTML=`<div class="modal"><div class="box"><p style="margin:0">${esc(confirmQ.t)}</p>${confirmQ.code?`<label>Falls du das wirklich willst, gib folgende Zahl ein: <b>${confirmQ.code}</b><input type="text" inputmode="numeric" id="cqcode" autocomplete="off"></label><small class="muted" id="cqerr"></small>`:''}<div class="row" style="justify-content:flex-end">${confirmQ.ok?'<button data-a="no">Abbrechen</button><button class="primary" data-a="yes">Ja</button>':'<button class="primary" data-a="no">OK</button>'}</div></div></div>`;return}
@@ -1379,7 +1411,11 @@ document.addEventListener('click',e=>{
     case'undo':undo();break;
     case'pknum':pickNum(+v);break;
     case'rules':{const g=GAMES[G.type];alertBox(g.rules+(g.help?'\n\n'+g.help.map(h=>'• '+h).join('\n'):''));break}
-    case'rematch':{saveMatch();dropRun(G.id);const ps=[...G.ps.slice(1),G.ps[0]];startGame(G.type,G.o,ps,ps[0].team?ps.map(p=>({name:p.name,ps:p.mem})):null);break}
+    case'rematch':{const ro=GAMES[G.type].reOpts;if(ro&&!confirmQ?.re){confirmQ={re:{o:clone(G.o)}};renderModal();break}
+      const o=confirmQ?.re?.o||G.o;confirmQ=null;
+      saveMatch();dropRun(G.id);const ps=[...G.ps.slice(1),G.ps[0]];startGame(G.type,o,ps,ps[0].team?ps.map(p=>({name:p.name,ps:p.mem})):null);renderModal();break}
+    case'reopt':{const [k,i]=v.split('|'),op=GAMES[G.type].opts.find(x=>x[0]===k);confirmQ.re.o[k]=op[2][+i];renderModal();break}
+    case'recancel':confirmQ=null;renderModal();break;
     case'finish':saveMatch();dropRun(G.id);G=null;hist=[];view='home';render();break;
     case'no':confirmQ=null;renderModal();break;
     case'fact':{let i;do{i=Math.random()*FACTS.length|0}while(i===lastFact&&FACTS.length>1);lastFact=i;alertBox('🎯 Dart-Fakt\n\n'+FACTS[i]);break}
