@@ -76,7 +76,7 @@ input[type=text],input[type=password]{background:var(--bg);border:1px solid var(
 button.icon{min-height:40px;width:44px;padding:0;display:grid;place-items:center;opacity:.8}
 .pwwrap{position:relative;display:block;width:100%}.pwwrap input{width:100%;padding-right:52px;box-sizing:border-box}
 .pwwrap .eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);min-height:0;width:42px;height:38px;padding:0;border:0;background:none;display:grid;place-items:center;opacity:.7}
-.foot{display:flex;justify-content:center;align-items:center;gap:12px;margin:28px 0 12px;color:var(--mute);font-size:13px;position:relative}.foot .out{position:absolute;right:0}
+.foot{display:flex;justify-content:center;align-items:center;gap:12px;margin:28px 0 12px;color:var(--mute);font-size:13px;position:relative}.foot .out{position:absolute;right:0;bottom:0}.foot{flex-wrap:wrap}.foot .sync{flex-basis:100%;text-align:center}.foot .vibe{margin-left:-6px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px;background:var(--mute)}.dot.ok{background:var(--accent)}.dot.bad{background:var(--red)}.dot.wait{background:var(--gold)}
 .steps{margin:0;padding-left:22px}.steps li{margin:6px 0}
 .tablewrap{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
@@ -439,7 +439,18 @@ async function api(path,method='GET',body){
   return j;
 }
 const subs={players:[],matches:[]};
-let outbox=LS.get('oche.outbox',[]), loading=false;
+let outbox=LS.get('oche.outbox',[]), loading=false, syncOk=null, syncAt=LS.get('oche.syncat',0);
+// Sync-Status für die Fusszeile: online/offline und noch nicht hochgeladene Resultate
+function syncText(){
+  if(!token)return '';
+  const t=syncAt?new Date(syncAt).toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit'}):'–';
+  const n=outbox.length,wait=n?` · ${n} ${n===1?'Resultat wartet':'Resultate warten'} auf Upload`:'';
+  if(syncOk===null)return `<span class="dot wait"></span>Verbinde mit Online-DB …${wait}`;
+  if(!syncOk)return `<span class="dot bad"></span>Offline · letzter Sync ${t}${wait}`;
+  return n?`<span class="dot wait"></span>Online${wait}`:`<span class="dot ok"></span>Synchron mit Online-DB · ${t}`;
+}
+function showSync(){document.querySelectorAll('.sync').forEach(e=>e.innerHTML=syncText())}
+addEventListener('offline',()=>{syncOk=false;showSync()});
 async function refresh(){
   if(!token||loading)return; loading=true;
   try{
@@ -448,8 +459,9 @@ async function refresh(){
       outbox=outbox.filter(x=>x.id!==m.id);LS.set('oche.outbox',outbox);
     }
     const d=await api('data');LS.set('oche.cache',d);publishData(d);
-  }catch(e){}
-  loading=false;
+    syncOk=true;syncAt=Date.now();LS.set('oche.syncat',syncAt);
+  }catch(e){syncOk=false}
+  loading=false;showSync();
 }
 function publishData(d){for(const c in subs)subs[c].forEach(f=>f({docs:(d[c]||[]).map(x=>({id:x.id,data:()=>x.data}))}))}
 const remote={
@@ -457,7 +469,7 @@ const remote={
     async set(data){
       try{await api(path,'PUT',data)}catch(e){
         // Spielresultate gehen ohne Netz nicht verloren, sondern werden nachgereicht
-        if(path.startsWith('matches/')&&(e.code==='offline'||e.code==='auth')){outbox.push({id:path.slice(8),data});LS.set('oche.outbox',outbox);return}
+        if(path.startsWith('matches/')&&(e.code==='offline'||e.code==='auth')){outbox.push({id:path.slice(8),data});LS.set('oche.outbox',outbox);syncOk=false;showSync();return}
         throw e}
       refresh()},
     async delete(){await api(path,'DELETE');refresh()}
@@ -1124,7 +1136,7 @@ const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator
 const isIOS=()=>/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const FACTS=["Das Bullseye hängt 1,73 m über dem Boden, gemessen bis zur Mitte.", "Beim Steeldart sind es 2,37 m von der Vorderseite des Boards bis zur Abwurflinie, dem Oche.", "Woher das Wort «Oche» kommt, ist bis heute nicht geklärt. Ausgesprochen wird es «Ocki».", "Mit drei Darts sind höchstens 180 Punkte möglich: dreimal Triple 20.", "Das höchste Finish mit Double Out ist 170: T20, T20, Bull.", "Ein perfektes Leg 501 braucht 9 Darts, den berühmten Nine-Darter.", "169, 168, 166, 165, 163, 162 und 159 sind «Bogey-Zahlen»: mit Double Out kann man sie nicht in einer Aufnahme auschecken.", "Diese Aufnahmen sind mit drei Darts unmöglich: 163, 166, 169, 172, 173, 175, 176, 178 und 179.", "Das Board hat 82 verschiedene Felder: 20 Zahlen mit je Double, Triple und zwei Single-Feldern, dazu Bull und Single Bull.", "Das innere Bull hat einen Durchmesser von 12,7 mm, das äussere 31,8 mm.", "Ein Steeldart darf höchstens 50 Gramm schwer und 30,5 cm lang sein.", "Gute Boards heissen «Bristle Boards», sind aber nicht aus Borsten, sondern aus gepressten Sisalfasern.", "Die Zahlenfolge auf dem Board wird oft Brian Gamlin (1896) zugeschrieben. Belegt ist das aber nicht.", "Die Zahlen sind so angeordnet, dass neben hohen Zahlen tiefe liegen: Neben der 20 sitzen die 1 und die 5.", "«Madhouse» nennt man Double 1, weil der Rest von 2 schon so manchen in den Wahnsinn getrieben hat.", "«Bed & Breakfast» heissen 26 Punkte mit 20, 5 und 1. Früher kostete eine Übernachtung mit Frühstück 2 Shilling 6 Pence.", "Ein «Robin Hood» ist ein Dart, der im Schaft eines anderen Darts stecken bleibt.", "Phil «The Power» Taylor wurde 16 Mal Weltmeister, so oft wie niemand sonst.", "Der erste Nine-Darter im Fernsehen gelang John Lowe 1984 beim World Matchplay.", "Fallon Sherrock gewann 2019 als erste Frau ein Spiel gegen einen Mann an der PDC-Weltmeisterschaft.", "Luke Littler wurde Anfang 2025 mit 17 Jahren der jüngste PDC-Weltmeister.", "Die Doubles und Triples sind nur 8 mm breit. Ein Triple 20 ist also kleiner als ein Fingernagel."];
 let lastFact=-1;
-function footer(){return `<footer class="foot"><span class="ver">Version ${esc(version||'420.dev')}</span><button class="small" data-a="help">? Hilfe</button>${token?`<button class="icon out" data-a="logout" title="Logout (${esc(me)})" aria-label="Logout">${DOOR}</button>`:''}</footer>`}
+function footer(){return `<footer class="foot">${token?`<span class="sync">${syncText()}</span>`:''}<span class="ver">Version ${esc(version||'420.dev')}</span><span class="vibe">· 100% vibe coded</span><button class="small" data-a="help">? Hilfe</button>${token?`<button class="icon out" data-a="logout" title="Logout (${esc(me)})" aria-label="Logout">${DOOR}</button>`:''}</footer>`}
 function helpView(){
   const ios=isIOS();
   return `<div class="top"><button data-a="home">← Zurück</button><h2>Hilfe</h2></div>
@@ -1162,7 +1174,7 @@ function render(){
     <div class="tiles">${TYPES.map(k=>{const g=GAMES[k];return `<button class="tile${k==='x01'?' hot':''}" data-a="setup" data-v="${k}"><span class="k">${g.k}</span><b>${g.name}</b><small>${g.desc}</small></button>`}).join('')}</div>
     <h3 class="sect">Training</h3>
     <div class="tiles">${TRAIN.map(k=>{const g=GAMES[k];return `<button class="tile train" data-a="setup" data-v="${k}"><span class="k">${g.k}</span><b>${g.name}</b><small>${g.desc}</small></button>`}).join('')}</div>
-    ${runs.length?`<h3 class="sect">Laufende Spiele (${runs.length})</h3><div class="box">${[...runs].sort((a,b)=>(b.G.tu||0)-(a.G.tu||0)).map(({G:R})=>{const g=GAMES[R.type],[a]=R.winners?['fertig']:g.info.call(g,R);
+    ${runs.length?`<h3 class="sect">Laufende Spiele Lokal (${runs.length})</h3><div class="box">${[...runs].sort((a,b)=>(b.G.tu||0)-(a.G.tu||0)).map(({G:R})=>{const g=GAMES[R.type],[a]=R.winners?['fertig']:g.info.call(g,R);
       return `<div class="urow"><span class="who"><b>${g.name}</b> · ${esc(a)}<br><small>${R.ps.map(p=>esc(p.name)).join(', ')}${R.tu?' · '+new Date(R.tu).toLocaleString('de-CH',{weekday:'short',hour:'2-digit',minute:'2-digit'}):''}</small></span><button class="danger" data-a="discard" data-v="${esc(R.id)}">Verwerfen</button><button class="primary" data-a="resume" data-v="${esc(R.id)}">Weiterspielen</button></div>`}).join('')}</div>`:''}${footer()}`;
   }else if(view==='players'){
     app.innerHTML=`<div class="top"><button data-a="home">← Zurück</button><h2>Spieler</h2></div>
