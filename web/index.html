@@ -1189,10 +1189,14 @@ let latest='';
 if(!DEV)version=BUILD;
 function checkVersion(){fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(v=>{latest=v.v;if(DEV)version=v.v;
   document.querySelectorAll('.ver').forEach(e=>e.textContent='Version '+version);showSync()}).catch(()=>{})}
-checkVersion();setInterval(()=>{if(!document.hidden)checkVersion()},300000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()});
+// Installierte Apps (v.a. iPad) melden das Zurückkommen nicht immer gleich: darum mehrere Auslöser, max. alle 20 s
+let lastChk=0;function checkSoon(){if(document.hidden||Date.now()-lastChk<20000)return;lastChk=Date.now();checkVersion();
+  navigator.serviceWorker?.getRegistration().then(r=>r?.update()).catch(()=>{})}
+checkSoon();setInterval(checkSoon,120000);
+document.addEventListener('visibilitychange',checkSoon);addEventListener('focus',checkSoon);addEventListener('pageshow',checkSoon);addEventListener('online',checkSoon);
 function updText(){if(DEV||!latest)return '';return latest===BUILD?' · <span class="upd ok">✓ App aktuell</span>':` · <button class="small upd" data-a="appupdate">⬆ Update ${esc(latest)} laden</button>`}
-async function appUpdate(){try{const r=await navigator.serviceWorker?.getRegistration();await r?.update()}catch(e){}location.reload()}
+async function appUpdate(){try{const r=await navigator.serviceWorker?.getRegistration();await r?.update()}catch(e){}
+  try{await fetch('/',{cache:'reload'})}catch(e){}location.reload()}
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(view==='help')render()});
 addEventListener('appinstalled',()=>{installEvt=null;if(view==='help')render()});
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;

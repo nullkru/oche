@@ -390,9 +390,12 @@ export default {
       let res = await env.ASSETS.fetch(req);
       // unbekannte Pfade: App ausliefern
       if (res.status === 404 && req.method === 'GET') res = await env.ASSETS.fetch(new Request(new URL('/', req.url)));
-      if (scheme !== 'https') return res;
       res = new Response(res.body, res);
-      res.headers.set('Strict-Transport-Security', 'max-age=31536000');
+      // App-Seite, Version und Service Worker nie aus einem Cache: sonst merkt die installierte App Updates zu spät
+      const p = url.pathname;
+      if (p === '/' || p.endsWith('.html') || p === '/version.json' || p === '/sw.js' || p === '/changelog.json' || p === '/config.js' || !p.includes('.'))
+        res.headers.set('Cache-Control', 'no-cache, must-revalidate');
+      if (scheme === 'https') res.headers.set('Strict-Transport-Security', 'max-age=31536000');
       return res;
     }
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
