@@ -43,3 +43,12 @@ jobs:
           command: |
             d1 migrations apply oche --remote
             deploy
+      # Kontrolle nach dem Deploy: http muss dauerhaft (301) auf https umleiten, https muss HSTS senden
+      - if: steps.check.outputs.go == 'true'
+        run: |
+          sleep 10
+          echo "--- http://oche.figg.ch/"
+          curl -sI http://oche.figg.ch/ | grep -iE '^(HTTP|location)'
+          echo "--- https://oche.figg.ch/"
+          curl -sI https://oche.figg.ch/ | grep -iE '^(HTTP|strict-transport)'
+          curl -sI http://oche.figg.ch/ | grep -qE '^HTTP/[0-9.]+ 301' || { echo "::warning::http leitet nicht mit 301 um"; }
