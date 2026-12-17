@@ -43,8 +43,7 @@ h1,h2,h3{font-family:var(--disp);margin:0;line-height:1.05;text-wrap:balance}
 .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .top h1{font-size:40px;letter-spacing:.02em;text-transform:uppercase;margin-right:auto}
 .top h1 i{font-style:normal;color:var(--red)}
-.logo .o{position:relative;display:inline-block;line-height:1}
-.logo .o::after{content:'';position:absolute;left:50%;top:.55em;width:.09em;height:.09em;border-radius:50%;background:var(--red);transform:translate(-50%,-50%)}
+.logo{white-space:nowrap}.logo .lo{height:.716em;width:auto;display:inline-block;vertical-align:-.008em;margin-right:.05em}
 .top h2{font-size:32px;margin-right:auto}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
 .tile{text-align:left;background:var(--panel);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:6px;min-height:140px}
@@ -360,7 +359,8 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
 <script src="config.js"></script>
 <script>
 // Logo: der Punkt im O ist das Bullseye
-const LOGO='<span class="logo" aria-label="Oche"><span class="o">O</span>che<i>.</i></span>';
+// Logo: rundes O mit Punkt und Strich darunter (die Oche), gleich hoch wie «CHE.»
+const LOGO='<span class="logo" aria-label="Oche"><svg class="lo" viewBox="-1 -1 102 125" aria-hidden="true"><circle cx="50" cy="50" r="42.5" fill="none" stroke="currentColor" stroke-width="15"/><circle cx="50" cy="50" r="6.5" fill="#e0463e"/><rect x="0" y="112" width="100" height="11" rx="5.5" fill="currentColor"/></svg>che<i>.</i></span>';
 const UNDO='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>';
 const COLORS=['#f2b840','#4ea8ff','#ff6b61','#3ddc97','#c792ff','#ff9f43','#5ce1e6','#ff7eb6'];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
