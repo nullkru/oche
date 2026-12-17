@@ -1421,11 +1421,12 @@ function render(){
     statView();
   }else if(view==='admin'){
     app.innerHTML=`<div class="top"><button data-a="home">← Zurück</button><h2>Benutzer${meInfo?.owner?' · '+esc(meInfo?.viewName||''):''}</h2></div>
-    ${clubBar()}${clubsView()}
+    ${clubBar()}
     <p class="muted" style="margin:0">Benutzer sind die Logins. Spieler für Spiele und Statistik verwaltest du unter «Spieler».</p>
     <div class="box">${users.length?users.map(u=>`<div class="urow">${av(u)}<span class="who"><b>${esc(u.name)}</b> ${u.admin?'<span class="badge">Admin</span>':''}<br><small>${u.google?'Google-Login':'Login: '+esc(u.login)}${u.player?' · Spieler: '+esc(players.find(p=>p.id===u.player)?.name||'gelöscht'):''} · seit ${new Date(u.created).toLocaleDateString('de-CH')}</small></span><button data-a="uadmin" data-v="${esc(u.id)}" ${u.id===meInfo?.id||u.shared||u.owner?'disabled':''}>${u.admin?'Admin entfernen':'Zum Admin machen'}</button><button data-a="uedit" data-v="${esc(u.id)}">Bearbeiten</button></div>`).join(''):'<p class="muted" style="margin:0">Lade …</p>'}</div>
-    <div class="box"><h3>Changelog</h3>${clogHtml()}</div>
-    ${logView()}`;
+    ${clubsView()}
+    ${logView()}
+    <div class="box"><h3>Changelog</h3>${clogHtml()}</div>`;
   }else if(view==='user'){
     const U=uedit,self=U.id===meInfo?.id;
     app.innerHTML=`<div class="top"><button data-a="${U.back}">← Zurück</button><h2>${self?'Mein Profil':esc(U.name)}</h2><button class="primary" data-a="usave">Speichern</button></div>
@@ -1602,11 +1603,14 @@ let changelog=null;
 let actlog=null, logUser='', logMax=50;
 document.addEventListener('change',e=>{if(e.target.id==='logsel'){logUser=e.target.value;logMax=50;render()}});
 function loadLog(){api('log').then(l=>{actlog=l;if(view==='admin')render()}).catch(()=>{})}
+// Gerät aus dem User-Agent, kurz und lesbar (z.B. «iPad · Safari»)
+function uaShort(u){if(!u)return '';const d=/iPad/.test(u)||/Macintosh/.test(u)&&/Mobile/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?(/Mobile/.test(u)?'Android-Handy':'Android-Tablet'):/Windows/.test(u)?'Windows':/Mac OS X|Macintosh/.test(u)?'Mac':/Linux/.test(u)?'Linux':'Gerät';
+  const b=/Edg\//.test(u)?'Edge':/Firefox\//.test(u)?'Firefox':/CriOS|Chrome\//.test(u)?'Chrome':/Safari\//.test(u)?'Safari':'';return d+(b?' · '+b:'')}
 function logView(){
   const l=(actlog||[]).filter(e=>!logUser||e.uid===logUser||e.ref===logUser||(users.find(u=>u.id===logUser)?.player===e.ref&&e.ref));
   const txt=t=>esc(t).replace(/«game:([a-z0-9_]+)»/g,(_,k)=>esc(GAMES[k]?.name||k));
   return `<div class="box"><h3>Aktivitäten</h3><select id="logsel"><option value="">Alle Benutzer</option>${users.map(u=>`<option value="${esc(u.id)}" ${logUser===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select>
-  ${!actlog?'<p class="muted" style="margin:0">Lade …</p>':l.length?l.slice(0,logMax).map(e=>`<div class="logrow"><small class="muted">${new Date(e.t).toLocaleString('de-CH',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'})}</small> <b>${esc(e.who||'?')}</b> ${txt(e.txt)}</div>`).join('')+(l.length>logMax?'<button data-a="logmore">Mehr anzeigen</button>':''):'<p class="muted" style="margin:0">Noch keine Einträge.</p>'}</div>`;
+  ${!actlog?'<p class="muted" style="margin:0">Lade …</p>':l.length?l.slice(0,logMax).map(e=>`<div class="logrow"><small class="muted">${new Date(e.t).toLocaleString('de-CH',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'})}</small> <b>${esc(e.who||'?')}</b> ${txt(e.txt)}${e.ip||e.place||e.ua?`<br><small class="muted ldet">${[e.ip&&e.ip!=='local'?'IP '+esc(e.ip):'',esc(e.place||''),esc(uaShort(e.ua))].filter(Boolean).join(' · ')}</small>`:''}</div>`).join('')+(l.length>logMax?'<button data-a="logmore">Mehr anzeigen</button>':''):'<p class="muted" style="margin:0">Noch keine Einträge.</p>'}</div>`;
 }
 function loadChangelog(){fetch('changelog.json',{cache:'no-cache'}).then(r=>r.json()).then(c=>{changelog=c;if(view==='admin'||view==='help')render()}).catch(()=>{})}
 function loadUsers(){api('users').then(u=>{users=u;if(view==='admin')render()}).catch(e=>alertBox(e.message))}

@@ -43,7 +43,7 @@ const slugOk = v => { const s = String(v || '').trim().toLowerCase().normalize('
 const codeOk = v => { const c = String(v || '').trim(); if (c.length < 6 || c.length > 40) throw new Err(400, 'invalid', 'Einladungscode: 6 bis 40 Zeichen.'); return c; };
 // Aktivitätslog (für Admins sichtbar). Schreibt nie Passwörter. Fehler im Log blockieren nichts.
 // Neuer Benutzer bekommt einen Spieler: unverknüpften Spieler mit gleichem Namen übernehmen, sonst neu anlegen
-async function ownPlayer(env, u) {
+async function ownPlayer(env, u, req = null) {
   if (u.shared) return;
   const free = await env.DB.prepare("SELECT id FROM players WHERE club=? AND lower(json_extract(data,'$.name'))=lower(?) AND id NOT IN (SELECT player_id FROM users WHERE player_id IS NOT NULL) LIMIT 1").bind(u.club, u.name).first();
   const pid = free ? free.id : 'u' + u.id;
@@ -52,13 +52,15 @@ async function ownPlayer(env, u) {
     env.DB.prepare('UPDATE users SET player_id=? WHERE id=?').bind(pid, u.id),
   ]);
   u.player_id = pid;
-  await note(env, u, free ? `wurde mit dem bestehenden Spieler ${u.name} verknüpft` : 'Spieler automatisch erstellt', u.id);
+  await note(env, u, free ? `wurde mit dem bestehenden Spieler ${u.name} verknüpft` : 'Spieler automatisch erstellt', u.id, null, req);
 }
 
-async function note(env, u, txt, ref = null, club = null) {
+async function note(env, u, txt, ref = null, club = null, req = null) {
   try {
+    const cf = (req && req.cf) || {}, place = [cf.city, cf.country].filter(Boolean).join(', ') || null;
     await env.DB.batch([
-      env.DB.prepare('INSERT INTO log (t,uid,who,ref,txt,club) VALUES (?,?,?,?,?,?)').bind(Date.now(), u ? u.id : null, u ? u.name : null, ref, String(txt).slice(0, 300), club || (u && u.club) || '420'),
+      env.DB.prepare('INSERT INTO log (t,uid,who,ref,txt,club,ip,place,ua) VALUES (?,?,?,?,?,?,?,?,?)').bind(Date.now(), u ? u.id : null, u ? u.name : null, ref, String(txt).slice(0, 300),
+        club || (u && u.club) || '420', req ? ip(req) : null, place, req ? String(req.headers.get('User-Agent') || '').slice(0, 250) || null : null),
       env.DB.prepare('DELETE FROM log WHERE id <= (SELECT MAX(id) FROM log) - 3000'),
     ]);
   } catch (e) { /* Log ist nur Zusatz */ }
@@ -175,13 +177,15 @@ async function route(req, env) {
       const user = { id: rand(12), name, login, club, shared: 0, admin: await firstUser(env, club), created: Date.now() }, salt = rand(16);
       await env.DB.prepare('INSERT INTO users (id,login,name,salt,hash,created,admin,club) VALUES (?,?,?,?,?,?,?,?)')
         .bind(user.id, login, name, salt, await hmac(env.PEPPER, salt + key), user.created, user.admin, club).run();
-      await note(env, user, 'hat sich registriert' + (user.admin ? ' (erster Benutzer, Admin)' : ''), user.id);
-      await ownPlayer(env, user);
+      await note(env, user, 'hat sich registriert' + (user.admin ? ' (erster Benutzer, Admin)' : ''), user.id, null, req);
+      await ownPlayer(env, user, req);
       return session(env, user);
     }
-    if (!u || !same(u.hash, await hmac(env.PEPPER, u.salt + key)))
+    if (!u || !same(u.hash, await hmac(env.PEPPER, u.salt + key))) {
+      if (u) await note(env, u, 'Login fehlgeschlagen (falsches Passwort)', u.id, null, req);
       await fail(req, env, 401, 'wrong', 'Name oder Passwort ist falsch.');
-    await note(env, u, 'hat sich eingeloggt', u.id);
+    }
+    await note(env, u, 'hat sich eingeloggt', u.id, null, req);
     return session(env, u);
   }
 
@@ -195,9 +199,9 @@ async function route(req, env) {
       const club = await clubFor(req, env, b.invite);
       u = { id: rand(12), login, club, shared: 0, name: String(p.given_name || p.name || 'Spieler').slice(0, 30), admin: await firstUser(env, club), created: Date.now() };
       await env.DB.prepare('INSERT INTO users (id,login,name,created,admin,club) VALUES (?,?,?,?,?,?)').bind(u.id, login, u.name, u.created, u.admin, club).run();
-      await note(env, u, 'hat sich mit Google registriert', u.id);
-      await ownPlayer(env, u);
-    } else await note(env, u, 'hat sich mit Google eingeloggt', u.id);
+      await note(env, u, 'hat sich mit Google registriert', u.id, null, req);
+      await ownPlayer(env, u, req);
+    } else await note(env, u, 'hat sich mit Google eingeloggt', u.id, null, req);
     return session(env, u);
   }
 
@@ -214,7 +218,7 @@ async function route(req, env) {
   const isAdmin = owner || !!me.admin;
   const adminOnly = () => { if (!isAdmin) throw new Err(403, 'forbidden', 'Nur für Admins.'); };
   const ownerOnly = () => { if (!owner) throw new Err(403, 'forbidden', 'Nur für den Besitzer.'); };
-  const N = (txt, ref = null) => note(env, me, txt, ref, club);
+  const N = (txt, ref = null) => note(env, me, txt, ref, club, req);
   const clubName = async id => (await env.DB.prepare('SELECT name FROM clubs WHERE id=?').bind(id).first())?.name || id;
 
   // eigenes Profil
@@ -334,7 +338,7 @@ async function route(req, env) {
   }
   if (path === '/api/log' && m === 'GET') {
     adminOnly();
-    return (await env.DB.prepare('SELECT t, uid, who, ref, txt FROM log WHERE club=? ORDER BY id DESC LIMIT 500').bind(club).all()).results;
+    return (await env.DB.prepare('SELECT t, uid, who, ref, txt, ip, place, ua FROM log WHERE club=? ORDER BY id DESC LIMIT 500').bind(club).all()).results;
   }
   if (path === '/api/data' && m === 'GET') {
     const read = async t => (await env.DB.prepare(`SELECT id, data FROM ${t} WHERE club=?`).bind(club).all()).results.map(r => ({ id: r.id, data: JSON.parse(r.data) }));
@@ -406,7 +410,7 @@ async function route(req, env) {
       env.DB.prepare('INSERT INTO users (id,login,name,salt,hash,created,admin,club,shared,pw_enc) VALUES (?,?,?,?,?,?,0,?,1,?)')
         .bind(uid, slogin, sname, salt, await hmac(env.PEPPER, salt + b.key), Date.now(), id, await sealPw(env, b.plain)),
     ]);
-    await note(env, me, `hat den Verein ${String(b.name).trim()} erstellt (Vereinskonto ${sname})`, id, id);
+    await note(env, me, `hat den Verein ${String(b.name).trim()} erstellt (Vereinskonto ${sname})`, id, id, req);
     await N(`hat den Verein ${String(b.name).trim()} erstellt`, id);
     return { ok: true, id, shared: sname };
   }
@@ -420,7 +424,7 @@ async function route(req, env) {
     if ((other && other.id !== c.id) || (env.INVITE_CODE && code === env.INVITE_CODE && c.id !== '420'))
       throw new Err(409, 'taken', 'Diesen Einladungscode hat schon ein anderer Verein.');
     await env.DB.prepare('UPDATE clubs SET code_hash=?, code_enc=? WHERE id=?').bind(ch, await sealPw(env, code), c.id).run();
-    await note(env, me, `hat den Einladungscode des Vereins ${c.name} geändert`, c.id, c.id);
+    await note(env, me, `hat den Einladungscode des Vereins ${c.name} geändert`, c.id, c.id, req);
     return { ok: true };
   }
   throw new Err(404, 'not_found', 'Nicht gefunden.');
