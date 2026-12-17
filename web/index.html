@@ -1346,6 +1346,7 @@ const isIOS=()=>/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platfor
 const FACTS=["Das Bullseye hängt 1,73 m über dem Boden, gemessen bis zur Mitte.", "Beim Steeldart sind es 2,37 m von der Vorderseite des Boards bis zur Abwurflinie, dem Oche.", "Woher das Wort «Oche» kommt, ist bis heute nicht geklärt. Ausgesprochen wird es «Ocki».", "Mit drei Darts sind höchstens 180 Punkte möglich: dreimal Triple 20.", "Das höchste Finish mit Double Out ist 170: T20, T20, Bull.", "Ein perfektes Leg 501 braucht 9 Darts, den berühmten Nine-Darter.", "169, 168, 166, 165, 163, 162 und 159 sind «Bogey-Zahlen»: mit Double Out kann man sie nicht in einer Aufnahme auschecken.", "Diese Aufnahmen sind mit drei Darts unmöglich: 163, 166, 169, 172, 173, 175, 176, 178 und 179.", "Das Board hat 82 verschiedene Felder: 20 Zahlen mit je Double, Triple und zwei Single-Feldern, dazu Bull und Single Bull.", "Das innere Bull hat einen Durchmesser von 12,7 mm, das äussere 31,8 mm.", "Ein Steeldart darf höchstens 50 Gramm schwer und 30,5 cm lang sein.", "Gute Boards heissen «Bristle Boards», sind aber nicht aus Borsten, sondern aus gepressten Sisalfasern.", "Die Zahlenfolge auf dem Board wird oft Brian Gamlin (1896) zugeschrieben. Belegt ist das aber nicht.", "Die Zahlen sind so angeordnet, dass neben hohen Zahlen tiefe liegen: Neben der 20 sitzen die 1 und die 5.", "«Madhouse» nennt man Double 1, weil der Rest von 2 schon so manchen in den Wahnsinn getrieben hat.", "«Bed & Breakfast» heissen 26 Punkte mit 20, 5 und 1. Früher kostete eine Übernachtung mit Frühstück 2 Shilling 6 Pence.", "Ein «Robin Hood» ist ein Dart, der im Schaft eines anderen Darts stecken bleibt.", "Phil «The Power» Taylor wurde 16 Mal Weltmeister, so oft wie niemand sonst.", "Der erste Nine-Darter im Fernsehen gelang John Lowe 1984 beim World Matchplay.", "Fallon Sherrock gewann 2019 als erste Frau ein Spiel gegen einen Mann an der PDC-Weltmeisterschaft.", "Luke Littler wurde Anfang 2025 mit 17 Jahren der jüngste PDC-Weltmeister.", "Die Doubles und Triples sind nur 8 mm breit. Ein Triple 20 ist also kleiner als ein Fingernagel."];
 let lastFact=-1;
 function footer(){return `<footer class="foot"><span class="sync">${footStat()}</span><span class="ver">Version ${esc(version||'420.dev')}</span><span class="vibe">· 100% vibe coded</span><button class="small" data-a="help">? Hilfe</button>${token?`<button class="icon out" data-a="logout" title="Logout (${esc(me)})" aria-label="Logout">${DOOR}</button>`:''}</footer>`}
+const clogHtml=()=>changelog?changelog.slice(0,30).map(c=>`<div class="clog"><b>${esc(c.t)}</b> <small class="muted">${esc(new Date(c.d).toLocaleDateString('de-CH'))}</small><ul>${(c.x||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`).join(''):'<p class="muted" style="margin:0">Lade …</p>';
 function helpView(){
   const ios=isIOS();
   return `<div class="top"><button data-a="home">← Zurück</button><h2>Hilfe</h2></div>
@@ -1387,6 +1388,7 @@ function helpView(){
   <li>Softdart-Automaten haben oft eigene Vorgaben vom Hersteller oder der Liga. Im Zweifel dort nachschauen.</li></ul>
   <small class="muted">Quellen: Regeln der Dart-Verbände (WDF/PDC) für Steeldart, übliche Liga-Vorgaben für Softdart.</small></div>
   <div class="box"><h3>Gut zu wissen</h3><ul class="steps"><li>Als App startet Oche ohne Browserleiste im Vollbild.</li><li>Neue Versionen kommen automatisch, du musst nichts neu installieren.</li><li>Laufende Spiele sind pro Gerät gespeichert.</li></ul></div>
+  <div class="box"><h3>Changelog: was ist neu?</h3>${clogHtml()}</div>
   ${footer()}`;
 }
 // Passwortfelder: Auge zum Ein- und Ausblenden
@@ -1422,7 +1424,7 @@ function render(){
     ${clubBar()}${clubsView()}
     <p class="muted" style="margin:0">Benutzer sind die Logins. Spieler für Spiele und Statistik verwaltest du unter «Spieler».</p>
     <div class="box">${users.length?users.map(u=>`<div class="urow">${av(u)}<span class="who"><b>${esc(u.name)}</b> ${u.admin?'<span class="badge">Admin</span>':''}<br><small>${u.google?'Google-Login':'Login: '+esc(u.login)}${u.player?' · Spieler: '+esc(players.find(p=>p.id===u.player)?.name||'gelöscht'):''} · seit ${new Date(u.created).toLocaleDateString('de-CH')}</small></span><button data-a="uadmin" data-v="${esc(u.id)}" ${u.id===meInfo?.id||u.shared||u.owner?'disabled':''}>${u.admin?'Admin entfernen':'Zum Admin machen'}</button><button data-a="uedit" data-v="${esc(u.id)}">Bearbeiten</button></div>`).join(''):'<p class="muted" style="margin:0">Lade …</p>'}</div>
-    <div class="box"><h3>Changelog</h3>${changelog?changelog.slice(0,30).map(c=>`<div class="clog"><b>${esc(c.t)}</b> <small class="muted">${esc(new Date(c.d).toLocaleDateString('de-CH'))}</small><ul>${(c.x||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`).join(''):'<p class="muted" style="margin:0">Lade …</p>'}</div>
+    <div class="box"><h3>Changelog</h3>${clogHtml()}</div>
     ${logView()}`;
   }else if(view==='user'){
     const U=uedit,self=U.id===meInfo?.id;
@@ -1582,7 +1584,7 @@ document.addEventListener('click',e=>{
     case'no':confirmQ=null;renderModal();break;
     case'fact':{let i;do{i=Math.random()*FACTS.length|0}while(i===lastFact&&FACTS.length>1);lastFact=i;alertBox('🎯 Dart-Fakt\n\n'+FACTS[i]);break}
     case'appupdate':appUpdate();break;
-    case'help':view='help';render();scrollTo(0,0);break;
+    case'help':view='help';render();scrollTo(0,0);loadChangelog();break;
     case'install':if(installEvt){installEvt.prompt();installEvt.userChoice.finally(()=>{installEvt=null;render()})}break;
     case'yes':{if(confirmQ.code&&document.getElementById('cqcode')?.value.trim()!==confirmQ.code){const e=document.getElementById('cqerr');if(e)e.textContent='Falsche Zahl. Nichts wurde geändert.';break}
       const f=confirmQ.ok;confirmQ=null;renderModal();f();break}
@@ -1606,7 +1608,7 @@ function logView(){
   return `<div class="box"><h3>Aktivitäten</h3><select id="logsel"><option value="">Alle Benutzer</option>${users.map(u=>`<option value="${esc(u.id)}" ${logUser===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select>
   ${!actlog?'<p class="muted" style="margin:0">Lade …</p>':l.length?l.slice(0,logMax).map(e=>`<div class="logrow"><small class="muted">${new Date(e.t).toLocaleString('de-CH',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'})}</small> <b>${esc(e.who||'?')}</b> ${txt(e.txt)}</div>`).join('')+(l.length>logMax?'<button data-a="logmore">Mehr anzeigen</button>':''):'<p class="muted" style="margin:0">Noch keine Einträge.</p>'}</div>`;
 }
-function loadChangelog(){fetch('changelog.json',{cache:'no-cache'}).then(r=>r.json()).then(c=>{changelog=c;if(view==='admin')render()}).catch(()=>{})}
+function loadChangelog(){fetch('changelog.json',{cache:'no-cache'}).then(r=>r.json()).then(c=>{changelog=c;if(view==='admin'||view==='help')render()}).catch(()=>{})}
 function loadUsers(){api('users').then(u=>{users=u;if(view==='admin')render()}).catch(e=>alertBox(e.message))}
 async function saveUser(){
   const U=uedit,self=U.id===meInfo?.id,name=document.getElementById('uename').value.trim(),adm=document.getElementById('ueadmin');
