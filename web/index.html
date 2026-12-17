@@ -748,12 +748,12 @@ killer:{name:'Killer',k:'AB 2 SPIELERN',desc:'Werde Killer und nimm den anderen 
   targets:G=>{if(G.pick!=null)return null;const p=G.ps[G.cur];return p.kill?G.ps.filter(q=>q.l>0&&q!==p).map(q=>q.num):[p.num]},
   alive:p=>p.l>0, big:p=>p.l?'♥'.repeat(Math.min(p.l,3))+(p.l>3?'+'+(p.l-3):''):'✕', sub:(G,p)=>(p.num===25?'Bull':'Zahl '+(p.num||'?'))+(p.kill?' · Killer':'')},
 zehn:{name:'10erlä',reOpts:['num'],k:'8 PUNKTE + DOUBLE',desc:'Auf 8 Punkte kommen, dann mit dem Double raus. Wenigste Darts gewinnt.',
-  help:["Zahl: wird ausgelost oder fest gewählt und gilt für alle. Bei «Zufall» kann auch Bull ausgelost werden.", "Bei Bull: Single Bull (25) = 1 Punkt, Bull (50) = 2 Punkte. Ab 8 Punkten machst du mit Bull (50) fertig.", "Spielende «Runde fertig spielen»: ist jemand fertig, dürfen die anderen die Runde noch zu Ende werfen. Dann gewinnt, wer am wenigsten Darts gebraucht hat. «Alle fertig»: es wird gespielt, bis alle fertig sind.", "Ein Double, das dich erst auf 8 oder mehr bringt, beendet noch nicht. Erst ein Double ab 8 Punkten macht dich fertig."],
-  rules:'Zu Beginn wird eine Zahl ausgelost oder gewählt. Nur diese Zahl zählt: Single = 1 Punkt, Double = 2, Triple = 3. Sobald du mindestens 8 Punkte hast, ist nur noch das Double der Zahl offen. Triffst du es, bist du fertig. Wer mit den wenigsten Darts fertig ist, gewinnt. Bei „Runde fertig spielen“ endet das Spiel, sobald nach dem ersten Fertigen alle gleich oft dran waren.',
-  opts:[['num','Zahl',['Zufall',...Array.from({length:20},(_,i)=>i+1),'Bull'],'Zufall'],['end','Spielende',['Runde fertig spielen','Alle fertig'],'Runde fertig spielen']],
+  help:["Zahl: wird ausgelost oder fest gewählt und gilt für alle. Bei «Zufall» kann auch Bull ausgelost werden.", "Bei Bull: Single Bull (25) = 1 Punkt, Bull (50) = 2 Punkte. Ab 8 Punkten machst du mit Bull (50) fertig.", "Spielende «Erster gewinnt» (Standard): wer zuerst fertig ist, gewinnt sofort. «Runde fertig spielen»: ist jemand fertig, dürfen die anderen die Runde noch zu Ende werfen. Dann gewinnt, wer am wenigsten Darts gebraucht hat. «Alle fertig»: es wird gespielt, bis alle fertig sind.", "Ein Double, das dich erst auf 8 oder mehr bringt, beendet noch nicht. Erst ein Double ab 8 Punkten macht dich fertig."],
+  rules:'Zu Beginn wird eine Zahl ausgelost oder gewählt. Nur diese Zahl zählt: Single = 1 Punkt, Double = 2, Triple = 3. Sobald du mindestens 8 Punkte hast, ist nur noch das Double der Zahl offen. Triffst du es, bist du fertig. Bei „Erster gewinnt“ gewinnt, wer zuerst fertig ist. Sonst gewinnt, wer mit den wenigsten Darts fertig ist. Bei „Runde fertig spielen“ endet das Spiel, sobald nach dem ersten Fertigen alle gleich oft dran waren.',
+  opts:[['num','Zahl',['Zufall',...Array.from({length:20},(_,i)=>i+1),'Bull'],'Zufall'],['end','Spielende',['Erster gewinnt','Runde fertig spielen','Alle fertig'],'Erster gewinnt']],
   init(G){const o=G.o.num;G.num=o==='Zufall'?[...Array.from({length:20},(_,i)=>i+1),25][Math.random()*21|0]:o==='Bull'?25:+o;G.ps.forEach(p=>{p.s=0;p.done=false;p.fin=0})},
   dart(G,p,d){if(d.n!==G.num||!d.m)return;
-    if(p.s>=8){if(d.m===2){p.s+=2;p.done=true;p.fin=(p.nd||0)+1;G.over=true;G.msg=p.name+' ist fertig: '+p.fin+' Darts'}return}
+    if(p.s>=8){if(d.m===2){p.s+=2;p.done=true;p.fin=(p.nd||0)+1;G.over=true;G.msg=p.name+' ist fertig: '+p.fin+' Darts';if(G.o.end==='Erster gewinnt')G.winners=[G.cur]}return}
     p.s+=d.m;G.msg=p.s>=8?'8 erreicht! Jetzt '+zDbl(G):'+'+d.m},
   next(G){const done=G.ps.filter(q=>q.done),rest=G.ps.slice(G.cur+1).some(q=>!q.done);
     if(done.length===G.ps.length||(G.o.end!=='Alle fertig'&&done.length&&!rest)){const b=Math.min(...done.map(q=>q.fin));G.winners=G.ps.flatMap((q,i)=>q.done&&q.fin===b?[i]:[])}},
@@ -973,7 +973,7 @@ function boardSVG(t){
 }
 
 // Eingabearten pro Spiel. Die erste ist der Standard. 'pad' = grosse Tasten
-const IN={across:[['board','Scheibe'],['pad','Grosse Tasten']],x01:[['board','Scheibe'],['keys','Tasten'],['sum','Summe']],cricket:[['pad','Grosse Tasten'],['board','Scheibe']],
+const IN={across:[['pad','Grosse Tasten'],['board','Scheibe']],x01:[['board','Scheibe'],['keys','Tasten'],['sum','Summe']],cricket:[['pad','Grosse Tasten'],['board','Scheibe']],
   killer:[['board','Scheibe'],['keys','Tasten']],high:[['board','Scheibe'],['keys','Tasten']],
   c121:[['keys','Tasten'],['board','Scheibe']],sc:[['keys','Tasten'],['board','Scheibe']],_:[['pad','Grosse Tasten'],['board','Scheibe']]};
 function inMode(t){const o=IN[t]||IN._,v=LS.get('oche.in.'+t,t==='x01'?LS.get('oche.x01in',null):t==='cricket'?(LS.get('oche.pad',true)?'pad':'board'):null);
@@ -984,6 +984,10 @@ if(!LS.get('oche.mig.defaults2',false)){
   const g=LS.get('oche.opts.golf',null);if(g){g.pts='Triple 1 · Double 2';g.mode='Bester Dart';LS.set('oche.opts.golf',g)}
   const a=LS.get('oche.opts.across',null);if(a){a.end='Erster gewinnt';LS.set('oche.opts.across',a)}
   LS.set('oche.in.across',null);LS.set('oche.mig.defaults2',true)}
+if(!LS.get('oche.mig.defaults3',false)){
+  const z=LS.get('oche.opts.zehn',null);if(z){z.end='Erster gewinnt';LS.set('oche.opts.zehn',z)}
+  LS.set('oche.in.across',null);
+  LS.set('oche.mig.defaults3',true)}
 function keysPad(){
   const a=G.type==='x01'||G.type==='c121'?aims()[0]:null,off=G.over||G.darts.length>=3?'disabled':'',M=['','Single','Double','Triple'];
   const k=(n,m,l)=>`<button data-a="hit" data-v="${n},${m}" class="${a&&a.n===n&&a.m===m?'sug':''}" ${off}>${l}</button>`;
