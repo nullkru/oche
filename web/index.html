@@ -272,6 +272,20 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
 @media (prefers-reduced-motion:reduce){.cheer i{display:none}.cheer b,#board .aim{animation:none}}
 @media (prefers-reduced-motion:reduce){button:active{transform:none}}
 
+/* Cricket auf Tablet: breitere Spalte und grössere Markierungen (Handy unverändert) */
+@media (min-width:600px) and (min-height:501px){
+  .playing .g-cricket.game{grid-template-columns:minmax(360px,.95fr) minmax(0,1fr)}
+  .playing .g-cricket .marks{gap:5px;margin-top:6px}
+  .playing .g-cricket .marks span{font-size:22px;padding:4px 0 8px;border-radius:9px}
+  .playing .g-cricket .marks span i{font-size:38px;min-height:46px;line-height:1.2}
+  .playing .g-cricket .sc:not(.act) .marks span i{font-size:36px;min-height:36px}
+  .playing .g-cricket .sc .big{font-size:44px} .playing .g-cricket .sc:not(.act) .big{font-size:36px}
+}
+@media (min-width:600px) and (min-height:501px) and (orientation:portrait){
+  .playing .g-cricket.game{grid-template-columns:minmax(0,1fr)}
+  .playing .g-cricket .marks span i{font-size:34px;min-height:34px}
+  .playing .g-cricket .sc:not(.act) .marks span i{font-size:28px;min-height:28px}
+}
 /* ---------- Handy (kleine Displays). Tablets (ab 600px Breite und 501px Höhe) bleiben unverändert ---------- */
 @media (max-width:599px){
   body{padding-left:max(10px, env(safe-area-inset-left, 0px));padding-right:max(10px, env(safe-area-inset-right, 0px));padding-block:10px;font-size:16px}
@@ -1268,7 +1282,7 @@ function render(){
     </div></div>`;
   }else{
     const g=GAMES[G.type],p=G.ps[G.cur],[a,b0]=g.info(G),b=curMem(p)?'Am Wurf: '+esc(curMem(p).name)+' · '+b0:b0;
-    app.innerHTML=`<div class="game"><div class="side">
+    app.innerHTML=`<div class="game g-${G.type}"><div class="side">
       <div class="top"><button data-a="home" aria-label="Menü">☰ Menü</button><h2>${g.name}</h2><button data-a="rules" aria-label="Regeln">?</button></div>
       <div class="info"><b>${a}</b><span>${b}</span></div>
       <div class="mid"><div class="scores">${G.ps.map((q,i)=>`<div class="sc${i===G.cur?' act':''}${g.alive&&!g.alive(q)?' out':''}" style="--c:${col(q.color)}" data-a="pinfo" data-v="${i}">${av(curMem(q)||q)}<div class="who"><b>${esc(q.name)}${i===leader()?CROWN:''}</b>${q.team?`<small class="tm">${q.mem.map((m,k)=>k===q.mi%q.mem.length?'<b>▶ '+esc(m.name)+'</b>':esc(m.name)).join(' · ')}</small>`:''}<span class="avg">${avgOf(q)}</span><small>${G.type==='cricket'?'':g.sub(G,q)}</small>${G.type==='cricket'?g.sub(G,q):''}</div><span class="big">${g.big(q,G)}</span></div>`).join('')}</div>
