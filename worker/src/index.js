@@ -95,6 +95,11 @@ function clean(table, d) {
   return m;
 }
 
+// Benutzer und verknüpfter Spieler haben immer dasselbe Foto
+const playerPhoto = (env, pid, photo) => photo
+  ? env.DB.prepare("UPDATE players SET data=json_set(data,'$.photo',?) WHERE id=?").bind(photo, pid)
+  : env.DB.prepare("UPDATE players SET data=json_remove(data,'$.photo') WHERE id=?").bind(pid);
+
 // Der allererste Benutzer wird automatisch Admin
 const firstUser = async env => (await env.DB.prepare('SELECT COUNT(*) n FROM users').first()).n === 0 ? 1 : 0;
 
@@ -152,7 +157,10 @@ async function route(req, env) {
   if (path === '/api/me' && m === 'PUT') {
     const b = await body();
     const name = b.name === undefined ? me.name : nameOk(b.name), photo = b.photo === undefined ? (me.photo || '') : photoOk(b.photo);
-    await env.DB.prepare('UPDATE users SET name=?, photo=? WHERE id=?').bind(name, photo || null, me.id).run();
+    await env.DB.batch([
+      env.DB.prepare('UPDATE users SET name=?, photo=? WHERE id=?').bind(name, photo || null, me.id),
+      ...(me.player_id ? [playerPhoto(env, me.player_id, photo)] : []),
+    ]);
     return pub({ ...me, name, photo });
   }
   if (path === '/api/me/password' && m === 'POST') {
@@ -204,12 +212,19 @@ async function route(req, env) {
       return { ok: true };
     }
     const b = await body();
-    const name = b.name === undefined ? u.name : nameOk(b.name), photo = b.photo === undefined ? (u.photo || '') : photoOk(b.photo);
+    const name = b.name === undefined ? u.name : nameOk(b.name);
+    let photo = b.photo === undefined ? (u.photo || '') : photoOk(b.photo);
     const admin = b.admin === undefined ? u.admin : (b.admin ? 1 : 0);
     if (u.id === me.id && !admin) throw new Err(400, 'self', 'Du kannst dir die Admin-Rechte nicht selbst entziehen.');
     const player = b.player === undefined ? (u.player_id || '') : String(b.player || '');
     if (!/^[a-z0-9]{0,40}$/.test(player)) throw new Err(400, 'invalid', 'Ungültiger Spieler.');
+    // Neu verknüpft und Benutzer hat kein Foto: Foto des Spielers übernehmen
+    if (player && player !== u.player_id && !photo) {
+      const r = await env.DB.prepare("SELECT json_extract(data,'$.photo') p FROM players WHERE id=?").bind(player).first();
+      if (r && r.p) photo = photoOk(r.p);
+    }
     await env.DB.batch([
+      ...(player ? [playerPhoto(env, player, photo)] : []),
       // ein Spieler gehört höchstens zu einem Benutzer
       env.DB.prepare('UPDATE users SET player_id=NULL WHERE player_id=? AND id<>?').bind(player, u.id),
       env.DB.prepare('UPDATE users SET name=?, photo=?, admin=?, player_id=? WHERE id=?').bind(name, photo || null, admin, player || null, u.id),
@@ -227,7 +242,11 @@ async function route(req, env) {
   }
   const x = path.match(/^\/api\/(players|matches)\/([a-z0-9]{1,40})$/);
   if (x && m === 'PUT') {
-    await env.DB.prepare(`INSERT INTO ${x[1]} VALUES (?1,?2) ON CONFLICT(id) DO UPDATE SET data=?2`).bind(x[2], JSON.stringify(clean(x[1], await body()))).run();
+    const d = clean(x[1], await body());
+    await env.DB.batch([
+      env.DB.prepare(`INSERT INTO ${x[1]} VALUES (?1,?2) ON CONFLICT(id) DO UPDATE SET data=?2`).bind(x[2], JSON.stringify(d)),
+      ...(x[1] === 'players' ? [env.DB.prepare('UPDATE users SET photo=? WHERE player_id=?').bind(d.photo || null, x[2])] : []),
+    ]);
     return { ok: true };
   }
   if (x && m === 'DELETE') {

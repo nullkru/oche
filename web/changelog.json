@@ -1,4 +1,5 @@
 [
+  {"d": "2026-12-17", "t": "Gleiches Foto für Benutzer und Spieler", "x": ["Ist ein Benutzer mit einem Spieler verknüpft, haben beide immer dasselbe Foto, egal ob es im Profil, unter «Admin» oder beim Spieler geändert wird."]},
   {"d": "2026-12-17", "t": "Neue Standards für Golf und 10erlä", "x": ["Golf: Triple = 1 Schlag, Double = 2 ist neu der Standard. Die andere Variante gibt's weiterhin als Option.", "10erlä: «Runde fertig spielen» ist neu der Standard."]},
   {"d": "2026-12-17", "t": "Eigene Adresse", "x": ["Oche ist jetzt unter oche.figg.ch erreichbar. Die alte Adresse funktioniert weiterhin."]},
   {"d": "2026-12-17", "t": "Teams und verknüpfte Spieler", "x": ["Jedes Spiel geht auch in Teams: beim Start «Teams» wählen, Teams anlegen und Spieler hineintippen.", "Im Spiel sieht man, wer im Team am Wurf ist. Die Würfe zählen in die Statistik des jeweiligen Spielers.", "Admins können unter «Admin → Bearbeiten» einen Benutzer mit einem Spieler verknüpfen.", "Laufende Spiele haben im Menü eine eigene Überschrift."]},

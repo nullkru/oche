@@ -479,7 +479,9 @@ const bestLabel=k=>k==='avg'?'X01 bester Ø':k==='b27'?"Bob's 27 Punkte":k==='db
 const pct=(w,n)=>n?Math.round(w/n*100)+' %':'–';
 async function savePlayer(p){
   if(db){const {id,...d}=p;try{await db.doc('players/'+id).set(d)}catch(e){alertBox('Speichern hat nicht geklappt.');return false}}
-  players=players.map(x=>x.id===p.id?p:x);if(!db)LS.set('oche.players',players);return true;
+  players=players.map(x=>x.id===p.id?p:x);if(!db)LS.set('oche.players',players);
+  if(db&&meInfo?.player===p.id)loadMe();// Foto des verknüpften Benutzers ist mitgeändert
+  return true;
 }
 async function delMatch(id){
   if(db){try{await db.doc('matches/'+id).delete()}catch(e){alertBox('Löschen hat nicht geklappt.');return}}
@@ -1160,6 +1162,7 @@ async function saveUser(){
     const pl=document.getElementById('ueplayer');
     const r=self&&!meInfo.admin?await api('me','PUT',{name,photo:U.photo}):await api('users/'+U.id,'PUT',{name,photo:U.photo,admin:adm?adm.checked:U.admin,...(pl?{player:pl.value}:{})});
     if(self)setMe({...meInfo,name:r.name,photo:r.photo,player:r.player});
+    refresh();// Foto des verknüpften Spielers ist mitgeändert
     if(U.back==='admin'){view='admin';render();loadUsers()}else{view='home';render()}
   }catch(e){alertBox(e.message)}
 }
