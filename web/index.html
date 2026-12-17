@@ -189,8 +189,10 @@ img.av{object-fit:cover;background:var(--panel2)}
 .playing .sc .big{font-size:36px} .playing .sc:not(.act) .big{font-size:28px}
 .sc .who .avg{display:flex;flex-wrap:wrap;gap:0 9px;margin:0;padding:0;background:none;border-radius:0;font-size:14px;white-space:normal}
 .sc .who .avg i{font-style:normal;white-space:nowrap}
-.playing .marks{gap:2px;margin-top:2px}
-.playing .marks span{font-size:11px;padding:1px 0;border-radius:6px} .playing .marks span i{font-size:16px;min-height:17px}
+.playing .marks{gap:3px;margin-top:3px}
+.playing .marks span{font:700 18px/1.1 var(--disp);padding:2px 0 3px;border-radius:7px;color:var(--fg)} .playing .marks span i{font-size:30px;min-height:30px;font-weight:700}
+.marks span.hit i{color:var(--gold)}
+.marks span.dead{opacity:.25}
 .playing .mid .box{padding:6px;border-radius:12px;flex:none}
 .playing .mid th,.playing .mid td{padding:4px;font-size:13px}
 .playing .slot{min-height:46px;font-size:25px;border-radius:12px}
@@ -205,7 +207,7 @@ img.av{object-fit:cover;background:var(--panel2)}
 .playing .prow button{font-size:clamp(20px,5cqh,34px);overflow:hidden}
 .playing .prow button small{display:none}
 .playing .prow .num{font-size:clamp(19px,4.5cqh,30px);overflow:hidden}
-.playing .prow .num i{font-size:18px;min-height:0;line-height:1}
+.playing .prow .num i{font-size:clamp(20px,4cqh,28px);min-height:0;line-height:1}
 @media (orientation:portrait){
   .playing .game{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,42fr) minmax(0,58fr);min-height:760px}
 }
@@ -523,7 +525,7 @@ cricket:{name:'Cricket',k:'15–20 + BULL',desc:'Zahlen schliessen und punkten.'
     if(w>=0){G.winners=[w];G.over=true}},
   info:G=>['Runde '+G.round,G.o.mode],
   targets:G=>[15,16,17,18,19,20,25].filter(n=>G.ps.some(q=>q.k[n]<3)), big:(p,G)=>G.o.mode==='Ohne Punkte'?'':p.s,
-  sub:(G,p)=>'<div class="marks">'+[20,19,18,17,16,15,25].map(n=>`<span class="${p.k[n]>=3?'cl':''}">${n===25?'B':n}<i>${['','╱','╳','⊗'][p.k[n]]}</i></span>`).join('')+'</div>'},
+  sub:(G,p)=>'<div class="marks">'+[20,19,18,17,16,15,25].map(n=>`<span class="${G.ps.every(q=>q.k[n]>=3)?'dead':p.k[n]>=3?'cl':p.k[n]?'hit':''}">${n===25?'B':n}<i>${['','╱','╳','⊗'][p.k[n]]}</i></span>`).join('')+'</div>'},
 clock:{name:'Around the Clock',k:'1 BIS 20',desc:'Alle Zahlen der Reihe nach treffen.',
   rules:'Triff die 1, dann die 2 und so weiter bis 20 (und auf Wunsch Bull). Wer zuerst durch ist, gewinnt. Mit „Überspringen“ rückt ein Double 2 und ein Triple 3 Felder vor.',
   opts:[['hit','Gültig',['Alles','Nur Double','Nur Triple'],'Alles'],['skip','Double/Triple überspringt',['Nein','Ja'],'Nein'],['bull','Bull am Schluss',['Ja','Nein'],'Ja']],
