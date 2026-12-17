@@ -105,7 +105,11 @@ th.now,td.now{background:var(--panel2)}
 .act-row{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:8px}
 .act-row button{min-height:64px;font-size:19px}
 .boardbox{min-width:0;display:flex;flex-direction:column;align-items:center;gap:10px}
-.seg2{display:flex;gap:8px}
+.seg2{display:flex;gap:6px}
+.seg2 button{min-height:32px!important;padding:3px 12px;font-size:14px;border-radius:9px}
+.undo{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.undo svg{width:1.35em;height:1.35em;flex:none;color:var(--gold)}
+button.undo:disabled svg{color:inherit}
 .pad{width:100%;height:max(520px,calc(100dvh - 90px));max-height:820px;display:flex;flex-direction:column;gap:8px}
 .prow{flex:1 1 0;min-height:58px;display:grid;grid-template-columns:72px repeat(3,minmax(0,1fr));gap:8px;transition:flex-grow .3s}
 .prow.dead{flex-grow:.01;min-height:48px;opacity:.35}
@@ -195,7 +199,7 @@ img.av{object-fit:cover;background:var(--panel2)}
 .playing .act-row button{min-height:54px;font-size:17px;padding:6px}
 .playing .boardbox{min-height:0;container-type:size;justify-content:center}
 .playing #board{width:min(100cqw,100cqh);max-width:none;height:auto}
-.playing .seg2~#board{width:min(100cqw,calc(100cqh - 58px))}
+.playing .seg2~#board{width:min(100cqw,calc(100cqh - 44px))}
 .playing .pad{height:auto;max-height:none;flex:1 1 0;min-height:0;gap:6px}
 .playing .prow{min-height:0} .playing .prow.dead{min-height:30px}
 .playing .prow button{font-size:clamp(20px,5cqh,34px);overflow:hidden}
@@ -253,6 +257,7 @@ img.av{object-fit:cover;background:var(--panel2)}
 <script>
 // Logo: der Punkt im O ist das Bullseye
 const LOGO='<span class="logo" aria-label="Oche"><span class="o">O</span>che<i>.</i></span>';
+const UNDO='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>';
 const COLORS=['#f2b840','#4ea8ff','#ff6b61','#3ddc97','#c792ff','#ff9f43','#5ce1e6','#ff7eb6'];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const col=c=>COLORS.includes(c)?c:COLORS[0];
@@ -942,7 +947,7 @@ function render(){
       ${G.type==='x01'?g.extra(G):''}
       <div class="darts">${[0,1,2].map(i=>G.darts[i]?`<div class="slot f">${lab(G.darts[i])}</div>`:`<div class="slot">${i+1}</div>`).join('')}</div>
       <div class="msg${G.bad?' bad':''}" aria-live="polite">${esc(G.msg)}</div>
-      <div class="act-row"><button data-a="undo" ${hist.length?'':'disabled'}>↶ Zurück</button><button data-a="miss" ${G.over?'disabled':''} title="Restliche Darts daneben, nächster Spieler">Daneben →</button><button class="primary" data-a="next" ${G.darts.length?'':'disabled'}>${G.legEnd?'Nächstes Leg':'Weiter →'}</button></div>
+      <div class="act-row"><button class="undo" data-a="undo" ${hist.length?'':'disabled'}>${UNDO}Zurück</button><button data-a="miss" ${G.over?'disabled':''} title="Restliche Darts daneben, nächster Spieler">Daneben →</button><button class="primary" data-a="next" ${G.darts.length?'':'disabled'}>${G.legEnd?'Nächstes Leg':'Weiter →'}</button></div>
     </div><div class="boardbox">${inputArea(g)}</div></div>`;
     document.querySelector('.sc.act')?.scrollIntoView({block:'nearest'});
   }
@@ -954,7 +959,7 @@ function renderModal(){
   if(view==='game'&&G?.winners){
     modal.innerHTML=`<div class="modal"><div class="box win"><span class="muted">${G.winners.length>1?'Unentschieden':'Gewonnen hat'}</span><h2>${G.winners.map(i=>esc(G.ps[i].name)).join(' & ')}</h2>
     ${summary()}
-    <div class="winbtns"><button data-a="undo">↶ Vertippt?</button><button data-a="finish">Zum Menü</button><button class="primary" data-a="rematch">Revanche</button></div></div></div>`;return}
+    <div class="winbtns"><button class="undo" data-a="undo">${UNDO}Vertippt?</button><button data-a="finish">Zum Menü</button><button class="primary" data-a="rematch">Revanche</button></div></div></div>`;return}
   modal.innerHTML='';
 }
 document.addEventListener('click',e=>{
