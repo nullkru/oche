@@ -2,6 +2,11 @@
 name = "oche"
 main = "src/index.js"
 compatibility_date = "2026-06-01"
+# Erreichbar unter der eigenen Domain und weiterhin unter *.workers.dev
+workers_dev = true
+routes = [
+  { pattern = "oche.figg.ch", custom_domain = true }
+]
 
 [assets]
 directory = "../web"
