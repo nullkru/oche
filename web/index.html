@@ -334,7 +334,7 @@ async function saveMatch(){
   const m={t:Date.now(),game:G.type,ps:G.ps.map(p=>p.id),win:G.winners.map(i=>G.ps[i].id),st:{}};
   G.ps.forEach(p=>{let v=null,k='';
     if(G.type==='x01'){if(p.nd){v=+(p.pts/p.nd*3).toFixed(1);k='avg'}}
-    else if(G.type==='golf'){v=sum(p.h);k='golf'+G.o.holes}
+    else if(G.type==='golf'){v=sum(p.h);k='golf'+GAMES.golf.nh(G)}
     else if(G.type==='high'){v=p.s;k='high'+G.o.rounds}
     else if(G.type==='shanghai'){v=p.s;k='sh'+G.o.rounds}
     else if(G.type==='halve'){v=p.s;k='halve'}
@@ -530,17 +530,25 @@ x01:{name:'X01',k:'301 · 501 · 701',desc:'Von der Startzahl genau auf 0.',
     return `<div class="fin none">Noch ${p.s-170} Punkte bis in den Finish-Bereich</div>`},
   big:p=>p.s, sub:(G,p)=>[G.o.legs>1?'Legs '+p.legs+'/'+G.o.legs:'',p.open?'':'braucht Double'].filter(Boolean).join(' · ')},
 golf:{name:'Golf',k:'9 ODER 18 LÖCHER',desc:'Loch 1 ist die 1, Loch 2 die 2. Wenigste Schläge gewinnt.',
-  rules:'An jedem Loch zielst du auf die Zahl des Lochs, mit bis zu 3 Darts. Triple = 1 Schlag, Double = 2 (oder umgekehrt, siehe Optionen), kleines Single (innen) = 3, grosses Single (aussen) = 4, daneben = 7. Bei „Letzter Dart“ kannst du nach jedem Dart aufhören. Wirfst du weiter, gilt der neue Dart, auch wenn er schlechter ist.',
-  opts:[['holes','Löcher',[9,18],9],['mode','Wertung',['Letzter Dart','Bester Dart'],'Letzter Dart'],['pts','Schläge',['Triple 1 · Double 2','Double 1 · Triple 2'],'Triple 1 · Double 2']],
-  init(G){G.ps.forEach(p=>p.h=[])},
-  strokes(G,d){if(d.n!==G.round||d.m===0)return 7;const t=G.o.pts[0]==='T';if(d.m===2)return t?2:1;if(d.m===3)return t?1:2;return d.r==='in'?3:4},
+  rules:'An jedem Loch zielst du auf die Zahl des Lochs, mit bis zu 3 Darts. Triple = 1 Schlag, Double = 2 (oder umgekehrt, siehe Optionen), kleines Single (innen) = 3, grosses Single (aussen) = 4, daneben = 7. Bei «Zufall» werden die Löcher ausgelost, auch Bull kann drankommen: Bull (50) = 1 Schlag, 25 = 2 Schläge. Bei «Letzter Dart» kannst du nach jedem Dart aufhören. Wirfst du weiter, gilt der neue Dart, auch wenn er schlechter ist.',
+  opts:[['holes','Löcher',[9,18,'Zufall 9','Zufall 18'],9],['mode','Wertung',['Letzter Dart','Bester Dart'],'Letzter Dart'],['pts','Schläge',['Triple 1 · Double 2','Double 1 · Triple 2'],'Triple 1 · Double 2']],
+  init(G){G.nh=parseInt(String(G.o.holes).replace(/\D/g,''));
+    const all=[...Array.from({length:20},(_,i)=>i+1),25];
+    G.seq=String(G.o.holes).startsWith('Zufall')?shuffle(all).slice(0,G.nh):Array.from({length:G.nh},(_,i)=>i+1);
+    G.ps.forEach(p=>p.h=[])},
+  nh:G=>G.nh||+G.o.holes,
+  tg:G=>G.seq?G.seq[Math.min(G.round,G.seq.length)-1]:G.round,
+  strokes(G,d){const n=this.tg(G);if(d.n!==n||d.m===0)return 7;
+    if(n===25)return d.m===2?1:2;
+    const t=G.o.pts[0]==='T';if(d.m===2)return t?2:1;if(d.m===3)return t?1:2;return d.r==='in'?3:4},
   dart(G,p,d){const s=G.darts.map(x=>this.strokes(G,x));G.hs=G.o.mode[0]==='B'?Math.min(...s):s[s.length-1];
     G.msg=G.hs+(G.hs===1?' Schlag':' Schläge');if(G.o.mode[0]==='B'&&G.hs===1)G.over=true},
   next(G){const p=G.ps[G.cur];p.h.push(G.hs);
-    if(G.ps.every(q=>q.h.length>=G.o.holes)){const t=G.ps.map(q=>sum(q.h)),b=Math.min(...t);G.winners=t.flatMap((x,i)=>x===b?[i]:[])}},
-  info:G=>['Loch '+G.round,'von '+G.o.holes+' · Ziel: die '+G.round],
-  targets:G=>[G.round], big:p=>sum(p.h), sub:(G,p)=>p.h.length?'Letztes Loch: '+p.h[p.h.length-1]:'Schläge',
-  extra(G){return '<div class="box tablewrap"><table><tr><th>Loch</th>'+Array.from({length:G.o.holes},(_,i)=>`<th class="${i+1===G.round?'now':''}">${i+1}</th>`).join('')+'</tr>'+G.ps.map(p=>`<tr><td>${esc(p.name)}</td>`+Array.from({length:G.o.holes},(_,i)=>`<td class="${i+1===G.round?'now':''}">${p.h[i]??'·'}</td>`).join('')+'</tr>').join('')+'</table></div>'}},
+    if(G.ps.every(q=>q.h.length>=this.nh(G))){const t=G.ps.map(q=>sum(q.h)),b=Math.min(...t);G.winners=t.flatMap((x,i)=>x===b?[i]:[])}},
+  info(G){const n=this.tg(G);return ['Loch '+G.round,'von '+this.nh(G)+' · Ziel: '+(n===25?'Bull':'die '+n)]},
+  targets(G){return [this.tg(G)]}, big:p=>sum(p.h), sub:(G,p)=>p.h.length?'Letztes Loch: '+p.h[p.h.length-1]:'Schläge',
+  extra(G){const N=this.nh(G),L=i=>{const n=G.seq?G.seq[i]:i+1;return n===25?'B':n};
+    return '<div class="box tablewrap"><table><tr><th>Loch</th>'+Array.from({length:N},(_,i)=>`<th class="${i+1===G.round?'now':''}">${L(i)}</th>`).join('')+'</tr>'+G.ps.map(p=>`<tr><td>${esc(p.name)}</td>`+Array.from({length:N},(_,i)=>`<td class="${i+1===G.round?'now':''}">${p.h[i]??'·'}</td>`).join('')+'</tr>').join('')+'</table></div>'}},
 cricket:{name:'Cricket',k:'15–20 + BULL',desc:'Zahlen schliessen und punkten.',
   rules:'Triff 15–20 und Bull je dreimal (Double = 2, Triple = 3), dann ist die Zahl geschlossen. Standard: weitere Treffer geben dir Punkte, solange ein Gegner offen ist. Cut Throat: die Punkte bekommen die offenen Gegner, wenig ist gut. Ohne Punkte: wer zuerst alles schliesst, gewinnt.',
   opts:[['mode','Variante',['Standard','Cut Throat','Ohne Punkte'],'Standard']],
