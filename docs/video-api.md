@@ -1,0 +1,204 @@
+# Video-System anbinden (Treffererkennung)
+
+Diese Seite beschreibt, wie ein Kamera- oder Videosystem mit automatischer Treffererkennung
+an Oche angebunden werden kann. Es gibt zwei Wege:
+
+| Weg | Status | Wann sinnvoll |
+|-----|--------|---------------|
+| **A. Browser-Plugin** (`window.Oche`) | ✅ vorhanden | Erkennung läuft auf demselben Gerät wie die App oder kann per lokalem Netz/WebSocket an den Browser senden |
+| **B. Server-API** (`/api/video/v1/…`) | 📝 geplant (nur Spezifikation) | Erkennung läuft auf einem anderen Gerät (z.B. Raspberry Pi mit Kamera am Board) und soll direkt mit dem Server reden |
+
+Für den Anfang reicht fast immer **Weg A**. Weg B ist hier als Vertrag festgehalten, damit
+später nichts umgebaut werden muss.
+
+---
+
+## Begriffe
+
+| Feld | Bedeutung |
+|------|-----------|
+| `n`  | Zahl 1–20, `25` = Bull, `0` = daneben |
+| `m`  | Multiplikator: `0` daneben, `1` Single, `2` Double, `3` Triple (Bull: 1 = 25, 2 = 50) |
+| `r`  | Ring (optional): `in` = Single innen (zwischen Bull und Triple), `out` = Single aussen, `T`, `D`, `miss` |
+| `x`, `y` | Position auf der Scheibe (optional), Mittelpunkt = 0/0, Radius Double-Ring aussen = 170 (mm, wie eine echte Steeldart-Scheibe) |
+| `conf` | Sicherheit der Erkennung 0–1 (optional) |
+| `src` | Herkunft, z.B. `kamera`. Die App zeigt so, ob ein Wurf getippt oder erkannt wurde |
+| `game` | ID des laufenden Spiels. Gleich wie die ID des gespeicherten Spiels in der Statistik |
+
+Beispiel-Wurf: `{ "n": 20, "m": 3, "r": "T", "conf": 0.97, "src": "kamera" }` = Triple 20.
+
+---
+
+## Weg A: Browser-Plugin (vorhanden)
+
+Ausführlich in [`erweiterungen.md`](erweiterungen.md). Kurz:
+
+1. Plugin-Datei anlegen, z.B. `web/plugins/video.js`.
+2. In `web/config.js` eintragen: `window.OCHE_PLUGINS = ['plugins/video.js'];`
+3. Im Plugin Treffer weitergeben:
+
+```js
+// web/plugins/video.js – Beispiel: Erkennung schickt Treffer per WebSocket im lokalen Netz
+const ws = new WebSocket('wss://kamera.local:8443/darts');      // Adresse des Erkennungs-Geräts
+ws.onmessage = ev => {
+  const msg = JSON.parse(ev.data);
+  if (msg.type === 'dart') Oche.throwDart({ n: msg.n, m: msg.m, r: msg.r, src: 'kamera' });
+  if (msg.type === 'takeout') Oche.next();                     // Darts gezogen = Aufnahme fertig
+};
+// Anzeige im Spielbildschirm
+Oche.addPanel(() => `<div class="box"><small>Kamera: ${ws.readyState === 1 ? '🟢 verbunden' : '🔴 getrennt'}</small></div>`);
+ws.onopen = ws.onclose = () => Oche.rerender();
+// Korrekturen in der App an die Kamera melden (z.B. für Training der Erkennung)
+Oche.on('undo', e => ws.readyState === 1 && ws.send(JSON.stringify({ type: 'undo', game: e.game })));
+```
+
+`Oche.throwDart` läuft durch dieselbe Spiellogik wie ein Tipp auf den Bildschirm
+(Bust, Checkout, Statistik, alle Spiele). Rückgabe `true` = angenommen, `false` = gerade kein
+Wurf möglich (z.B. Aufnahme schon voll oder kein Spiel offen).
+
+**Hinweis https:** Die App läuft nur über https. Ein Browser erlaubt von dort aus nur
+`wss://`-Verbindungen (nicht `ws://`). Das Erkennungs-Gerät braucht also ein Zertifikat, oder
+die Verbindung läuft über Weg B.
+
+---
+
+## Weg B: Server-API (geplant)
+
+> Noch **nicht gebaut**. Diese Spezifikation ist der Vertrag für später. Alle Pfade beginnen mit
+> `/api/video/v1`. Antworten sind JSON. Fehler wie im Rest der API: `{ "error": "code", "message": "Text" }`.
+
+### Idee
+
+```
+ Kamera/PC ──(HTTPS + WebSocket)──▶  Cloudflare Worker  ──(WebSocket)──▶  Tablet mit Oche
+             Würfe, Status                 Durable Object «Board»            zeigt und zählt
+```
+
+Pro Board gibt es ein Durable Object (Cloudflare). Es hält die Verbindungen von Kamera und
+Tablet und leitet Würfe in beide Richtungen weiter. Das Spiel selbst wird weiter in der App
+gerechnet. Der Server prüft nur Format und Berechtigung.
+
+### Anmeldung eines Geräts
+
+Ein Admin des Vereins erzeugt in der App unter Admin einen **Geräte-Token** für ein Board.
+Das Gerät schickt ihn bei jeder Anfrage mit:
+
+```
+Authorization: Device <token>
+```
+
+Ein Geräte-Token gehört zu genau einem Verein und einem Board, kann nur Würfe senden und
+Status lesen und kann jederzeit widerrufen werden. Keine Benutzer-Passwörter auf dem Gerät.
+
+| Methode | Pfad | Zweck |
+|---------|------|-------|
+| `POST` | `/api/video/v1/devices` | (App, Admin) Neues Gerät anlegen → `{ id, token, board }`. Token wird nur einmal angezeigt |
+| `GET` | `/api/video/v1/devices` | (App, Admin) Geräte des Vereins auflisten |
+| `DELETE` | `/api/video/v1/devices/{id}` | (App, Admin) Gerät widerrufen |
+
+### Status und laufendes Spiel
+
+| Methode | Pfad | Zweck |
+|---------|------|-------|
+| `GET` | `/api/video/v1/board` | (Gerät) Aktueller Stand: `{ board, game, gameType, player, round, dartsInTurn, targets }` oder `{ game: null }` |
+
+`targets` = Felder, die gerade zählen (wie die Markierung auf der Scheibe in der App),
+z.B. `[{ "n": 20, "m": 3 }]`. Damit kann die Erkennung unsichere Treffer besser einordnen.
+
+### Würfe senden
+
+| Methode | Pfad | Zweck |
+|---------|------|-------|
+| `POST` | `/api/video/v1/darts` | (Gerät) Einen Wurf melden |
+| `POST` | `/api/video/v1/turn` | (Gerät) Aufnahme beenden (Darts gezogen) |
+| `POST` | `/api/video/v1/undo` | (Gerät) Letzten Wurf zurücknehmen |
+
+Body für `/darts`:
+
+```json
+{ "id": "kam-000123", "game": "abc123", "n": 20, "m": 3, "r": "T", "x": 2.1, "y": -101.4, "conf": 0.97, "t": 1797530000000 }
+```
+
+- `id` vom Gerät vergeben (eindeutig). Gleiche `id` zweimal = wird nur einmal gezählt.
+- `game` optional. Fehlt sie, gilt der Wurf für das gerade laufende Spiel am Board.
+- Antwort: `{ "ok": true, "accepted": true }` oder `accepted: false` mit Grund (`no_game`, `turn_full`, `game_over`).
+- Unter einer einstellbaren Sicherheit (z.B. `conf < 0.8`) fragt die App nach, statt den Wurf direkt zu zählen.
+
+### Live-Verbindung (WebSocket)
+
+```
+GET /api/video/v1/live      (Upgrade: websocket, Authorization: Device <token> oder Benutzer-Token)
+```
+
+Nachrichten sind JSON mit `type`:
+
+| `type` | Richtung | Inhalt |
+|--------|----------|--------|
+| `dart` | Gerät → App | wie Body von `/darts` |
+| `turn` | Gerät → App | `{ game }` Aufnahme fertig |
+| `undo` | beide | `{ game }` |
+| `state` | App → Gerät | wie `GET /board`, nach jeder Änderung |
+| `status` | Gerät → App | `{ camera: "ok" \| "kein Bild" \| "kalibrieren", fps, temp }` |
+| `ping` / `pong` | beide | alle 20 s |
+
+### Video und Highlights (optional, später)
+
+| Methode | Pfad | Zweck |
+|---------|------|-------|
+| `POST` | `/api/video/v1/clips` | (Gerät) Clip anmelden: `{ game, from, to, url, kind: "180" \| "checkout" \| "highlight" }` |
+| `GET` | `/api/video/v1/clips?game=…` | (App) Clips zu einem Spiel |
+
+Die Videos selbst liegen nicht in der D1-Datenbank, sondern z.B. in Cloudflare R2 oder auf
+dem Gerät. In Oche wird nur der Link mit Spiel-ID und Zeitpunkt gespeichert. Die Zeitpunkte
+passen zu den Ereignissen `dart` und `turn` (Feld `t`, Millisekunden).
+
+### Datenbank (geplant)
+
+```sql
+-- worker/migrations/00xx_video.sql (noch nicht angelegt)
+CREATE TABLE devices (id TEXT PRIMARY KEY, club TEXT NOT NULL, board TEXT NOT NULL, name TEXT,
+  token_hash TEXT UNIQUE NOT NULL, created INTEGER NOT NULL, last_seen INTEGER);
+CREATE TABLE clips (id TEXT PRIMARY KEY, club TEXT NOT NULL, game TEXT NOT NULL, t_from INTEGER,
+  t_to INTEGER, kind TEXT, url TEXT NOT NULL, created INTEGER NOT NULL);
+```
+
+---
+
+## Mit einem AI-Agenten umsetzen
+
+Ein Coding-Agent (z.B. Claude Code) kann die Anbindung mit dieser Doku bauen. Vorgehen:
+
+1. Agent auf das Repo `nullkru/oche` ansetzen und auf diese Datei und `CLAUDE.md` verweisen.
+2. Erst Weg A bauen lassen (ein Plugin), das läuft ohne Server-Änderung.
+3. Testen mit einem **Simulator** statt echter Kamera (siehe Prompt), danach echte Kamera.
+4. Erst wenn nötig Weg B: Agent soll genau die Pfade oben umsetzen, als neue Migration und
+   im Worker, und den Changelog nachführen.
+
+Beispiel-Prompt:
+
+> Lies `docs/video-api.md`, `docs/erweiterungen.md` und `CLAUDE.md` im Repo nullkru/oche.
+> Baue ein Plugin `web/plugins/video.js` nach «Weg A», das sich per WebSocket mit
+> `<Adresse der Erkennungs-Software>` verbindet und erkannte Würfe mit `Oche.throwDart`
+> einträgt. Die Erkennungs-Software sendet `<Format beschreiben oder Beispiel einfügen>`.
+> Baue zusätzlich einen kleinen Simulator (Node-Skript), der zufällige Würfe im gleichen
+> Format sendet, damit ich ohne Kamera testen kann. Zeig im Spielbildschirm mit
+> `Oche.addPanel` an, ob die Kamera verbunden ist. Keine Änderungen an der Spiellogik.
+
+Für Weg B:
+
+> Setze in `worker/` die geplante Server-API aus `docs/video-api.md` («Weg B») um:
+> Migration für `devices`, Geräte-Token im Admin-Bereich (nur Admins des Vereins),
+> `POST /api/video/v1/darts` und die WebSocket-Verbindung über ein Durable Object pro Board.
+> Würfe müssen pro Verein getrennt sein (Spalte `club`, siehe `docs`/Migration 0007).
+
+## Mit Programmierkenntnissen umsetzen
+
+- **Erkennung:** Fertige Systeme wie Autodarts (Kameras + Software) liefern Treffer über eine
+  eigene Schnittstelle. Eine kleine Brücke wandelt deren Format in das Format oben um.
+  Eigene Erkennung ist möglich (z.B. OpenCV, 2–3 Kameras, Differenzbild vor/nach dem Wurf),
+  aber deutlich aufwändiger.
+- **Lokal testen:** `cd worker && npx wrangler dev`, App auf `http://localhost:8787`,
+  Plugin in `web/config.js` eintragen. In der Browser-Konsole geht auch direkt
+  `Oche.throwDart({ n: 20, m: 3, src: 'test' })`.
+- **Regeln im Repo:** Direkt auf `main`, jeder Push deployt. Schema nur als neue Datei in
+  `worker/migrations/`. Sichtbare Änderungen in `web/changelog.json`.

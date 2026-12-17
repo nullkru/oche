@@ -160,6 +160,9 @@ async function route(req, env) {
   const body = async () => { try { return await req.json(); } catch { throw new Err(400, 'invalid', 'Ungültige Daten.'); } };
 
   if (path === '/api/config' && m === 'GET') return { googleClientId: env.GOOGLE_CLIENT_ID || '' };
+  // Video-Schnittstelle: vorbereitet, noch nicht gebaut (Spezifikation: docs/video-api.md)
+  if (path === '/api/video/v1' && m === 'GET') return { version: 1, status: 'geplant', docs: 'docs/video-api.md' };
+  if (path.startsWith('/api/video/')) throw new Err(501, 'not_implemented', 'Die Video-Schnittstelle ist vorbereitet, aber noch nicht gebaut. Siehe docs/video-api.md.');
 
   if ((path === '/api/register' || path === '/api/login') && m === 'POST') {
     if (!env.PEPPER) throw new Err(500, 'config', 'PEPPER ist nicht gesetzt.');

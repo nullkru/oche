@@ -6,6 +6,7 @@ Ein einziger Cloudflare Worker liefert alles aus:
 - `worker/` – API + Login unter `/api/*`, Daten in D1 (SQLite)
 - `worker/migrations/` – Datenbank-Schema, wird mit `wrangler d1 migrations apply` eingespielt
 - `docs/erweiterungen.md` – Schnittstelle für Plugins (z.B. ein Kamera-/Videosystem)
+- `docs/video-api.md` – Video-System mit Treffererkennung anbinden: Plugin-Weg, geplante Server-API, Anleitung für AI-Agenten
 
 Kostet im Free-Plan nichts. Du brauchst Node.js, kein sudo.
 
