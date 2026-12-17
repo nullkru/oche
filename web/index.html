@@ -169,6 +169,7 @@ img.av{object-fit:cover;background:var(--panel2)}
 .urow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .urow .who{margin-right:auto;min-width:0}
 .urow small{color:var(--mute)}
+.clog ul{margin:4px 0 0;padding-left:20px;color:var(--mute)}.clog li{margin:2px 0}
 @media (max-width:760px), (orientation:portrait){
   .game,.two{grid-template-columns:minmax(0,1fr)}
   .scores{max-height:none}
@@ -969,7 +970,8 @@ function render(){
   }else if(view==='admin'){
     app.innerHTML=`<div class="top"><button data-a="home">← Zurück</button><h2>Benutzer</h2></div>
     <p class="muted" style="margin:0">Benutzer sind die Logins. Spieler für Spiele und Statistik verwaltest du unter «Spieler».</p>
-    <div class="box">${users.length?users.map(u=>`<div class="urow">${av(u)}<span class="who"><b>${esc(u.name)}</b> ${u.admin?'<span class="badge">Admin</span>':''}<br><small>${u.google?'Google-Login':'Login: '+esc(u.login)} · seit ${new Date(u.created).toLocaleDateString('de-CH')}</small></span><button data-a="uadmin" data-v="${esc(u.id)}" ${u.id===meInfo?.id?'disabled':''}>${u.admin?'Admin entfernen':'Zum Admin machen'}</button><button data-a="uedit" data-v="${esc(u.id)}">Bearbeiten</button></div>`).join(''):'<p class="muted" style="margin:0">Lade …</p>'}</div>`;
+    <div class="box">${users.length?users.map(u=>`<div class="urow">${av(u)}<span class="who"><b>${esc(u.name)}</b> ${u.admin?'<span class="badge">Admin</span>':''}<br><small>${u.google?'Google-Login':'Login: '+esc(u.login)} · seit ${new Date(u.created).toLocaleDateString('de-CH')}</small></span><button data-a="uadmin" data-v="${esc(u.id)}" ${u.id===meInfo?.id?'disabled':''}>${u.admin?'Admin entfernen':'Zum Admin machen'}</button><button data-a="uedit" data-v="${esc(u.id)}">Bearbeiten</button></div>`).join(''):'<p class="muted" style="margin:0">Lade …</p>'}</div>
+    <div class="box"><h3>Changelog</h3>${changelog?changelog.slice(0,30).map(c=>`<div class="clog"><b>${esc(c.t)}</b> <small class="muted">${esc(new Date(c.d).toLocaleDateString('de-CH'))}</small><ul>${(c.x||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`).join(''):'<p class="muted" style="margin:0">Lade …</p>'}</div>`;
   }else if(view==='user'){
     const U=uedit,self=U.id===meInfo?.id;
     app.innerHTML=`<div class="top"><button data-a="${U.back}">← Zurück</button><h2>${self?'Mein Profil':esc(U.name)}</h2><button class="primary" data-a="usave">Speichern</button></div>
@@ -1041,7 +1043,7 @@ document.addEventListener('click',e=>{
     case'pedit':statId=v;startEdit();view='player';render();break;
     case'pphoto':editing.name=document.getElementById('editname').value;pickPhoto(ph=>{editing.photo=ph;render()});break;
     case'pphotodel':editing.name=document.getElementById('editname').value;editing.photo='';render();break;
-    case'admin':view='admin';users=[];render();loadUsers();break;
+    case'admin':view='admin';users=[];render();loadUsers();loadChangelog();break;
     case'profile':if(!meInfo){loadMe();break}uedit={...meInfo,back:'home'};view='user';render();break;
     case'uedit':{const u=users.find(x=>x.id===v);if(u){uedit={...u,back:'admin'};view='user';render()}break}
     case'uadmin':{const u=users.find(x=>x.id===v);if(u)ask((u.admin?'Admin-Rechte von ':'')+u.name+(u.admin?' entfernen?':' zum Admin machen?'),()=>api('users/'+u.id,'PUT',{admin:!u.admin}).then(loadUsers).catch(e=>alertBox(e.message)));break}
@@ -1090,6 +1092,8 @@ document.addEventListener('click',e=>{
   }
 });
 function startEdit(){const p=players.find(x=>x.id===statId),S=pstats(p);editing={name:p.name,color:p.color,photo:p.photo||''};TYPES.forEach(t=>editing[t]={n:S.by[t].n,w:S.by[t].w})}
+let changelog=null;
+function loadChangelog(){fetch('changelog.json',{cache:'no-cache'}).then(r=>r.json()).then(c=>{changelog=c;if(view==='admin')render()}).catch(()=>{})}
 function loadUsers(){api('users').then(u=>{users=u;if(view==='admin')render()}).catch(e=>alertBox(e.message))}
 async function saveUser(){
   const U=uedit,self=U.id===meInfo?.id,name=document.getElementById('uename').value.trim(),adm=document.getElementById('ueadmin');

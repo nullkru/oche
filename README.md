@@ -13,6 +13,8 @@ Kostet im Free-Plan nichts. Du brauchst Node.js, kein sudo.
 
 X01, Cricket, 10erlä, Golf, Killer (2/3/5/7 Leben), Halve-It (Split Score), Shanghai, Around the Clock, High Score.
 
+Training: Bob's 27, Checkout 121, Doubles-Jagd, Scoring.
+
 ## Benutzer und Admins
 
 - Registrieren geht nur mit dem Einladungscode (`INVITE_CODE`).
@@ -66,6 +68,10 @@ z.B. `dart.deinedomain.ch` (die Domain muss bei Cloudflare liegen).
 1. https://console.cloud.google.com/auth/clients → OAuth-Client vom Typ **Web application**.
 2. **Authorized JavaScript origins**: die URL deiner App, z.B. `https://oche.<konto>.workers.dev`
 3. Client-ID in `wrangler.toml` bei `GOOGLE_CLIENT_ID` eintragen und deployen.
+
+## Changelog
+
+Die Änderungen stehen in `web/changelog.json` und erscheinen in der App unter «Admin». Bei jeder sichtbaren Änderung oben einen Eintrag ergänzen.
 
 ## Lokal entwickeln
 
