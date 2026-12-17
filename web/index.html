@@ -250,6 +250,7 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
 .muls button.sel{opacity:1;border-color:var(--fg)}
 .keys .nums{display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(4,minmax(0,1fr));gap:8px;flex:4.6 1 0;min-height:0}
 .bulls{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:1 1 0}
+.pickn .nums{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;height:100%}.pickn button{min-height:52px!important;display:flex;flex-direction:column;align-items:center;justify-content:center}.pickn button small{font:500 11px var(--body);opacity:.8;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .keys button.sug{border:3px solid var(--gold);box-shadow:0 0 14px var(--gold);opacity:1}
 .sum .disp{text-align:center;font:700 clamp(40px,12cqh,84px)/1 var(--disp);color:var(--gold);background:var(--panel);border-radius:14px;padding:6px;font-variant-numeric:tabular-nums}
 .sum small{text-align:center}
@@ -613,18 +614,18 @@ shanghai:{name:'Shanghai',k:'RUNDE = ZAHL',desc:'Single, Double und Triple in ei
   info:G=>['Runde '+G.round,'von '+G.o.rounds+' · Ziel: die '+G.round],
   targets:G=>[G.round], big:p=>p.s, sub:()=>'Punkte'},
 killer:{name:'Killer',k:'AB 2 SPIELERN',desc:'Werde Killer und nimm den anderen die Leben.',
-  help:["Leben: mit wie vielen Leben jeder startet.", "Die Zahlen werden zufällig verteilt und stehen bei jedem Spieler.", "Nur Doubles zählen. Solange du kein Killer bist, zählt nur dein eigenes Double."],
+  help:["Leben: mit wie vielen Leben jeder startet.", "Zahlen «Zufall»: jeder bekommt eine zufällige Zahl. «Selbst wählen»: nach dem Start wählt jeder der Reihe nach seine Zahl, per Taste oder indem er auf die Scheibe tippt. Jede Zahl gibt es nur einmal.", "Nur Doubles zählen. Solange du kein Killer bist, zählt nur dein eigenes Double."],
   rules:'Jeder bekommt eine Zahl. Triff das Double deiner Zahl, dann bist du Killer. Als Killer nimmt jeder Treffer auf das Double eines Gegners diesem ein Leben. Triffst du als Killer dein eigenes Double, verlierst du selbst eines. Wer zuletzt übrig ist, gewinnt.',
   min:2,
-  opts:[['lives','Leben',[2,3,5,7],3]],
-  init(G){const ns=shuffle(Array.from({length:20},(_,i)=>i+1));G.ps.forEach((p,i)=>{p.num=ns[i];p.l=G.o.lives;p.kill=false})},
+  opts:[['lives','Leben',[2,3,5,7],3],['nums','Zahlen',['Zufall','Selbst wählen'],'Zufall']],
+  init(G){const ns=shuffle(Array.from({length:20},(_,i)=>i+1)),own=G.o.nums==='Selbst wählen';G.ps.forEach((p,i)=>{p.num=own?0:ns[i];p.l=G.o.lives;p.kill=false});if(own)G.pick=0},
   dart(G,p,d){if(d.m!==2)return;const q=G.ps.find(x=>x.num===d.n&&x.l>0);if(!q)return;
     if(!p.kill){if(q===p){p.kill=true;G.msg=p.name+' ist Killer!'}return}
     q.l--;G.msg=q.l?q.name+' verliert ein Leben':q.name+' ist raus!';G.bad=true;
     const al=G.ps.flatMap((x,i)=>x.l>0?[i]:[]);if(al.length===1){G.winners=al;G.over=true}else if(p.l===0)G.over=true},
-  info(G){const p=G.ps[G.cur];return [p.kill?'Jagd frei':'Ziel: D'+p.num,p.kill?'Triff die Doubles der Gegner':'Triff dein Double']},
-  targets:G=>{const p=G.ps[G.cur];return p.kill?G.ps.filter(q=>q.l>0&&q!==p).map(q=>q.num):[p.num]},
-  alive:p=>p.l>0, big:p=>p.l?'♥'.repeat(Math.min(p.l,3))+(p.l>3?'+'+(p.l-3):''):'✕', sub:(G,p)=>'Zahl '+p.num+(p.kill?' · Killer':'')},
+  info(G){if(G.pick!=null)return ['Zahlen wählen',esc(G.ps[G.pick].name)+' wählt seine Zahl'];const p=G.ps[G.cur];return [p.kill?'Jagd frei':'Ziel: D'+p.num,p.kill?'Triff die Doubles der Gegner':'Triff dein Double']},
+  targets:G=>{if(G.pick!=null)return null;const p=G.ps[G.cur];return p.kill?G.ps.filter(q=>q.l>0&&q!==p).map(q=>q.num):[p.num]},
+  alive:p=>p.l>0, big:p=>p.l?'♥'.repeat(Math.min(p.l,3))+(p.l>3?'+'+(p.l-3):''):'✕', sub:(G,p)=>'Zahl '+(p.num||'?')+(p.kill?' · Killer':'')},
 zehn:{name:'10erlä',k:'8 PUNKTE + DOUBLE',desc:'Auf 8 Punkte kommen, dann mit dem Double raus. Wenigste Darts gewinnt.',
   help:["Zahl: wird ausgelost oder fest gewählt und gilt für alle.", "Spielende «Runde fertig spielen»: ist jemand fertig, dürfen die anderen die Runde noch zu Ende werfen. Dann gewinnt, wer am wenigsten Darts gebraucht hat. «Alle fertig»: es wird gespielt, bis alle fertig sind.", "Ein Double, das dich erst auf 8 oder mehr bringt, beendet noch nicht. Erst ein Double ab 8 Punkten macht dich fertig."],
   rules:'Zu Beginn wird eine Zahl ausgelost oder gewählt. Nur diese Zahl zählt: Single = 1 Punkt, Double = 2, Triple = 3. Sobald du mindestens 8 Punkte hast, ist nur noch das Double der Zahl offen. Triffst du es, bist du fertig. Wer mit den wenigsten Darts fertig ist, gewinnt. Bei „Runde fertig spielen“ endet das Spiel, sobald nach dem ersten Fertigen alle gleich oft dran waren.',
@@ -737,7 +738,18 @@ function startGame(type,o,ps,teams=null){
   GAMES[type].init(G);G.ts=clone(G.ps[0]);hist=[];view='game';persist();render();
   Oche.emit('game:start',{game:G.id,gameType:type,options:clone(G.o),players:clone(G.ps)});
 }
+// Killer «Selbst wählen»: jeder Spieler bekommt nach dem Start seine Zahl
+function pickNum(n){
+  if(G.ps.some(q=>q.num===n)){alertBox('Die '+n+' ist schon vergeben.');return}
+  hist.push(clone(G));G.ps[G.pick].num=n;G.pick++;
+  if(G.pick>=G.ps.length){G.pick=null;G.msg='Alle Zahlen verteilt. '+G.ps[G.cur].name+' beginnt.'}
+  persist();render();
+}
+function pickPad(){
+  return `<div class="keys pickn"><div class="nums">${Array.from({length:20},(_,i)=>i+1).map(n=>{const q=G.ps.find(x=>x.num===n);return `<button data-a="pknum" data-v="${n}" ${q?'disabled':''}>${n}${q?`<small>${esc(q.name)}</small>`:''}</button>`}).join('')}</div></div>`;
+}
 function throwDart(d){
+  if(G.pick!=null){if(d.n>=1&&d.n<=20)pickNum(d.n);return}
   if(G.over||G.winners||G.darts.length>=3)return;
   hist.push(clone(G));G.msg='';G.bad=false;G.darts.push(d);
   {const p=G.ps[G.cur],i0=p.i,pts0=p.pts||0;GAMES[G.type].dart(G,p,d);
@@ -756,12 +768,14 @@ function throwDart(d){
 function endCheck(){if(G?.winners&&!G.ended){G.ended=true;persist();Oche.emit('game:end',{game:G.id,gameType:G.type,winners:G.winners.map(i=>G.ps[i].id),state:clone(G)})}}
 // «Daneben»: restliche Darts der Aufnahme als Fehlwürfe zählen und weitergeben (ein Schritt zum Rückgängigmachen)
 function missRest(){
+  if(G?.pick!=null)return;
   if(!G||G.winners)return;const h0=hist.length;
   while(!G.over&&!G.winners&&G.darts.length<3)throwDart({n:0,m:0,r:'miss'});
   if(!G.winners)nextTurn();
   hist.splice(h0+1);persist();
 }
 function nextTurn(){
+  if(G?.pick!=null)return;
   if(!G.darts.length||G.winners)return;
   // Weiter mit weniger als 3 Darts: die restlichen wurden geworfen, aber nicht getroffen
   // (ausser Golf, dort darf man nach jedem Dart aufhören)
@@ -882,6 +896,7 @@ function submitSum(x,nd){
   endCheck();
 }
 function inputArea(g){
+  if(G.pick!=null)return pickPad();
   const t=G.type,o=IN[t]||IN._,mo=inMode(t),tg=g.targets?g.targets(G):null;
   const sw='<div class="seg2">'+o.map(([k,l])=>`<button data-a="inm" data-v="${k}" class="${mo===k?'on':''}">${l}</button>`).join('')+'</div>';
   if(mo==='board')return sw+boardSVG(t==='x01'?null:tg);
@@ -1236,6 +1251,7 @@ document.addEventListener('click',e=>{
     case'miss':missRest();break;
     case'next':nextTurn();break;
     case'undo':undo();break;
+    case'pknum':pickNum(+v);break;
     case'rules':{const g=GAMES[G.type];alertBox(g.rules+(g.help?'\n\n'+g.help.map(h=>'• '+h).join('\n'):''));break}
     case'rematch':{saveMatch();dropRun(G.id);const ps=[...G.ps.slice(1),G.ps[0]];startGame(G.type,G.o,ps,ps[0].team?ps.map(p=>({name:p.name,ps:p.mem})):null);break}
     case'finish':saveMatch();dropRun(G.id);G=null;hist=[];view='home';render();break;
