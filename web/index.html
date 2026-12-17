@@ -51,6 +51,7 @@ h1,h2,h3{font-family:var(--disp);margin:0;line-height:1.05;text-wrap:balance}
 .tile .k{font:600 15px var(--disp);letter-spacing:.14em;color:var(--gold)}
 .tile small{color:var(--mute);font-weight:400}
 .top h2.hv{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.top h2.hv .vtag{font-size:12px;padding:3px 6px}
+.box.clubbar{flex-direction:row;padding:12px 18px;align-items:center;justify-content:space-between;gap:10px;border-color:var(--gold)}
 .vtag{display:inline-block;font:700 14px/1 var(--disp);letter-spacing:.08em;text-transform:uppercase;background:var(--gold);color:var(--ink);border-radius:7px;padding:4px 8px;vertical-align:middle;margin-left:6px;white-space:nowrap}
 .sect{font-size:22px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
 .tile.train{background:linear-gradient(140deg,#2c2614,var(--panel))}
@@ -453,7 +454,9 @@ const API=String(window.OCHE_API||'').replace(/\/+$/,'');
 let token=LS.get('oche.token',null), me=LS.get('oche.me',''), meInfo=LS.get('oche.meinfo',null), users=[], uedit=null, authMode='login', authErr='', googleId='', pendingCred=null, started=false;
 async function api(path,method='GET',body){
   let r;
-  try{r=await fetch(API+'/api/'+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body)})}
+  // Besitzer kann einen anderen Verein ansehen (Header X-Club)
+  const vc=token&&meInfo?.owner?LS.get('oche.club',null):null;
+  try{r=await fetch(API+'/api/'+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(vc?{'X-Club':vc}:{})},body:body===undefined?undefined:JSON.stringify(body)})}
   catch(e){throw {code:'offline',message:'Keine Verbindung zum Server.'}}
   const j=await r.json().catch(()=>({}));
   if(!r.ok){if(j.error==='auth')setSession(null,'');throw {code:j.error,message:j.message||'Fehler '+r.status}}
@@ -514,7 +517,9 @@ function startSync(){
 function setMe(u){if(u&&u.player===undefined&&meInfo?.player)u.player=meInfo.player;meInfo=u;me=u?.name||'';LS.set('oche.meinfo',u);LS.set('oche.me',me)}
 function loadMe(){api('me').then(u=>{setMe(u);if(view==='home')render()}).catch(()=>{})}
 function setSession(t,u){
-  token=t;LS.set('oche.token',t);setMe(u&&u.id?{id:u.id,name:u.name,login:u.login,google:u.google,admin:u.admin,photo:u.photo,player:u.player}:null);
+  // Nach dem Login immer im eigenen Verein starten (Mirk: oche-420)
+  LS.set('oche.club',null);
+  token=t;LS.set('oche.token',t);setMe(u&&u.id?{id:u.id,name:u.name,login:u.login,google:u.google,admin:u.admin,photo:u.photo,player:u.player,owner:u.owner,club:u.club,shared:u.shared}:null);
   if(t){authErr='';pendingCred=null;view='home';startSync()}
   render();
 }
@@ -1396,7 +1401,7 @@ function render(){
   if(!token&&view!=='help'){modal.innerHTML='';return authView()}
   if(view==='help'){app.innerHTML=helpView();return}
   if(view==='home'){
-    app.innerHTML=`<div class="top"><h1 data-a="fact" title="Dart-Fakt" style="cursor:pointer">${LOGO}</h1><button data-a="players">Spieler</button><button data-a="stats">Statistik</button>${meInfo?.admin?'<button data-a="admin">Admin</button>':''}<button class="pick" data-a="profile" title="Mein Profil" aria-label="Mein Profil">${meInfo?av(meInfo):'Profil'}</button></div>
+    app.innerHTML=`<div class="top"><h1 data-a="fact" title="Dart-Fakt" style="cursor:pointer">${LOGO}</h1><button data-a="players">Spieler</button><button data-a="stats">Statistik</button>${meInfo?.admin?'<button data-a="admin">Admin</button>':''}<button class="pick" data-a="profile" title="Mein Profil" aria-label="Mein Profil">${meInfo?av(meInfo):'Profil'}</button></div>${clubBar()}
     <div class="tiles">${TYPES.map(k=>{const g=GAMES[k];return `<button class="tile${k==='x01'?' hot':''}" data-a="setup" data-v="${k}"><span class="k">${g.k}</span><b>${g.name}</b><small>${g.desc}</small></button>`}).join('')}</div>
     <h3 class="sect">Training</h3>
     <div class="tiles">${TRAIN.map(k=>{const g=GAMES[k];return `<button class="tile train" data-a="setup" data-v="${k}"><span class="k">${g.k}</span><b>${g.name}</b><small>${g.desc}</small></button>`}).join('')}</div>
@@ -1413,7 +1418,8 @@ function render(){
   }else if(view==='player'){
     statView();
   }else if(view==='admin'){
-    app.innerHTML=`<div class="top"><button data-a="home">← Zurück</button><h2>Benutzer</h2></div>
+    app.innerHTML=`<div class="top"><button data-a="home">← Zurück</button><h2>Benutzer${meInfo?.owner?' · '+esc(meInfo?.viewName||''):''}</h2></div>
+    ${clubBar()}${clubsView()}
     <p class="muted" style="margin:0">Benutzer sind die Logins. Spieler für Spiele und Statistik verwaltest du unter «Spieler».</p>
     <div class="box">${users.length?users.map(u=>`<div class="urow">${av(u)}<span class="who"><b>${esc(u.name)}</b> ${u.admin?'<span class="badge">Admin</span>':''}<br><small>${u.google?'Google-Login':'Login: '+esc(u.login)}${u.player?' · Spieler: '+esc(players.find(p=>p.id===u.player)?.name||'gelöscht'):''} · seit ${new Date(u.created).toLocaleDateString('de-CH')}</small></span><button data-a="uadmin" data-v="${esc(u.id)}" ${u.id===meInfo?.id||u.shared||u.owner?'disabled':''}>${u.admin?'Admin entfernen':'Zum Admin machen'}</button><button data-a="uedit" data-v="${esc(u.id)}">Bearbeiten</button></div>`).join(''):'<p class="muted" style="margin:0">Lade …</p>'}</div>
     <div class="box"><h3>Changelog</h3>${changelog?changelog.slice(0,30).map(c=>`<div class="clog"><b>${esc(c.t)}</b> <small class="muted">${esc(new Date(c.d).toLocaleDateString('de-CH'))}</small><ul>${(c.x||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`).join(''):'<p class="muted" style="margin:0">Lade …</p>'}</div>
@@ -1512,7 +1518,10 @@ document.addEventListener('click',e=>{
     case'pedit':statId=v;startEdit();view='player';render();break;
     case'pphoto':editing.name=document.getElementById('editname').value;pickPhoto(ph=>{editing.photo=ph;render()});break;
     case'pphotodel':editing.name=document.getElementById('editname').value;editing.photo='';render();break;
-    case'admin':view='admin';users=[];logMax=50;render();loadUsers();loadChangelog();loadLog();break;
+    case'admin':view='admin';users=[];logMax=50;render();loadUsers();loadChangelog();loadLog();loadClubs();break;
+    case'clubview':switchClub(v==='own'?null:v);break;
+    case'clubcode':{const i=document.getElementById('cc-'+v),c=i?.value.trim()||'';if(c.length<6){alertBox('Der Einladungscode braucht mindestens 6 Zeichen.');break}
+      api('clubs/'+v,'PUT',{code:c}).then(()=>{alertBox('Neuer Einladungscode: '+c);loadClubs()}).catch(e=>alertBox(e.message));break}
     case'logmore':logMax+=100;render();break;
     case'profile':if(!meInfo){loadMe();break}uedit={...meInfo,back:'home'};view='user';render();break;
     case'uedit':{const u=users.find(x=>x.id===v);if(u){uedit={...u,back:'admin'};view='user';render()}break}
@@ -1616,6 +1625,43 @@ async function changePw(){
   try{await api('me/password','POST',{old:await deriveKey(meInfo.login,o),key:await deriveKey(meInfo.login,n),...(meInfo.login==='oche'?{plain:n}:{})});['pwold','pwnew','pwnew2'].forEach(id=>document.getElementById(id).value='');alertBox('Passwort geändert.')}
   catch(e){alertBox(e.message)}
 }
+/* ---------- Vereine (nur Besitzer) ---------- */
+let clubs=null;
+const viewClub=()=>LS.get('oche.club',null)||meInfo?.club||'420';
+const otherClub=()=>!!(meInfo?.owner&&LS.get('oche.club',null)&&LS.get('oche.club',null)!==meInfo.club);
+function loadClubs(){if(!meInfo?.owner)return;api('clubs').then(c=>{clubs=c;if(view==='admin')render()}).catch(e=>alertBox(e.message))}
+function switchClub(id){
+  LS.set('oche.club',id&&id!==meInfo?.club?id:null);LS.set('oche.cache',null);
+  players=[];matches=[];publishData({players:[],matches:[]});users=[];actlog=null;
+  refresh();loadMe();if(view==='admin'){loadUsers();loadLog();loadClubs()}render();
+}
+function clubBar(){return otherClub()?`<div class="box clubbar"><span>Du siehst den Verein <b>${esc(meInfo?.viewName||LS.get('oche.club',''))}</b></span><button data-a="clubview" data-v="own">Zurück zu ${esc(meInfo?.clubName||'oche-420')}</button></div>`:''}
+function clubsView(){
+  if(!meInfo?.owner)return '';
+  const cur=viewClub();
+  return `<div class="box"><h3>Vereine</h3><p class="muted" style="margin:0">Jeder Verein sieht nur seine eigenen Benutzer, Spieler und Spiele. Wer sich mit dem Einladungscode registriert, kommt in diesen Verein. Der Erste wird dort Admin. Nur du siehst alle Vereine.</p>
+    ${clubs?clubs.map(c=>`<div class="urow"><span class="who"><b>${esc(c.name)}</b> ${c.id===cur?'<span class="badge">angezeigt</span>':''}<br><small>${c.users} Benutzer · ${c.players} Spieler · ${c.matches} Spiele · Vereinskonto: ${esc(c.shared||'–')}<br>Einladungscode: ${c.code?`<code>${esc(c.code)}</code>`:c.envCode?'wie bisher (fest hinterlegt)':'–'}</small>
+      <span class="row" style="margin-top:6px"><input type="text" id="cc-${esc(c.id)}" placeholder="Neuer Einladungscode" autocomplete="off" style="max-width:240px"><button data-a="clubcode" data-v="${esc(c.id)}">Code ändern</button></span></span>
+      ${c.id===cur?'':`<button data-a="clubview" data-v="${esc(c.id)}">Ansehen</button>`}</div>`).join(''):'<p class="muted" style="margin:0">Lade …</p>'}
+    <form id="clubform" class="box" style="margin-top:10px"><h3>Neuer Verein</h3>
+      <input type="text" id="clname" maxlength="20" placeholder="Name, z.B. Garage" autocomplete="off">
+      <input type="text" id="clcode" maxlength="40" placeholder="Einladungscode, z.B. garage-180" autocomplete="off">
+      <input type="password" id="clpw" placeholder="Passwort fürs Vereinskonto (mind. 8 Zeichen)" autocomplete="new-password">
+      <input type="password" id="clpw2" placeholder="Passwort wiederholen" autocomplete="new-password">
+      <button class="primary">Verein erstellen</button><small class="muted">Dabei entsteht das gemeinsame Konto «oche-name». Sein Passwort können Admins des Vereins später anzeigen.</small></form></div>`;
+}
+async function createClub(){
+  const v=id=>document.getElementById(id).value,name=v('clname').trim(),code=v('clcode').trim(),pw=v('clpw');
+  if(name.length<2)return alertBox('Bitte einen Namen für den Verein eingeben.');
+  if(code.length<6)return alertBox('Der Einladungscode braucht mindestens 6 Zeichen.');
+  if(pw.length<8)return alertBox('Das Passwort braucht mindestens 8 Zeichen.');
+  if(pw!==v('clpw2'))return alertBox('Die Passwörter sind nicht gleich.');
+  const slug=name.toLowerCase().normalize('NFC').replace(/\s+/g,'-');
+  try{const r=await api('clubs','POST',{name,code,plain:pw,key:await deriveKey('oche-'+slug,pw)});
+    ['clname','clcode','clpw','clpw2'].forEach(id=>document.getElementById(id).value='');
+    alertBox('Verein '+name+' ist erstellt. Einladungscode: '+code+'. Vereinskonto: '+r.shared+'.');loadClubs()}
+  catch(e){alertBox(e.message)}
+}
 async function adminPw(){
   const v=id=>document.getElementById(id).value,n=v('apwnew'),U=uedit;
   if(n.length<8)return alertBox('Das neue Passwort braucht mindestens 8 Zeichen.');
@@ -1627,6 +1673,7 @@ document.addEventListener('submit',e=>{e.preventDefault();
   if(e.target.id==='authform')return doAuth();
   if(e.target.id==='pwform')return changePw();
   if(e.target.id==='apwform')return adminPw();
+  if(e.target.id==='clubform')return createClub();
   const i=document.getElementById('newname'),n=i.value.trim();if(!n)return;
   if(players.some(p=>String(p.name).toLowerCase()===n.toLowerCase())){alertBox('Diesen Namen gibt es schon.');return}
   i.value='';i.blur();addPlayer(n);
