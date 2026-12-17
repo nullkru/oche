@@ -51,7 +51,6 @@ h1,h2,h3{font-family:var(--disp);margin:0;line-height:1.05;text-wrap:balance}
 .tile b{font:700 34px/1 var(--disp);text-transform:uppercase}
 .tile .k{font:600 15px var(--disp);letter-spacing:.14em;color:var(--gold)}
 .tile small{color:var(--mute);font-weight:400}
-.tile .vt{font:600 13px var(--body);color:var(--accent)}
 .top h2.hv{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.top h2.hv .vtag{font-size:12px;padding:3px 6px}
 .vtag{display:inline-block;font:700 14px/1 var(--disp);letter-spacing:.08em;text-transform:uppercase;background:var(--gold);color:var(--ink);border-radius:7px;padding:4px 8px;vertical-align:middle;margin-left:6px;white-space:nowrap}
 .sect{font-size:22px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
@@ -811,7 +810,7 @@ halve:{name:'Halve-It',k:'AUCH SPLIT SCORE',desc:'Jede Runde ein Ziel. Kein Tref
   targets(G){const t=this.tg(G);return typeof t==='number'?[t]:null},
   extra:G=>'<div class="box"><div class="tgs">'+G.seq.map((t,i)=>`<span class="${i+1===G.round?'now':i+1<G.round?'done':''}">${t===25?'B':t}</span>`).join('')+'</div></div>',
   big:p=>p.s, sub:(G,p)=>p.halved?p.halved+'× halbiert':'Punkte'},
-scram:{name:'Scram',min:2,max:2,k:'CRICKET-VARIANTE',desc:'Cricket-Variante: einer schliesst die Zahlen, der andere punktet. Dann wird getauscht.',
+scram:{name:'Scram',min:2,max:2,k:'STOPPER GEGEN PUNKTER',desc:'Cricket-Variante: einer schliesst die Zahlen, der andere punktet. Dann wird getauscht.',
   help:["Nur für 2 Spieler oder 2 Teams. Wer zuerst in der Liste steht, ist in der ersten Hälfte der Stopper. Danach wird getauscht.","Zahlen «1–20 + Bull»: alle Zahlen und Bull sind im Spiel. «15–20 + Bull»: die kurze Version mit den Cricket-Zahlen.","Der Stopper schliesst eine Zahl mit einem einzigen Treffer (Single, Double oder Triple). Bull schliesst er mit 25 oder 50.","Der Punkter bekommt auf alle offenen Zahlen den vollen Wert: Double doppelt, Triple dreifach, beim Bull 25 bzw. 50. Treffer auf geschlossene Zahlen zählen nichts."],
   rules:'Scram hat zwei Hälften. Der Stopper wirft zuerst und versucht, alle Zahlen zu schliessen. Der Punkter sammelt Punkte auf den Zahlen, die noch offen sind. Hat der Stopper alles geschlossen, werden die Rollen getauscht und alles ist wieder offen. Wer als Punkter mehr Punkte gemacht hat, gewinnt.',
   opts:[['nums','Zahlen',['1–20 + Bull','15–20 + Bull'],'1–20 + Bull']],
@@ -1398,7 +1397,7 @@ function render(){
   if(view==='help'){app.innerHTML=helpView();return}
   if(view==='home'){
     app.innerHTML=`<div class="top"><h1 data-a="fact" title="Dart-Fakt" style="cursor:pointer">${LOGO}</h1><button data-a="players">Spieler</button><button data-a="stats">Statistik</button>${meInfo?.admin?'<button data-a="admin">Admin</button>':''}<button class="pick" data-a="profile" title="Mein Profil" aria-label="Mein Profil">${meInfo?av(meInfo):'Profil'}</button></div>
-    <div class="tiles">${TYPES.map(k=>{const g=GAMES[k];return `<button class="tile${k==='x01'?' hot':''}" data-a="setup" data-v="${k}"><span class="k">${g.k}</span><b>${g.name}</b><small>${g.desc}</small>${g.vars?`<span class="vt">${g.vars}</span>`:''}</button>`}).join('')}</div>
+    <div class="tiles">${TYPES.map(k=>{const g=GAMES[k];return `<button class="tile${k==='x01'?' hot':''}" data-a="setup" data-v="${k}"><span class="k">${g.k}</span><b>${g.name}</b><small>${g.desc}</small></button>`}).join('')}</div>
     <h3 class="sect">Training</h3>
     <div class="tiles">${TRAIN.map(k=>{const g=GAMES[k];return `<button class="tile train" data-a="setup" data-v="${k}"><span class="k">${g.k}</span><b>${g.name}</b><small>${g.desc}</small></button>`}).join('')}</div>
     ${runs.length?`<h3 class="sect">Laufende Spiele Lokal (${runs.length})</h3><div class="box">${[...runs].sort((a,b)=>(b.G.tu||0)-(a.G.tu||0)).map(({G:R})=>{const g=GAMES[R.type],[a]=R.winners?['fertig']:g.info.call(g,R);
