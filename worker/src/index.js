@@ -35,6 +35,19 @@ async function checkInvite(req, env, code) {
     await fail(req, env, 403, 'invite_wrong', 'Einladungscode ist falsch.');
 }
 // Aktivitätslog (für Admins sichtbar). Schreibt nie Passwörter. Fehler im Log blockieren nichts.
+// Neuer Benutzer bekommt einen Spieler: unverknüpften Spieler mit gleichem Namen übernehmen, sonst neu anlegen
+async function ownPlayer(env, u) {
+  if (u.login === SHARED) return;
+  const free = await env.DB.prepare("SELECT id FROM players WHERE lower(json_extract(data,'$.name'))=lower(?) AND id NOT IN (SELECT player_id FROM users WHERE player_id IS NOT NULL) LIMIT 1").bind(u.name).first();
+  const pid = free ? free.id : 'u' + u.id;
+  await env.DB.batch([
+    ...(free ? [] : [env.DB.prepare('INSERT OR IGNORE INTO players (id,data) VALUES (?,?)').bind(pid, JSON.stringify({ name: u.name, color: '#4ea8ff', adj: {}, since: 0 }))]),
+    env.DB.prepare('UPDATE users SET player_id=? WHERE id=?').bind(pid, u.id),
+  ]);
+  u.player_id = pid;
+  await note(env, u, free ? `wurde mit dem bestehenden Spieler ${u.name} verknüpft` : 'Spieler automatisch erstellt', u.id);
+}
+
 async function note(env, u, txt, ref = null) {
   try {
     await env.DB.batch([
@@ -53,7 +66,9 @@ async function session(env, user) {
   return { token, ...pub(user) };
 }
 // öffentliche Sicht auf einen Benutzer (ohne Hash/Salt)
-const pub = u => ({ id: u.id, name: u.name, login: String(u.login || '').replace(/^pw:/, ''), google: String(u.login || '').startsWith('google:'),
+// Mirko (Login «Mirk») bleibt immer Admin und kann nicht gelöscht werden
+const OWNER = 'pw:mirk';
+const pub = u => ({ owner: u.login === OWNER, id: u.id, name: u.name, login: String(u.login || '').replace(/^pw:/, ''), google: String(u.login || '').startsWith('google:'),
   admin: !!u.admin, photo: u.photo || '', player: u.player_id || '', created: u.created, shared: u.login === SHARED });
 const PHOTO_MAX = 60000;
 function photoOk(v) {
@@ -154,6 +169,7 @@ async function route(req, env) {
       await env.DB.prepare('INSERT INTO users (id,login,name,salt,hash,created,admin) VALUES (?,?,?,?,?,?,?)')
         .bind(user.id, login, name, salt, await hmac(env.PEPPER, salt + key), user.created, user.admin).run();
       await note(env, user, 'hat sich registriert' + (user.admin ? ' (erster Benutzer, Admin)' : ''), user.id);
+      await ownPlayer(env, user);
       return session(env, user);
     }
     if (!u || !same(u.hash, await hmac(env.PEPPER, u.salt + key)))
@@ -173,6 +189,7 @@ async function route(req, env) {
       u = { id: rand(12), login, name: String(p.given_name || p.name || 'Spieler').slice(0, 30), admin: await firstUser(env), created: Date.now() };
       await env.DB.prepare('INSERT INTO users (id,login,name,created,admin) VALUES (?,?,?,?,?)').bind(u.id, login, u.name, u.created, u.admin).run();
       await note(env, u, 'hat sich mit Google registriert', u.id);
+      await ownPlayer(env, u);
     } else await note(env, u, 'hat sich mit Google eingeloggt', u.id);
     return session(env, u);
   }
@@ -253,6 +270,7 @@ async function route(req, env) {
     if (!u) throw new Err(404, 'not_found', 'Benutzer gibt es nicht.');
     if (m === 'DELETE') {
       if (u.id === me.id) throw new Err(400, 'self', 'Du kannst dich nicht selbst löschen.');
+      if (u.login === OWNER) throw new Err(400, 'owner', 'Dieses Konto kann nicht gelöscht werden.');
       await env.DB.batch([
         env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(u.id),
         env.DB.prepare('DELETE FROM users WHERE id=?').bind(u.id),
@@ -264,6 +282,7 @@ async function route(req, env) {
     const name = b.name === undefined ? u.name : nameOk(b.name);
     let photo = b.photo === undefined ? (u.photo || '') : photoOk(b.photo);
     const admin = b.admin === undefined ? u.admin : (b.admin ? 1 : 0);
+    if (u.login === OWNER && !admin) throw new Err(400, 'owner', 'Dieses Konto bleibt immer Admin.');
     if (u.id === me.id && !admin) throw new Err(400, 'self', 'Du kannst dir die Admin-Rechte nicht selbst entziehen.');
     if (u.login === SHARED && admin) throw new Err(400, 'shared', 'Das gemeinsame Konto kann nicht Admin sein.');
     const player = b.player === undefined ? (u.player_id || '') : String(b.player || '');

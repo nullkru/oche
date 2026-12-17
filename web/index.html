@@ -335,7 +335,8 @@ async function saveMatch(){
   }
   const m={t:Date.now(),game:G.type,ps:G.ps.map(p=>p.id),win:G.winners.map(i=>G.ps[i].id),st:{}};
   G.ps.forEach(p=>{let v=null,k='';
-    if(G.type==='x01'){if(p.nd){v=+(p.pts/p.nd*3).toFixed(1);k='avg'}}
+    let more=null;
+    if(G.type==='x01'){if(p.nd){v=+(p.pts/p.nd*3).toFixed(1);k='avg';more={};if(p.bl)more['leg'+G.o.start]=p.bl;if(p.bc)more.co=p.bc;if(p.x?.best)more.ht=p.x.best}}
     else if(G.type==='golf'){v=sum(p.h);k='golf'+GAMES.golf.nh(G)}
     else if(G.type==='high'){v=p.s;k='high'+G.o.rounds}
     else if(G.type==='shanghai'){v=p.s;k='sh'+G.o.rounds}
@@ -345,7 +346,7 @@ async function saveMatch(){
     else if(G.type==='dbl'){if(p.done){v=p.fin;k='dbl'}}
     else if(G.type==='c121'){if(p.best){v=p.best;k='c121'}}
     else if(G.type==='sc'){if(p.nd){v=+(p.s/p.nd*3).toFixed(1);k='sc'}}
-    if(v!==null)m.st[p.id]={k,v}});
+    if(v!==null)m.st[p.id]=more&&Object.keys(more).length?{k,v,more}:{k,v}});
   if(db){try{await db.doc('matches/'+id).set(m)}catch(e){}}
   else{matches.push({id,...m});LS.set('oche.matches',matches)}
   Oche.emit('match:saved',{game:id,match:m});
@@ -472,12 +473,14 @@ function pstats(p){
     n=Math.max(0,l.length+(+a.n||0)),w=Math.min(n,Math.max(0,l.filter(m=>m.win?.includes(p.id)).length+(+a.w||0)));
     by[t]={n,w,rn:l.length,rw:l.filter(m=>m.win?.includes(p.id)).length};N+=n;W+=w});
   const best={};
-  ms.forEach(m=>{const x=m.st?.[p.id];if(!x||typeof x.v!=='number')return;
-    if(!(x.k in best)||(lowBest(x.k)?x.v<best[x.k]:x.v>best[x.k]))best[x.k]=x.v});
-  return {ms,by,N,W,best};
+  const put=(k,v)=>{if(typeof v==='number'&&(!(k in best)||(lowBest(k)?v<best[k]:v>best[k])))best[k]=v};
+  ms.forEach(m=>{const x=m.st?.[p.id];if(!x)return;put(x.k,x.v);Object.entries(x.more||{}).forEach(([k,v])=>put(k,v))});
+  const ord=k=>k==='avg'?0:k.startsWith('leg')?1:k==='co'?2:k==='ht'?3:9;
+  const sorted=Object.fromEntries(Object.entries(best).sort((a,b)=>ord(a[0])-ord(b[0])));
+  return {ms,by,N,W,best:sorted};
 }
-const lowBest=k=>String(k).startsWith('golf')||k==='zehn'||k==='dbl';
-const bestLabel=k=>k==='avg'?'X01 bester Ø':k==='b27'?"Bob's 27 Punkte":k==='dbl'?'Doubles-Jagd wenigste Darts':k==='c121'?'Checkout höchstes Finish':k==='sc'?'Scoring Ø pro Aufnahme':k==='zehn'?'10erlä wenigste Darts':k==='halve'?'Halve-It Punkte':k.startsWith('golf')?'Golf '+(+k.slice(4))+' Löcher':k.startsWith('high')?'High Score '+(+k.slice(4))+' Runden':'Shanghai '+(+k.slice(2))+' Runden';
+const lowBest=k=>String(k).startsWith('golf')||String(k).startsWith('leg')||k==='zehn'||k==='dbl';
+const bestLabel=k=>k==='avg'?'X01 höchster Ø (Spiel)':k==='co'?'X01 höchster Checkout':k==='ht'?'X01 höchste Aufnahme':k.startsWith('leg')?'X01 bestes Leg '+k.slice(3)+' (Darts)':k==='b27'?"Bob's 27 Punkte":k==='dbl'?'Doubles-Jagd wenigste Darts':k==='c121'?'Checkout höchstes Finish':k==='sc'?'Scoring Ø pro Aufnahme':k==='zehn'?'10erlä wenigste Darts':k==='halve'?'Halve-It Punkte':k.startsWith('golf')?'Golf '+(+k.slice(4))+' Löcher':k.startsWith('high')?'High Score '+(+k.slice(4))+' Runden':'Shanghai '+(+k.slice(2))+' Runden';
 const isAdm=()=>!db||!!meInfo?.admin; // Statistik anpassen / Spiele löschen nur für Admins
 const pct=(w,n)=>n?Math.round(w/n*100)+' %':'–';
 async function savePlayer(p){
@@ -525,16 +528,16 @@ const GAMES={
 x01:{name:'X01',k:'301 · 501 · 701',desc:'Von der Startzahl genau auf 0.',
   rules:'Jeder Wurf wird abgezogen. Wer zuerst genau 0 erreicht, gewinnt das Leg. Überworfen (oder mit Double Out auf 1) heisst Bust: die Aufnahme zählt nicht.',
   opts:[['start','Startpunkte',[301,501,701],501],['in','Check-in',['Straight','Double'],'Straight'],['out','Check-out',['Straight','Double','Master'],'Double'],['legs','Legs zum Sieg',[1,2,3,5],1]],
-  init(G){G.leg=1;G.ps.forEach(p=>{p.s=G.o.start;p.open=G.o.in==='Straight';p.legs=0;p.pts=0;p.nd=0})},
+  init(G){G.leg=1;G.ps.forEach(p=>{p.s=G.o.start;p.open=G.o.in==='Straight';p.legs=0;p.pts=0;p.nd=0;p.l0=0;p.bl=0;p.bc=0})},
   dart(G,p,d){p.nd++;
     if(!p.open){if(d.m===2)p.open=true;else return}
     const r=p.s-val(d),o=G.o.out;
     const fin=o==='Straight'||d.m===2||(o==='Master'&&d.m===3);
     if(r<0||(r===0&&!fin)||(r===1&&o!=='Straight')){p.pts-=G.ts.s-p.s;p.s=G.ts.s;p.open=G.ts.open;G.over=true;G.msg='Bust!';G.bad=true;return}
     p.pts+=val(d);p.s=r;
-    if(r===0){p.legs++;G.over=true;if(p.legs>=G.o.legs)G.winners=[G.cur];else{G.legEnd=true;G.msg='Leg für '+p.name+'!'}}
+    if(r===0){legWon(G,p);p.legs++;G.over=true;if(p.legs>=G.o.legs)G.winners=[G.cur];else{G.legEnd=true;G.msg='Leg für '+p.name+'!'}}
   },
-  next(G){if(G.legEnd){G.legEnd=false;G.ps.forEach(q=>{q.s=G.o.start;q.open=G.o.in==='Straight'});G.cur=G.leg%G.ps.length;G.leg++;G.round=1;return true}},
+  next(G){if(G.legEnd){G.legEnd=false;G.ps.forEach(q=>{q.s=G.o.start;q.open=G.o.in==='Straight';q.l0=q.nd});G.cur=G.leg%G.ps.length;G.leg++;G.round=1;return true}},
   info:G=>['Leg '+G.leg,G.o.out+' Out'],
   extra(G){const p=G.ps[G.cur];if(G.over||G.winners)return '';
     if(!p.open)return '<div class="fin none">Triff ein Double, um zu starten</div>';
@@ -852,7 +855,7 @@ function submitSum(x,nd){
   const mb=curMem(p);if(mb){mb.nd=(mb.nd||0)+nd;if(!(r<0||(r===1&&o!=='Straight')))mb.sc=(mb.sc||0)+x}
   if(r<0||(r===1&&o!=='Straight')){G.msg='Bust!';G.bad=true}
   else{p.s=r;p.pts+=x;
-    if(r===0){p.legs++;if(p.legs>=G.o.legs)G.winners=[G.cur];else{G.legEnd=true;G.msg='Leg für '+p.name+'!'}}}
+    if(r===0){legWon(G,p);p.legs++;if(p.legs>=G.o.legs)G.winners=[G.cur];else{G.legEnd=true;G.msg='Leg für '+p.name+'!'}}}
   track(null,x);cheer();persist();render();
   Oche.emit('dart',{game:G.id,player:p.id,total:x,darts:nd,src:'sum',msg:G.msg});
   endCheck();
@@ -950,6 +953,8 @@ function leader(){
 }
 const CROWN='<svg class="crown" viewBox="0 0 24 20" role="img" aria-label="führt"><path d="M2 5l5.5 4L12 1l4.5 8L22 5l-2 12H4z" fill="#f2b840"/></svg>';
 
+// X01: bestes Leg (wenigste Darts) und höchster Checkout (Rest zu Beginn der Aufnahme)
+function legWon(G,p){const ld=p.nd-(p.l0||0);p.bl=p.bl?Math.min(p.bl,ld):ld;p.bc=Math.max(p.bc||0,G.ts.s)}
 function track(d,total){
   const p=G.ps[G.cur],x=p.x||(p.x={T:0,D:0,miss:0,best:0,hio:0});
   if(d){if(d.m===3)x.T++;else if(d.m===2)x.D++;else if(!d.m)x.miss++}
@@ -960,7 +965,7 @@ function summary(){
   const t=G.type,P=G.ps,f=v=>v==null?'–':Number.isInteger(v)?String(v):v.toFixed(1);
   const rows=[],add=(l,get,dir)=>rows.push({l,dir,v:P.map(get)});
   const X=p=>p.x||{},per=(a,p)=>p.nd?a/p.nd*3:null;
-  if(t==='x01'){if(G.o.legs>1)add('Legs',p=>p.legs,1);add('Rest',p=>p.s,-1)}
+  if(t==='x01'){if(G.o.legs>1)add('Legs',p=>p.legs,1);add('Rest',p=>p.s,-1);add('Bestes Leg (Darts)',p=>p.bl||null,-1);add('Höchster Checkout',p=>p.bc||null,1)}
   if(t==='golf'){add('Schläge total',p=>p.h.length?sum(p.h):null,-1);add('Ø pro Loch',p=>p.h.length?sum(p.h)/p.h.length:null,-1);add('Hole in ones',p=>p.h.filter(h=>h===1).length,1);add('Bestes Loch',p=>p.h.length?Math.min(...p.h):null,-1)}
   if(t==='cricket'){if(G.o.mode!=='Ohne Punkte')add('Spielstand',p=>p.s,G.o.mode==='Cut Throat'?-1:1);add('Ø Marks',p=>per(p.ok||0,p),1);add('Zahlen zu',p=>Object.values(p.k).filter(k=>k>=3).length,1)}
   if(t==='clock'){add('Felder geschafft',p=>p.i,1);add('Trefferquote %',p=>p.nd?Math.round((p.ok||0)/p.nd*100):null,1)}
@@ -1023,7 +1028,7 @@ function render(){
   }else if(view==='admin'){
     app.innerHTML=`<div class="top"><button data-a="home">← Zurück</button><h2>Benutzer</h2></div>
     <p class="muted" style="margin:0">Benutzer sind die Logins. Spieler für Spiele und Statistik verwaltest du unter «Spieler».</p>
-    <div class="box">${users.length?users.map(u=>`<div class="urow">${av(u)}<span class="who"><b>${esc(u.name)}</b> ${u.admin?'<span class="badge">Admin</span>':''}<br><small>${u.google?'Google-Login':'Login: '+esc(u.login)}${u.player?' · Spieler: '+esc(players.find(p=>p.id===u.player)?.name||'gelöscht'):''} · seit ${new Date(u.created).toLocaleDateString('de-CH')}</small></span><button data-a="uadmin" data-v="${esc(u.id)}" ${u.id===meInfo?.id||u.shared?'disabled':''}>${u.admin?'Admin entfernen':'Zum Admin machen'}</button><button data-a="uedit" data-v="${esc(u.id)}">Bearbeiten</button></div>`).join(''):'<p class="muted" style="margin:0">Lade …</p>'}</div>
+    <div class="box">${users.length?users.map(u=>`<div class="urow">${av(u)}<span class="who"><b>${esc(u.name)}</b> ${u.admin?'<span class="badge">Admin</span>':''}<br><small>${u.google?'Google-Login':'Login: '+esc(u.login)}${u.player?' · Spieler: '+esc(players.find(p=>p.id===u.player)?.name||'gelöscht'):''} · seit ${new Date(u.created).toLocaleDateString('de-CH')}</small></span><button data-a="uadmin" data-v="${esc(u.id)}" ${u.id===meInfo?.id||u.shared||u.owner?'disabled':''}>${u.admin?'Admin entfernen':'Zum Admin machen'}</button><button data-a="uedit" data-v="${esc(u.id)}">Bearbeiten</button></div>`).join(''):'<p class="muted" style="margin:0">Lade …</p>'}</div>
     <div class="box"><h3>Changelog</h3>${changelog?changelog.slice(0,30).map(c=>`<div class="clog"><b>${esc(c.t)}</b> <small class="muted">${esc(new Date(c.d).toLocaleDateString('de-CH'))}</small><ul>${(c.x||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`).join(''):'<p class="muted" style="margin:0">Lade …</p>'}</div>
     ${logView()}`;
   }else if(view==='user'){
@@ -1035,8 +1040,8 @@ function render(){
       <h3>Verknüpfter Spieler</h3>
       ${meInfo?.admin?`<select id="ueplayer"><option value="">– keiner –</option>${players.map(p=>`<option value="${esc(p.id)}" ${U.player===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select><small class="muted">Unter diesem Spieler laufen die Spiele und Statistiken dieses Benutzers.</small>`
         :`<p class="muted" style="margin:0">${U.player?esc(players.find(p=>p.id===U.player)?.name||'gelöscht'):'Noch keiner. Ein Admin kann dich mit einem Spieler verknüpfen.'}</p>`}
-      ${meInfo?.admin?`<label class="row"><input type="checkbox" id="ueadmin" ${U.admin?'checked':''} ${self||U.shared?'disabled':''} style="width:26px;height:26px"> Admin${self?' (dir selbst kannst du das nicht entziehen)':U.shared?' (gemeinsames Konto, nie Admin)':''}</label>`:''}
-      ${meInfo?.admin&&!self?'<div><button class="danger" data-a="udel">Benutzer löschen</button></div>':''}
+      ${meInfo?.admin?`<label class="row"><input type="checkbox" id="ueadmin" ${U.admin?'checked':''} ${self||U.shared||U.owner?'disabled':''} style="width:26px;height:26px"> Admin${U.owner?' (Besitzer, bleibt immer Admin)':self?' (dir selbst kannst du das nicht entziehen)':U.shared?' (gemeinsames Konto, nie Admin)':''}</label>`:''}
+      ${meInfo?.admin&&!self&&!U.owner?'<div><button class="danger" data-a="udel">Benutzer löschen</button></div>':''}
     </div>
     ${self&&!U.google?`<form class="box" id="pwform"><h3>Passwort ändern</h3>
       <input type="password" id="pwold" placeholder="Altes Passwort" autocomplete="current-password">
