@@ -1145,7 +1145,7 @@ document.addEventListener('click',e=>{
   }
 });
 // Lustige Standard-Teamnamen (Dart, Bier, Gras)
-const TEAMNAMES=['Bull-Shit','Triple Trouble','Die Bierdeckel','Feldschlössli-Flieger','Double Trouble','Bust & Busted','Die Pfeilgifte','Shot Shot Shot','Hopfen & Malz','Die Grasdackel','Joint Venture','High Finish','Die Kifferflitzer','Treble Bubble','Promille-Profis','Rauchzeichen','Die Stängeli','Chriesi-Schnaps-Crew','Oche-Kater','Die Bierbaron','180 Promille','Kein Plan, nur Pfeil','Die Krautrocker','Schnapsidee','Grüne Welle','Die Dartmänner','Pfeil & Bogen voll','Wasted Darts','Lauwarme Stange','Checkout Chillers'];
+const TEAMNAMES=['Bull-Shit','Triple Trouble','Die Bierdeckel','Feldschlössli-Flieger','Double Trouble','Bust & Busted','Die Pfeilgifte','Shot Shot Shot','Hopfen & Malz','Die Grasdackel','Joint Venture','High Finish','Die Kifferflitzer','Treble Bubble','Promille-Profis','Rauchzeichen','Die Stängeli','Chriesi-Schnaps-Crew','Oche-Kater','Die Bierbarone','180 Promille','Kein Plan, nur Pfeil','Die Krautrocker','Schnapsidee','Grüne Welle','Die Dartmänner','Pfeil & Bogen voll','Wasted Darts','Lauwarme Stange','Checkout Chillers'];
 function teamName(T){const used=new Set((T||[]).map(t=>t.name));const free=TEAMNAMES.filter(n=>!used.has(n));return free.length?free[Math.random()*free.length|0]:'Team '+((T||[]).length+1)}
 function grabSetup(){const g=id=>document.getElementById(id);if(!setup)return;
   if(g('rand'))setup.rand=g('rand').checked;
