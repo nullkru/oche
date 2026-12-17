@@ -44,7 +44,7 @@ async function session(env, user) {
 }
 // öffentliche Sicht auf einen Benutzer (ohne Hash/Salt)
 const pub = u => ({ id: u.id, name: u.name, login: String(u.login || '').replace(/^pw:/, ''), google: String(u.login || '').startsWith('google:'),
-  admin: !!u.admin, photo: u.photo || '', created: u.created });
+  admin: !!u.admin, photo: u.photo || '', player: u.player_id || '', created: u.created });
 const PHOTO_MAX = 60000;
 function photoOk(v) {
   if (v === '' || v == null) return '';
@@ -90,7 +90,9 @@ function clean(table, d) {
   }
   if (JSON.stringify(d).length > 8000) throw bad();
   if (typeof d.game !== 'string' || !Array.isArray(d.ps) || !Array.isArray(d.win) || !(+d.t > 0)) throw bad();
-  return { t: +d.t, game: d.game, ps: d.ps.map(String), win: d.win.map(String), st: d.st || {} };
+  const m = { t: +d.t, game: d.game, ps: d.ps.map(String), win: d.win.map(String), st: d.st || {} };
+  if (Array.isArray(d.teams)) m.teams = d.teams.slice(0, 20).map(t => ({ n: String(t.n || '').slice(0, 30), ps: (Array.isArray(t.ps) ? t.ps : []).map(String) }));
+  return m;
 }
 
 // Der allererste Benutzer wird automatisch Admin
@@ -205,8 +207,14 @@ async function route(req, env) {
     const name = b.name === undefined ? u.name : nameOk(b.name), photo = b.photo === undefined ? (u.photo || '') : photoOk(b.photo);
     const admin = b.admin === undefined ? u.admin : (b.admin ? 1 : 0);
     if (u.id === me.id && !admin) throw new Err(400, 'self', 'Du kannst dir die Admin-Rechte nicht selbst entziehen.');
-    await env.DB.prepare('UPDATE users SET name=?, photo=?, admin=? WHERE id=?').bind(name, photo || null, admin, u.id).run();
-    return pub({ ...u, name, photo, admin });
+    const player = b.player === undefined ? (u.player_id || '') : String(b.player || '');
+    if (!/^[a-z0-9]{0,40}$/.test(player)) throw new Err(400, 'invalid', 'Ungültiger Spieler.');
+    await env.DB.batch([
+      // ein Spieler gehört höchstens zu einem Benutzer
+      env.DB.prepare('UPDATE users SET player_id=NULL WHERE player_id=? AND id<>?').bind(player, u.id),
+      env.DB.prepare('UPDATE users SET name=?, photo=?, admin=?, player_id=? WHERE id=?').bind(name, photo || null, admin, player || null, u.id),
+    ]);
+    return pub({ ...u, name, photo, admin, player_id: player });
   }
 
   if (path === '/api/logout' && m === 'POST') {
