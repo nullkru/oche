@@ -44,7 +44,7 @@ async function session(env, user) {
 }
 // öffentliche Sicht auf einen Benutzer (ohne Hash/Salt)
 const pub = u => ({ id: u.id, name: u.name, login: String(u.login || '').replace(/^pw:/, ''), google: String(u.login || '').startsWith('google:'),
-  admin: !!u.admin, photo: u.photo || '', player: u.player_id || '', created: u.created });
+  admin: !!u.admin, photo: u.photo || '', player: u.player_id || '', created: u.created, shared: u.login === SHARED });
 const PHOTO_MAX = 60000;
 function photoOk(v) {
   if (v === '' || v == null) return '';
@@ -100,6 +100,25 @@ const playerPhoto = (env, pid, photo) => photo
   ? env.DB.prepare("UPDATE players SET data=json_set(data,'$.photo',?) WHERE id=?").bind(photo, pid)
   : env.DB.prepare("UPDATE players SET data=json_remove(data,'$.photo') WHERE id=?").bind(pid);
 
+// Gemeinsames Konto (z.B. Tablet am Board): darf nie Admin sein, Admins können sein Passwort anzeigen.
+// Das Passwort wird dafür zusätzlich mit AES-GCM verschlüsselt (Schlüssel aus PEPPER abgeleitet).
+const SHARED = 'pw:oche';
+async function aesKey(env) {
+  const raw = await crypto.subtle.digest('SHA-256', enc.encode(env.PEPPER + ':shared-account'));
+  return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+const toB64 = u8 => btoa(String.fromCharCode(...u8));
+async function sealPw(env, plain) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aesKey(env), enc.encode(plain)));
+  return toB64(iv) + '.' + toB64(ct);
+}
+async function openPw(env, sealed) {
+  const [iv, ct] = String(sealed).split('.').map(b64);
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, await aesKey(env), ct));
+}
+const plainOk = v => typeof v === 'string' && v.length >= 8 && v.length <= 200;
+
 // Der allererste Benutzer wird automatisch Admin
 const firstUser = async env => (await env.DB.prepare('SELECT COUNT(*) n FROM users').first()).n === 0 ? 1 : 0;
 
@@ -121,7 +140,7 @@ async function route(req, env) {
     if (path === '/api/register') {
       await checkInvite(req, env, b.invite);
       if (u) throw new Err(409, 'taken', 'Diesen Namen gibt es schon.');
-      const user = { id: rand(12), name, login, admin: await firstUser(env), created: Date.now() }, salt = rand(16);
+      const user = { id: rand(12), name, login, admin: login === SHARED ? 0 : await firstUser(env), created: Date.now() }, salt = rand(16);
       await env.DB.prepare('INSERT INTO users (id,login,name,salt,hash,created,admin) VALUES (?,?,?,?,?,?,?)')
         .bind(user.id, login, name, salt, await hmac(env.PEPPER, salt + key), user.created, user.admin).run();
       return session(env, user);
@@ -171,7 +190,8 @@ async function route(req, env) {
     if (!same(me.hash, await hmac(env.PEPPER, me.salt + b.old))) await fail(req, env, 401, 'wrong', 'Altes Passwort ist falsch.');
     const salt = rand(16);
     await env.DB.batch([
-      env.DB.prepare('UPDATE users SET salt=?, hash=? WHERE id=?').bind(salt, await hmac(env.PEPPER, salt + b.key), me.id),
+      env.DB.prepare('UPDATE users SET salt=?, hash=?, pw_enc=? WHERE id=?').bind(salt, await hmac(env.PEPPER, salt + b.key),
+        me.login === SHARED && plainOk(b.plain) ? await sealPw(env, b.plain) : null, me.id),
       env.DB.prepare('DELETE FROM sessions WHERE user_id=? AND token<>?').bind(me.id, h),
     ]);
     return { ok: true };
@@ -184,6 +204,13 @@ async function route(req, env) {
   }
   // Admin setzt ein neues Passwort (Schlüssel wird im Browser aus Login-Name + Passwort abgeleitet)
   const upw = path.match(/^\/api\/users\/([a-f0-9]{1,40})\/password$/);
+  if (upw && m === 'GET') {
+    adminOnly();
+    const u = await env.DB.prepare('SELECT login, pw_enc FROM users WHERE id=?').bind(upw[1]).first();
+    if (!u || u.login !== SHARED) throw new Err(403, 'forbidden', 'Passwörter werden nur beim gemeinsamen Konto angezeigt.');
+    if (!u.pw_enc) throw new Err(404, 'not_found', 'Noch kein Passwort hinterlegt. Bitte einmal neu setzen.');
+    return { password: await openPw(env, u.pw_enc) };
+  }
   if (upw && m === 'POST') {
     adminOnly();
     const u = await env.DB.prepare('SELECT * FROM users WHERE id=?').bind(upw[1]).first();
@@ -193,7 +220,8 @@ async function route(req, env) {
     if (!/^[0-9a-f]{64}$/.test(String(b.key))) throw new Err(400, 'invalid', 'Ungültige Daten.');
     const salt = rand(16);
     await env.DB.batch([
-      env.DB.prepare('UPDATE users SET salt=?, hash=? WHERE id=?').bind(salt, await hmac(env.PEPPER, salt + b.key), u.id),
+      env.DB.prepare('UPDATE users SET salt=?, hash=?, pw_enc=? WHERE id=?').bind(salt, await hmac(env.PEPPER, salt + b.key),
+        u.login === SHARED && plainOk(b.plain) ? await sealPw(env, b.plain) : null, u.id),
       env.DB.prepare('DELETE FROM sessions WHERE user_id=? AND token<>?').bind(u.id, h),
     ]);
     return { ok: true };
@@ -216,6 +244,7 @@ async function route(req, env) {
     let photo = b.photo === undefined ? (u.photo || '') : photoOk(b.photo);
     const admin = b.admin === undefined ? u.admin : (b.admin ? 1 : 0);
     if (u.id === me.id && !admin) throw new Err(400, 'self', 'Du kannst dir die Admin-Rechte nicht selbst entziehen.');
+    if (u.login === SHARED && admin) throw new Err(400, 'shared', 'Das gemeinsame Konto kann nicht Admin sein.');
     const player = b.player === undefined ? (u.player_id || '') : String(b.player || '');
     if (!/^[a-z0-9]{0,40}$/.test(player)) throw new Err(400, 'invalid', 'Ungültiger Spieler.');
     // Neu verknüpft und Benutzer hat kein Foto: Foto des Spielers übernehmen

@@ -178,6 +178,7 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
 .team{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:4px}
 .team.act{border-color:var(--gold)} .team .tsel{width:48px;padding:0;font-size:22px;color:var(--gold)}
 .sc .who small.tm{display:block;font-size:13px;color:var(--mute)} .sc .who small.tm b{display:inline;font-size:inherit;color:var(--gold)}
+.pwshow{font:600 20px ui-monospace,monospace;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-right:auto;user-select:all}
 .clog ul{margin:4px 0 0;padding-left:20px;color:var(--mute)}.clog li{margin:2px 0}
 @media (max-width:760px), (orientation:portrait){
   .game,.two{grid-template-columns:minmax(0,1fr)}
@@ -1009,7 +1010,7 @@ function render(){
   }else if(view==='admin'){
     app.innerHTML=`<div class="top"><button data-a="home">← Zurück</button><h2>Benutzer</h2></div>
     <p class="muted" style="margin:0">Benutzer sind die Logins. Spieler für Spiele und Statistik verwaltest du unter «Spieler».</p>
-    <div class="box">${users.length?users.map(u=>`<div class="urow">${av(u)}<span class="who"><b>${esc(u.name)}</b> ${u.admin?'<span class="badge">Admin</span>':''}<br><small>${u.google?'Google-Login':'Login: '+esc(u.login)}${u.player?' · Spieler: '+esc(players.find(p=>p.id===u.player)?.name||'gelöscht'):''} · seit ${new Date(u.created).toLocaleDateString('de-CH')}</small></span><button data-a="uadmin" data-v="${esc(u.id)}" ${u.id===meInfo?.id?'disabled':''}>${u.admin?'Admin entfernen':'Zum Admin machen'}</button><button data-a="uedit" data-v="${esc(u.id)}">Bearbeiten</button></div>`).join(''):'<p class="muted" style="margin:0">Lade …</p>'}</div>
+    <div class="box">${users.length?users.map(u=>`<div class="urow">${av(u)}<span class="who"><b>${esc(u.name)}</b> ${u.admin?'<span class="badge">Admin</span>':''}<br><small>${u.google?'Google-Login':'Login: '+esc(u.login)}${u.player?' · Spieler: '+esc(players.find(p=>p.id===u.player)?.name||'gelöscht'):''} · seit ${new Date(u.created).toLocaleDateString('de-CH')}</small></span><button data-a="uadmin" data-v="${esc(u.id)}" ${u.id===meInfo?.id||u.shared?'disabled':''}>${u.admin?'Admin entfernen':'Zum Admin machen'}</button><button data-a="uedit" data-v="${esc(u.id)}">Bearbeiten</button></div>`).join(''):'<p class="muted" style="margin:0">Lade …</p>'}</div>
     <div class="box"><h3>Changelog</h3>${changelog?changelog.slice(0,30).map(c=>`<div class="clog"><b>${esc(c.t)}</b> <small class="muted">${esc(new Date(c.d).toLocaleDateString('de-CH'))}</small><ul>${(c.x||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`).join(''):'<p class="muted" style="margin:0">Lade …</p>'}</div>`;
   }else if(view==='user'){
     const U=uedit,self=U.id===meInfo?.id;
@@ -1020,7 +1021,7 @@ function render(){
       <h3>Verknüpfter Spieler</h3>
       ${meInfo?.admin?`<select id="ueplayer"><option value="">– keiner –</option>${players.map(p=>`<option value="${esc(p.id)}" ${U.player===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select><small class="muted">Unter diesem Spieler laufen die Spiele und Statistiken dieses Benutzers.</small>`
         :`<p class="muted" style="margin:0">${U.player?esc(players.find(p=>p.id===U.player)?.name||'gelöscht'):'Noch keiner. Ein Admin kann dich mit einem Spieler verknüpfen.'}</p>`}
-      ${meInfo?.admin?`<label class="row"><input type="checkbox" id="ueadmin" ${U.admin?'checked':''} ${self?'disabled':''} style="width:26px;height:26px"> Admin${self?' (dir selbst kannst du das nicht entziehen)':''}</label>`:''}
+      ${meInfo?.admin?`<label class="row"><input type="checkbox" id="ueadmin" ${U.admin?'checked':''} ${self||U.shared?'disabled':''} style="width:26px;height:26px"> Admin${self?' (dir selbst kannst du das nicht entziehen)':U.shared?' (gemeinsames Konto, nie Admin)':''}</label>`:''}
       ${meInfo?.admin&&!self?'<div><button class="danger" data-a="udel">Benutzer löschen</button></div>':''}
     </div>
     ${self&&!U.google?`<form class="box" id="pwform"><h3>Passwort ändern</h3>
@@ -1031,7 +1032,8 @@ function render(){
     ${meInfo?.admin&&!self&&!U.google?`<form class="box" id="apwform"><h3>Neues Passwort setzen</h3>
       <input type="password" id="apwnew" placeholder="Neues Passwort (mind. 8 Zeichen)" autocomplete="new-password">
       <input type="password" id="apwnew2" placeholder="Neues Passwort wiederholen" autocomplete="new-password">
-      <button>Passwort setzen</button><small class="muted">Das alte Passwort wird nicht angezeigt, nur ersetzt. ${esc(U.name)} wird auf allen Geräten ausgeloggt.</small></form>`:''}</div>`;
+      <button>Passwort setzen</button><small class="muted">${U.shared?'Gemeinsames Konto: das Passwort können Admins unten anzeigen.':'Das alte Passwort wird nicht angezeigt, nur ersetzt.'} ${esc(U.name)} wird auf allen Geräten ausgeloggt.</small></form>`:''}
+    ${meInfo?.admin&&U.shared?`<div class="box"><h3>Passwort (gemeinsames Konto)</h3><div class="row"><code id="sharedpw" class="pwshow">${esc(U.pwShown||'••••••••')}</code>${U.pwShown?'<button data-a="pwhide">Verbergen</button>':'<button data-a="pwshow">Anzeigen</button>'}</div></div>`:''}</div>`;
   }else if(view==='setup'){
     const g=GAMES[setup.type];
     app.innerHTML=`<div class="top"><button data-a="home">← Zurück</button><h2>${g.name}</h2></div>
@@ -1107,6 +1109,8 @@ document.addEventListener('click',e=>{
     case'uphoto':uedit.name=document.getElementById('uename').value;pickPhoto(ph=>{uedit.photo=ph;render()});break;
     case'uphotodel':uedit.name=document.getElementById('uename').value;uedit.photo='';render();break;
     case'usave':saveUser();break;
+    case'pwshow':uedit.name=document.getElementById('uename').value;api('users/'+uedit.id+'/password').then(r=>{uedit.pwShown=r.password;render()}).catch(e=>alertBox(e.message));break;
+    case'pwhide':uedit.name=document.getElementById('uename').value;uedit.pwShown='';render();break;
     case'udel':ask(uedit.name+' wirklich löschen? Das Login verschwindet, Spieler und Statistiken bleiben.',()=>api('users/'+uedit.id,'DELETE').then(()=>{view='admin';render();loadUsers()}).catch(e=>alertBox(e.message)));break;
     case'stat':statId=v;editing=null;view='player';render();break;
     case'edit':startEdit();render();break;
@@ -1178,14 +1182,14 @@ async function changePw(){
   const v=id=>document.getElementById(id).value,o=v('pwold'),n=v('pwnew');
   if(n.length<8)return alertBox('Das neue Passwort braucht mindestens 8 Zeichen.');
   if(n!==v('pwnew2'))return alertBox('Die neuen Passwörter sind nicht gleich.');
-  try{await api('me/password','POST',{old:await deriveKey(meInfo.login,o),key:await deriveKey(meInfo.login,n)});['pwold','pwnew','pwnew2'].forEach(id=>document.getElementById(id).value='');alertBox('Passwort geändert.')}
+  try{await api('me/password','POST',{old:await deriveKey(meInfo.login,o),key:await deriveKey(meInfo.login,n),...(meInfo.login==='oche'?{plain:n}:{})});['pwold','pwnew','pwnew2'].forEach(id=>document.getElementById(id).value='');alertBox('Passwort geändert.')}
   catch(e){alertBox(e.message)}
 }
 async function adminPw(){
   const v=id=>document.getElementById(id).value,n=v('apwnew'),U=uedit;
   if(n.length<8)return alertBox('Das neue Passwort braucht mindestens 8 Zeichen.');
   if(n!==v('apwnew2'))return alertBox('Die Passwörter sind nicht gleich.');
-  try{await api('users/'+U.id+'/password','POST',{key:await deriveKey(U.login,n)});['apwnew','apwnew2'].forEach(id=>document.getElementById(id).value='');alertBox('Neues Passwort für '+U.name+' ist gesetzt.')}
+  try{await api('users/'+U.id+'/password','POST',{key:await deriveKey(U.login,n),...(U.shared?{plain:n}:{})});U.pwShown='';['apwnew','apwnew2'].forEach(id=>document.getElementById(id).value='');alertBox('Neues Passwort für '+U.name+' ist gesetzt.')}
   catch(e){alertBox(e.message)}
 }
 document.addEventListener('submit',e=>{e.preventDefault();
