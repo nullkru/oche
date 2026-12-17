@@ -73,6 +73,7 @@ h1,h2,h3{font-family:var(--disp);margin:0;line-height:1.05;text-wrap:balance}
 input[type=text],input[type=password]{background:var(--bg);border:1px solid var(--line);border-radius:12px;min-height:48px;padding:8px 14px;min-width:0;flex:1}
 .row{display:flex;gap:8px;align-items:center}
 .muted{color:var(--mute)}
+.rules>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--fg);font-family:var(--disp);font-size:22px;font-weight:700;letter-spacing:.3px}.rules>summary::-webkit-details-marker{display:none}.rules .ri{flex:none;width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--ink);display:grid;place-items:center;font:italic 700 19px Georgia,serif}.rules .rt{flex:1;display:flex;flex-direction:column;line-height:1.1}.rules .rt small{font-family:var(--body);font-size:13px;font-weight:400;color:var(--mute);letter-spacing:0;margin-top:2px}.rules .rc{font-size:20px;color:var(--accent);transition:transform .2s}.rules[open] .rc{transform:rotate(180deg)}.rules[open]>summary{border-color:var(--accent)}.rules>p:first-of-type{margin-top:10px}
 .rules{color:var(--mute);font-size:15px}.rules ul{margin:4px 0 0;padding-left:20px}.rules li{margin:3px 0}.modal p{white-space:pre-line}button.small{min-height:0;padding:6px 10px;font-size:13px;opacity:.8}
 button.icon{min-height:40px;width:44px;padding:0;display:grid;place-items:center;opacity:.8}
 .pwwrap{position:relative;display:block;width:100%}.pwwrap input{width:100%;padding-right:52px;box-sizing:border-box}
@@ -1314,7 +1315,7 @@ function render(){
     </div>
     <div class="box"><h3>Optionen</h3>
       ${g.opts.map(([k,l,vs],oi)=>`<div class="opt"><label>${l}</label><div class="chips">${vs.map((v,vi)=>`<button class="${setup.o[k]===v?'on':''}" data-a="opt" data-v="${oi},${vi}">${v}</button>`).join('')}</div></div>`).join('')}
-      <details class="rules"><summary>So wird gespielt</summary><p>${g.rules}</p>${g.help?`<p><b>Die Optionen</b></p><ul>${g.help.map(h=>`<li>${esc(h)}</li>`).join('')}</ul>`:''}</details>
+      <details class="rules"><summary><span class="ri">i</span><span class="rt">So wird gespielt<small>Regeln und Optionen erklärt · antippen</small></span><span class="rc">▾</span></summary><p>${g.rules}</p>${g.help?`<p><b>Die Optionen</b></p><ul>${g.help.map(h=>`<li>${esc(h)}</li>`).join('')}</ul>`:''}</details>
       <button class="primary" data-a="start" style="min-height:64px;font-size:21px" ${(setup.teams?setup.teams.filter(t=>t.sel.some(id=>players.some(p=>p.id===id))).length:setup.sel.filter(id=>players.some(p=>p.id===id)).length)<(g.min||1)?'disabled':''}>Spiel starten</button>
       ${g.min?`<span class="muted">Mindestens 2 ${setup.teams?'Teams':'Spieler'}.</span>`:''}
     </div></div>`;
