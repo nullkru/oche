@@ -614,16 +614,17 @@ shanghai:{name:'Shanghai',k:'RUNDE = ZAHL',desc:'Single, Double und Triple in ei
   info:G=>['Runde '+G.round,'von '+G.o.rounds+' · Ziel: die '+G.round],
   targets:G=>[G.round], big:p=>p.s, sub:()=>'Punkte'},
 killer:{name:'Killer',k:'AB 2 SPIELERN',desc:'Werde Killer und nimm den anderen die Leben.',
-  help:["Leben: mit wie vielen Leben jeder startet.", "Zahlen «Zufall»: jeder bekommt eine zufällige Zahl. «Selbst wählen»: nach dem Start wirft jeder der Reihe nach mit der falschen Hand und bekommt die getroffene Zahl (auch Bull möglich). Antippen per Taste oder auf der Scheibe. Jede Zahl gibt es nur einmal. Mit Bull ist das Double Bull (50) dein Double.", "Nur Doubles zählen. Solange du kein Killer bist, zählt nur dein eigenes Double."],
-  rules:'Jeder bekommt eine Zahl. Triff das Double deiner Zahl, dann bist du Killer. Als Killer nimmt jeder Treffer auf das Double eines Gegners diesem ein Leben. Triffst du als Killer dein eigenes Double, verlierst du selbst eines. Wer zuletzt übrig ist, gewinnt.',
+  help:["Leben: mit wie vielen Leben jeder startet.", "Zahlen «Zufall»: jeder bekommt eine zufällige Zahl. «Selbst wählen»: nach dem Start wirft jeder der Reihe nach mit der falschen Hand und bekommt die getroffene Zahl (auch Bull möglich). Antippen per Taste oder auf der Scheibe. Jede Zahl gibt es nur einmal. Mit Bull ist das Double Bull (50) dein Double.", "Killer werden «Eigenes Double»: erst wenn du das Double deiner Zahl triffst. «Eigene Zahl»: jeder Treffer auf deine Zahl reicht (Single, Double oder Triple). «Sofort»: alle sind von Anfang an Killer.", "Als Killer nehmen nur Doubles Leben weg."],
+  rules:'Jeder bekommt eine Zahl. Triff das Double deiner Zahl, dann bist du Killer (einstellbar, siehe Optionen). Als Killer nimmt jeder Treffer auf das Double eines Gegners diesem ein Leben. Triffst du als Killer dein eigenes Double, verlierst du selbst eines. Wer zuletzt übrig ist, gewinnt.',
   min:2,
-  opts:[['lives','Leben',[2,3,5,7],3],['nums','Zahlen',['Zufall','Selbst wählen'],'Zufall']],
-  init(G){const ns=shuffle(Array.from({length:20},(_,i)=>i+1)),own=G.o.nums==='Selbst wählen';G.ps.forEach((p,i)=>{p.num=own?0:ns[i];p.l=G.o.lives;p.kill=false});if(own)G.pick=0},
-  dart(G,p,d){if(d.m!==2)return;const q=G.ps.find(x=>x.num===d.n&&x.l>0);if(!q)return;
-    if(!p.kill){if(q===p){p.kill=true;G.msg=p.name+' ist Killer!'}return}
+  opts:[['lives','Leben',[2,3,5,7],3],['nums','Zahlen',['Zufall','Selbst wählen'],'Zufall'],['become','Killer werden',['Eigenes Double','Eigene Zahl','Sofort'],'Eigenes Double']],
+  init(G){const ns=shuffle(Array.from({length:20},(_,i)=>i+1)),own=G.o.nums==='Selbst wählen';G.ps.forEach((p,i)=>{p.num=own?0:ns[i];p.l=G.o.lives;p.kill=G.o.become==='Sofort'});if(own)G.pick=0},
+  dart(G,p,d){
+    if(!p.kill){if(d.n===p.num&&(G.o.become==='Eigene Zahl'?d.m>0:d.m===2)){p.kill=true;G.msg=p.name+' ist Killer!'}return}
+    if(d.m!==2)return;const q=G.ps.find(x=>x.num===d.n&&x.l>0);if(!q)return;
     q.l--;G.msg=q.l?q.name+' verliert ein Leben':q.name+' ist raus!';G.bad=true;
     const al=G.ps.flatMap((x,i)=>x.l>0?[i]:[]);if(al.length===1){G.winners=al;G.over=true}else if(p.l===0)G.over=true},
-  info(G){if(G.pick!=null)return ['Zahlen auslosen',esc(G.ps[G.pick].name)+' wirft mit der falschen Hand'];const p=G.ps[G.cur];return [p.kill?'Jagd frei':'Ziel: '+(p.num===25?'Bull (50)':'D'+p.num),p.kill?'Triff die Doubles der Gegner':'Triff dein Double']},
+  info(G){if(G.pick!=null)return ['Zahlen auslosen',esc(G.ps[G.pick].name)+' wirft mit der falschen Hand'];const p=G.ps[G.cur];return [p.kill?'Jagd frei':'Ziel: '+(p.num===25?'Bull (50)':'D'+p.num),p.kill?'Triff die Doubles der Gegner':G.o.become==='Eigene Zahl'?'Triff deine Zahl':'Triff dein Double']},
   targets:G=>{if(G.pick!=null)return null;const p=G.ps[G.cur];return p.kill?G.ps.filter(q=>q.l>0&&q!==p).map(q=>q.num):[p.num]},
   alive:p=>p.l>0, big:p=>p.l?'♥'.repeat(Math.min(p.l,3))+(p.l>3?'+'+(p.l-3):''):'✕', sub:(G,p)=>(p.num===25?'Bull':'Zahl '+(p.num||'?'))+(p.kill?' · Killer':'')},
 zehn:{name:'10erlä',k:'8 PUNKTE + DOUBLE',desc:'Auf 8 Punkte kommen, dann mit dem Double raus. Wenigste Darts gewinnt.',
