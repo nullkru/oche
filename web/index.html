@@ -7,7 +7,7 @@
 <title>Oche Dart Scorer</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#0e1210">
-<link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -42,7 +42,8 @@ h1,h2,h3{font-family:var(--disp);margin:0;line-height:1.05;text-wrap:balance}
 .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .top h1{font-size:40px;letter-spacing:.02em;text-transform:uppercase;margin-right:auto}
 .top h1 i{font-style:normal;color:var(--red)}
-.logo{display:inline-flex;align-items:baseline;gap:.04em}.logo svg{width:.74em;height:.74em;align-self:center;margin-top:-.04em;flex:none}
+.logo .o{position:relative;display:inline-block;line-height:1}
+.logo .o::after{content:'';position:absolute;left:50%;top:.55em;width:.09em;height:.09em;border-radius:50%;background:var(--red);transform:translate(-50%,-50%)}
 .top h2{font-size:32px;margin-right:auto}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
 .tile{text-align:left;background:var(--panel);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:6px;min-height:140px}
@@ -250,8 +251,8 @@ img.av{object-fit:cover;background:var(--panel2)}
 <div id="modal"></div>
 <script src="config.js"></script>
 <script>
-// Logo: das O ist eine schlichte Dartscheibe
-const LOGO='<span class="logo" aria-label="Oche"><svg viewBox="-50 -50 100 100" aria-hidden="true"><path fill="#e0463e" d="M-7.20 -45.43A46 46 0 0 1 7.20 -45.43L5.04 -31.80A32.199999999999996 32.199999999999996 0 0 0 -5.04 -31.80ZM20.88 -40.99A46 46 0 0 1 32.53 -32.53L22.77 -22.77A32.199999999999996 32.199999999999996 0 0 0 14.62 -28.69ZM40.99 -20.88A46 46 0 0 1 45.43 -7.20L31.80 -5.04A32.199999999999996 32.199999999999996 0 0 0 28.69 -14.62ZM45.43 7.20A46 46 0 0 1 40.99 20.88L28.69 14.62A32.199999999999996 32.199999999999996 0 0 0 31.80 5.04ZM32.53 32.53A46 46 0 0 1 20.88 40.99L14.62 28.69A32.199999999999996 32.199999999999996 0 0 0 22.77 22.77ZM7.20 45.43A46 46 0 0 1 -7.20 45.43L-5.04 31.80A32.199999999999996 32.199999999999996 0 0 0 5.04 31.80ZM-20.88 40.99A46 46 0 0 1 -32.53 32.53L-22.77 22.77A32.199999999999996 32.199999999999996 0 0 0 -14.62 28.69ZM-40.99 20.88A46 46 0 0 1 -45.43 7.20L-31.80 5.04A32.199999999999996 32.199999999999996 0 0 0 -28.69 14.62ZM-45.43 -7.20A46 46 0 0 1 -40.99 -20.88L-28.69 -14.62A32.199999999999996 32.199999999999996 0 0 0 -31.80 -5.04ZM-32.53 -32.53A46 46 0 0 1 -20.88 -40.99L-14.62 -28.69A32.199999999999996 32.199999999999996 0 0 0 -22.77 -22.77Z"/><path fill="#1fa463" d="M7.20 -45.43A46 46 0 0 1 20.88 -40.99L14.62 -28.69A32.199999999999996 32.199999999999996 0 0 0 5.04 -31.80ZM32.53 -32.53A46 46 0 0 1 40.99 -20.88L28.69 -14.62A32.199999999999996 32.199999999999996 0 0 0 22.77 -22.77ZM45.43 -7.20A46 46 0 0 1 45.43 7.20L31.80 5.04A32.199999999999996 32.199999999999996 0 0 0 31.80 -5.04ZM40.99 20.88A46 46 0 0 1 32.53 32.53L22.77 22.77A32.199999999999996 32.199999999999996 0 0 0 28.69 14.62ZM20.88 40.99A46 46 0 0 1 7.20 45.43L5.04 31.80A32.199999999999996 32.199999999999996 0 0 0 14.62 28.69ZM-7.20 45.43A46 46 0 0 1 -20.88 40.99L-14.62 28.69A32.199999999999996 32.199999999999996 0 0 0 -5.04 31.80ZM-32.53 32.53A46 46 0 0 1 -40.99 20.88L-28.69 14.62A32.199999999999996 32.199999999999996 0 0 0 -22.77 22.77ZM-45.43 7.20A46 46 0 0 1 -45.43 -7.20L-31.80 -5.04A32.199999999999996 32.199999999999996 0 0 0 -31.80 5.04ZM-40.99 -20.88A46 46 0 0 1 -32.53 -32.53L-22.77 -22.77A32.199999999999996 32.199999999999996 0 0 0 -28.69 -14.62ZM-20.88 -40.99A46 46 0 0 1 -7.20 -45.43L-5.04 -31.80A32.199999999999996 32.199999999999996 0 0 0 -14.62 -28.69Z"/><circle r="11.04" fill="#1fa463"/><circle r="5.06" fill="#e0463e"/></svg>che<i>.</i></span>';
+// Logo: der Punkt im O ist das Bullseye
+const LOGO='<span class="logo" aria-label="Oche"><span class="o">O</span>che<i>.</i></span>';
 const COLORS=['#f2b840','#4ea8ff','#ff6b61','#3ddc97','#c792ff','#ff9f43','#5ce1e6','#ff7eb6'];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const col=c=>COLORS.includes(c)?c:COLORS[0];
