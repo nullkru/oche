@@ -179,6 +179,7 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
 .team.act{border-color:var(--gold)} .team .tsel{width:48px;padding:0;font-size:22px;color:var(--gold)}
 .sc .who small.tm{display:block;font-size:13px;color:var(--mute)} .sc .who small.tm b{display:inline;font-size:inherit;color:var(--gold)}
 .pwshow{font:600 20px ui-monospace,monospace;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-right:auto;user-select:all}
+.logrow{padding:5px 0;border-bottom:1px solid #ffffff14;line-height:1.35}#logsel{margin-bottom:6px}
 .clog ul{margin:4px 0 0;padding-left:20px;color:var(--mute)}.clog li{margin:2px 0}
 @media (max-width:760px), (orientation:portrait){
   .game,.two{grid-template-columns:minmax(0,1fr)}
@@ -1023,7 +1024,8 @@ function render(){
     app.innerHTML=`<div class="top"><button data-a="home">← Zurück</button><h2>Benutzer</h2></div>
     <p class="muted" style="margin:0">Benutzer sind die Logins. Spieler für Spiele und Statistik verwaltest du unter «Spieler».</p>
     <div class="box">${users.length?users.map(u=>`<div class="urow">${av(u)}<span class="who"><b>${esc(u.name)}</b> ${u.admin?'<span class="badge">Admin</span>':''}<br><small>${u.google?'Google-Login':'Login: '+esc(u.login)}${u.player?' · Spieler: '+esc(players.find(p=>p.id===u.player)?.name||'gelöscht'):''} · seit ${new Date(u.created).toLocaleDateString('de-CH')}</small></span><button data-a="uadmin" data-v="${esc(u.id)}" ${u.id===meInfo?.id||u.shared?'disabled':''}>${u.admin?'Admin entfernen':'Zum Admin machen'}</button><button data-a="uedit" data-v="${esc(u.id)}">Bearbeiten</button></div>`).join(''):'<p class="muted" style="margin:0">Lade …</p>'}</div>
-    <div class="box"><h3>Changelog</h3>${changelog?changelog.slice(0,30).map(c=>`<div class="clog"><b>${esc(c.t)}</b> <small class="muted">${esc(new Date(c.d).toLocaleDateString('de-CH'))}</small><ul>${(c.x||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`).join(''):'<p class="muted" style="margin:0">Lade …</p>'}</div>`;
+    <div class="box"><h3>Changelog</h3>${changelog?changelog.slice(0,30).map(c=>`<div class="clog"><b>${esc(c.t)}</b> <small class="muted">${esc(new Date(c.d).toLocaleDateString('de-CH'))}</small><ul>${(c.x||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`).join(''):'<p class="muted" style="margin:0">Lade …</p>'}</div>
+    ${logView()}`;
   }else if(view==='user'){
     const U=uedit,self=U.id===meInfo?.id;
     app.innerHTML=`<div class="top"><button data-a="${U.back}">← Zurück</button><h2>${self?'Mein Profil':esc(U.name)}</h2><button class="primary" data-a="usave">Speichern</button></div>
@@ -1115,7 +1117,8 @@ document.addEventListener('click',e=>{
     case'pedit':statId=v;startEdit();view='player';render();break;
     case'pphoto':editing.name=document.getElementById('editname').value;pickPhoto(ph=>{editing.photo=ph;render()});break;
     case'pphotodel':editing.name=document.getElementById('editname').value;editing.photo='';render();break;
-    case'admin':view='admin';users=[];render();loadUsers();loadChangelog();break;
+    case'admin':view='admin';users=[];logMax=50;render();loadUsers();loadChangelog();loadLog();break;
+    case'logmore':logMax+=100;render();break;
     case'profile':if(!meInfo){loadMe();break}uedit={...meInfo,back:'home'};view='user';render();break;
     case'uedit':{const u=users.find(x=>x.id===v);if(u){uedit={...u,back:'admin'};view='user';render()}break}
     case'uadmin':{const u=users.find(x=>x.id===v);if(u)ask((u.admin?'Admin-Rechte von ':'')+u.name+(u.admin?' entfernen?':' zum Admin machen?'),()=>api('users/'+u.id,'PUT',{admin:!u.admin}).then(loadUsers).catch(e=>alertBox(e.message)));break}
@@ -1179,6 +1182,16 @@ function grabSetup(){const g=id=>document.getElementById(id);if(!setup)return;
   document.querySelectorAll('[data-tn]').forEach(i=>{const t=setup.teams?.[+i.dataset.tn];if(t)t.name=i.value})}
 function startEdit(){const p=players.find(x=>x.id===statId),S=pstats(p);editing={name:p.name,color:p.color,photo:p.photo||''};TYPES.forEach(t=>editing[t]={n:S.by[t].n,w:S.by[t].w})}
 let changelog=null;
+// Aktivitätslog (nur Admins): wer hat wann was gemacht
+let actlog=null, logUser='', logMax=50;
+document.addEventListener('change',e=>{if(e.target.id==='logsel'){logUser=e.target.value;logMax=50;render()}});
+function loadLog(){api('log').then(l=>{actlog=l;if(view==='admin')render()}).catch(()=>{})}
+function logView(){
+  const l=(actlog||[]).filter(e=>!logUser||e.uid===logUser||e.ref===logUser||(users.find(u=>u.id===logUser)?.player===e.ref&&e.ref));
+  const txt=t=>esc(t).replace(/«game:([a-z0-9_]+)»/g,(_,k)=>esc(GAMES[k]?.name||k));
+  return `<div class="box"><h3>Aktivitäten</h3><select id="logsel"><option value="">Alle Benutzer</option>${users.map(u=>`<option value="${esc(u.id)}" ${logUser===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select>
+  ${!actlog?'<p class="muted" style="margin:0">Lade …</p>':l.length?l.slice(0,logMax).map(e=>`<div class="logrow"><small class="muted">${new Date(e.t).toLocaleString('de-CH',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'})}</small> <b>${esc(e.who||'?')}</b> ${txt(e.txt)}</div>`).join('')+(l.length>logMax?'<button data-a="logmore">Mehr anzeigen</button>':''):'<p class="muted" style="margin:0">Noch keine Einträge.</p>'}</div>`;
+}
 function loadChangelog(){fetch('changelog.json',{cache:'no-cache'}).then(r=>r.json()).then(c=>{changelog=c;if(view==='admin')render()}).catch(()=>{})}
 function loadUsers(){api('users').then(u=>{users=u;if(view==='admin')render()}).catch(e=>alertBox(e.message))}
 async function saveUser(){

@@ -34,6 +34,16 @@ async function checkInvite(req, env, code) {
   if (!same(await sha(String(code)), await sha(env.INVITE_CODE)))
     await fail(req, env, 403, 'invite_wrong', 'Einladungscode ist falsch.');
 }
+// Aktivitätslog (für Admins sichtbar). Schreibt nie Passwörter. Fehler im Log blockieren nichts.
+async function note(env, u, txt, ref = null) {
+  try {
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO log (t,uid,who,ref,txt) VALUES (?,?,?,?,?)').bind(Date.now(), u ? u.id : null, u ? u.name : null, ref, String(txt).slice(0, 300)),
+      env.DB.prepare('DELETE FROM log WHERE id <= (SELECT MAX(id) FROM log) - 3000'),
+    ]);
+  } catch (e) { /* Log ist nur Zusatz */ }
+}
+
 async function session(env, user) {
   const token = rand(32);
   await env.DB.batch([
@@ -143,10 +153,12 @@ async function route(req, env) {
       const user = { id: rand(12), name, login, admin: login === SHARED ? 0 : await firstUser(env), created: Date.now() }, salt = rand(16);
       await env.DB.prepare('INSERT INTO users (id,login,name,salt,hash,created,admin) VALUES (?,?,?,?,?,?,?)')
         .bind(user.id, login, name, salt, await hmac(env.PEPPER, salt + key), user.created, user.admin).run();
+      await note(env, user, 'hat sich registriert' + (user.admin ? ' (erster Benutzer, Admin)' : ''), user.id);
       return session(env, user);
     }
     if (!u || !same(u.hash, await hmac(env.PEPPER, u.salt + key)))
       await fail(req, env, 401, 'wrong', 'Name oder Passwort ist falsch.');
+    await note(env, u, 'hat sich eingeloggt', u.id);
     return session(env, u);
   }
 
@@ -160,7 +172,8 @@ async function route(req, env) {
       await checkInvite(req, env, b.invite);
       u = { id: rand(12), login, name: String(p.given_name || p.name || 'Spieler').slice(0, 30), admin: await firstUser(env), created: Date.now() };
       await env.DB.prepare('INSERT INTO users (id,login,name,created,admin) VALUES (?,?,?,?,?)').bind(u.id, login, u.name, u.created, u.admin).run();
-    }
+      await note(env, u, 'hat sich mit Google registriert', u.id);
+    } else await note(env, u, 'hat sich mit Google eingeloggt', u.id);
     return session(env, u);
   }
 
@@ -180,6 +193,10 @@ async function route(req, env) {
       env.DB.prepare('UPDATE users SET name=?, photo=? WHERE id=?').bind(name, photo || null, me.id),
       ...(me.player_id ? [playerPhoto(env, me.player_id, photo)] : []),
     ]);
+    const ch = [];
+    if (name !== me.name) ch.push(`Namen geändert: ${me.name} → ${name}`);
+    if ((photo || '') !== (me.photo || '')) ch.push(photo ? 'Profilfoto geändert' : 'Profilfoto entfernt');
+    if (ch.length) await note(env, me, ch.join(', '), me.id);
     return pub({ ...me, name, photo });
   }
   if (path === '/api/me/password' && m === 'POST') {
@@ -194,6 +211,7 @@ async function route(req, env) {
         me.login === SHARED && plainOk(b.plain) ? await sealPw(env, b.plain) : null, me.id),
       env.DB.prepare('DELETE FROM sessions WHERE user_id=? AND token<>?').bind(me.id, h),
     ]);
+    await note(env, me, 'hat das eigene Passwort geändert', me.id);
     return { ok: true };
   }
 
@@ -209,6 +227,7 @@ async function route(req, env) {
     const u = await env.DB.prepare('SELECT login, pw_enc FROM users WHERE id=?').bind(upw[1]).first();
     if (!u || u.login !== SHARED) throw new Err(403, 'forbidden', 'Passwörter werden nur beim gemeinsamen Konto angezeigt.');
     if (!u.pw_enc) throw new Err(404, 'not_found', 'Noch kein Passwort hinterlegt. Bitte einmal neu setzen.');
+    await note(env, me, 'hat das Passwort des gemeinsamen Kontos angezeigt', upw[1]);
     return { password: await openPw(env, u.pw_enc) };
   }
   if (upw && m === 'POST') {
@@ -224,6 +243,7 @@ async function route(req, env) {
         u.login === SHARED && plainOk(b.plain) ? await sealPw(env, b.plain) : null, u.id),
       env.DB.prepare('DELETE FROM sessions WHERE user_id=? AND token<>?').bind(u.id, h),
     ]);
+    await note(env, me, `hat das Passwort von ${u.name} neu gesetzt`, u.id);
     return { ok: true };
   }
   const ux = path.match(/^\/api\/users\/([a-f0-9]{1,40})$/);
@@ -237,6 +257,7 @@ async function route(req, env) {
         env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(u.id),
         env.DB.prepare('DELETE FROM users WHERE id=?').bind(u.id),
       ]);
+      await note(env, me, `hat den Benutzer ${u.name} gelöscht`, u.id);
       return { ok: true };
     }
     const b = await body();
@@ -258,12 +279,25 @@ async function route(req, env) {
       env.DB.prepare('UPDATE users SET player_id=NULL WHERE player_id=? AND id<>?').bind(player, u.id),
       env.DB.prepare('UPDATE users SET name=?, photo=?, admin=?, player_id=? WHERE id=?').bind(name, photo || null, admin, player || null, u.id),
     ]);
+    const ch = [];
+    if (name !== u.name) ch.push(`Namen ${u.name} → ${name}`);
+    if ((photo || '') !== (u.photo || '')) ch.push(photo ? 'Foto geändert' : 'Foto entfernt');
+    if (admin !== u.admin) ch.push(admin ? 'zum Admin gemacht' : 'Admin entfernt');
+    if (player !== (u.player_id || '')) {
+      const pn = player && await env.DB.prepare("SELECT json_extract(data,'$.name') n FROM players WHERE id=?").bind(player).first();
+      ch.push(player ? `mit Spieler ${pn?.n || '?'} verknüpft` : 'Spieler-Verknüpfung entfernt');
+    }
+    if (ch.length) await note(env, me, `Benutzer ${u.name}: ${ch.join(', ')}`, u.id);
     return pub({ ...u, name, photo, admin, player_id: player });
   }
 
   if (path === '/api/logout' && m === 'POST') {
     await env.DB.prepare('DELETE FROM sessions WHERE token=?').bind(h).run();
     return { ok: true };
+  }
+  if (path === '/api/log' && m === 'GET') {
+    adminOnly();
+    return (await env.DB.prepare('SELECT t, uid, who, ref, txt FROM log ORDER BY id DESC LIMIT 500').all()).results;
   }
   if (path === '/api/data' && m === 'GET') {
     const read = async t => (await env.DB.prepare(`SELECT id, data FROM ${t}`).all()).results.map(r => ({ id: r.id, data: JSON.parse(r.data) }));
@@ -273,23 +307,39 @@ async function route(req, env) {
   if (x && m === 'PUT') {
     const d = clean(x[1], await body());
     let upsert = `INSERT INTO ${x[1]} VALUES (?1,?2) ON CONFLICT(id) DO UPDATE SET data=?2`;
+    const old = await env.DB.prepare(`SELECT data FROM ${x[1]} WHERE id=?`).bind(x[2]).first();
+    const o = old ? JSON.parse(old.data) : null;
     if (!me.admin) {
       // Statistik anpassen (Spiele/Siege, auf 0 setzen) und gespeicherte Spiele ändern dürfen nur Admins
-      if (x[1] === 'players') {
-        const old = await env.DB.prepare('SELECT data FROM players WHERE id=?').bind(x[2]).first();
-        const o = old ? JSON.parse(old.data) : {};
-        d.adj = o.adj || {};
-        d.since = +o.since || 0;
-      } else upsert = `INSERT INTO matches VALUES (?1,?2) ON CONFLICT(id) DO NOTHING`;
+      if (x[1] === 'players') { d.adj = o?.adj || {}; d.since = +o?.since || 0; }
+      else upsert = `INSERT INTO matches VALUES (?1,?2) ON CONFLICT(id) DO NOTHING`;
     }
     await env.DB.batch([
       env.DB.prepare(upsert).bind(x[2], JSON.stringify(d)),
       ...(x[1] === 'players' ? [env.DB.prepare('UPDATE users SET photo=? WHERE player_id=?').bind(d.photo || null, x[2])] : []),
     ]);
+    if (x[1] === 'players') {
+      const ch = [];
+      if (!o) ch.push('erstellt');
+      else {
+        if (d.name !== o.name) ch.push(`umbenannt (vorher ${o.name})`);
+        if ((d.photo || '') !== (o.photo || '')) ch.push(d.photo ? 'Foto geändert' : 'Foto entfernt');
+        if (d.color !== o.color) ch.push('Farbe geändert');
+        if ((+d.since || 0) !== (+o.since || 0)) ch.push('Statistik auf 0 gesetzt');
+        else if (JSON.stringify(d.adj || {}) !== JSON.stringify(o.adj || {})) ch.push('Spiele/Siege angepasst');
+      }
+      if (ch.length) await note(env, me, `Spieler ${d.name}: ${ch.join(', ')}`, x[2]);
+    } else if (!o) await note(env, me, `hat ein Spiel gespeichert: «game:${d.game}»`, x[2]);
+    else if (me.admin && JSON.stringify(d) !== JSON.stringify(o)) await note(env, me, `hat ein gespeichertes Spiel geändert: «game:${d.game}»`, x[2]);
     return { ok: true };
   }
   if (x && m === 'DELETE') {
     adminOnly();
+    const old = await env.DB.prepare(`SELECT data FROM ${x[1]} WHERE id=?`).bind(x[2]).first();
+    if (old) {
+      const o = JSON.parse(old.data);
+      await note(env, me, x[1] === 'players' ? `hat den Spieler ${o.name} gelöscht` : `hat ein gespeichertes Spiel gelöscht: «game:${o.game}» vom ${new Date(o.t).toLocaleDateString('de-CH')}`, x[2]);
+    }
     await env.DB.prepare(`DELETE FROM ${x[1]} WHERE id=?`).bind(x[2]).run();
     return { ok: true };
   }
