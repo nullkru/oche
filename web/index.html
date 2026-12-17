@@ -1119,9 +1119,9 @@ document.addEventListener('click',e=>{
       setup={type:v,o,sel:LS.get('oche.sel',[]).filter(id=>players.some(p=>p.id===id)),rand:false};view='setup';render();break}
     case'pick':grabSetup();if(setup.teams){const T=setup.teams,mine=T[setup.ti].sel.includes(v);T.forEach(t=>t.sel=t.sel.filter(x=>x!==v));if(!mine)T[setup.ti].sel.push(v)}
       else{const i=setup.sel.indexOf(v);i<0?setup.sel.push(v):setup.sel.splice(i,1)}render();break;
-    case'tmode':grabSetup();setup.teams=v?(LS.get('oche.teams',null)||[{name:'Team 1',sel:[]},{name:'Team 2',sel:[]}]):null;setup.ti=0;render();break;
+    case'tmode':grabSetup();if(v){const T=LS.get('oche.teams',null)||[{sel:[]},{sel:[]}];T.forEach((t,i)=>{if(!t.name||/^Team \d+$/.test(t.name)){t.name='';t.name=teamName(T)}});setup.teams=T}else setup.teams=null;setup.ti=0;render();break;
     case'tact':grabSetup();setup.ti=+v;render();break;
-    case'tadd':grabSetup();setup.teams.push({name:'Team '+(setup.teams.length+1),sel:[]});setup.ti=setup.teams.length-1;render();break;
+    case'tadd':grabSetup();setup.teams.push({name:teamName(setup.teams),sel:[]});setup.ti=setup.teams.length-1;render();break;
     case'tdel':grabSetup();setup.teams.splice(+v,1);setup.ti=Math.min(setup.ti,setup.teams.length-1);render();break;
     case'opt':grabSetup();{const [oi,vi]=v.split(',').map(Number),[k,,vs]=GAMES[setup.type].opts[oi];setup.o[k]=vs[vi];render();break}
     case'start':{grabSetup();let ps=setup.sel.map(id=>players.find(p=>p.id===id)).filter(Boolean),teams=null;
@@ -1144,6 +1144,9 @@ document.addEventListener('click',e=>{
     case'yes':{const f=confirmQ.ok;confirmQ=null;renderModal();f();break}
   }
 });
+// Lustige Standard-Teamnamen (Dart, Bier, Gras)
+const TEAMNAMES=['Bull-Shit','Triple Trouble','Die Bierdeckel','Feldschlössli-Flieger','Double Trouble','Bust & Busted','Die Pfeilgifte','Shot Shot Shot','Hopfen & Malz','Die Grasdackel','Joint Venture','High Finish','Die Kifferflitzer','Treble Bubble','Promille-Profis','Rauchzeichen','Die Stängeli','Chriesi-Schnaps-Crew','Oche-Kater','Die Bierbaron','180 Promille','Kein Plan, nur Pfeil','Die Krautrocker','Schnapsidee','Grüne Welle','Die Dartmänner','Pfeil & Bogen voll','Wasted Darts','Lauwarme Stange','Checkout Chillers'];
+function teamName(T){const used=new Set((T||[]).map(t=>t.name));const free=TEAMNAMES.filter(n=>!used.has(n));return free.length?free[Math.random()*free.length|0]:'Team '+((T||[]).length+1)}
 function grabSetup(){const g=id=>document.getElementById(id);if(!setup)return;
   if(g('rand'))setup.rand=g('rand').checked;
   document.querySelectorAll('[data-tn]').forEach(i=>{const t=setup.teams?.[+i.dataset.tn];if(t)t.name=i.value})}
