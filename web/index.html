@@ -76,7 +76,7 @@ input[type=text],input[type=password]{background:var(--bg);border:1px solid var(
 button.icon{min-height:40px;width:44px;padding:0;display:grid;place-items:center;opacity:.8}
 .pwwrap{position:relative;display:block;width:100%}.pwwrap input{width:100%;padding-right:52px;box-sizing:border-box}
 .pwwrap .eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);min-height:0;width:42px;height:38px;padding:0;border:0;background:none;display:grid;place-items:center;opacity:.7}
-.foot{display:flex;justify-content:center;align-items:center;gap:12px;margin:28px 0 12px;color:var(--mute);font-size:13px}
+.foot{display:flex;justify-content:center;align-items:center;gap:12px;margin:28px 0 12px;color:var(--mute);font-size:13px;position:relative}.foot .out{position:absolute;right:0}
 .steps{margin:0;padding-left:22px}.steps li{margin:6px 0}
 .tablewrap{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
@@ -271,6 +271,73 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
 @keyframes cheerout{to{opacity:0}}
 @media (prefers-reduced-motion:reduce){.cheer i{display:none}.cheer b,#board .aim{animation:none}}
 @media (prefers-reduced-motion:reduce){button:active{transform:none}}
+
+/* ---------- Handy (kleine Displays). Tablets (ab 600px Breite und 501px Höhe) bleiben unverändert ---------- */
+@media (max-width:599px){
+  body{padding-left:max(10px, env(safe-area-inset-left, 0px));padding-right:max(10px, env(safe-area-inset-right, 0px));padding-block:10px;font-size:16px}
+  .wrap{gap:14px}
+  .top{gap:6px}
+  .top h1{font-size:28px}
+  .top h2{font-size:24px}
+  .top button{min-height:40px;padding:5px 9px;font-size:14px}
+  .top button.pick{padding:3px 6px}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .tile{padding:12px;min-height:0;border-radius:14px;gap:3px}
+  .tile b{font-size:22px}
+  .tile .k{font-size:10px;letter-spacing:.1em}
+  .tile small{font-size:12px;line-height:1.3}
+  .box{padding:12px}
+  .wrap.playing{gap:0}
+  .playing .game{height:calc(100dvh - 20px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:8px}
+  .playing .side{gap:5px}
+  .playing .top h2{font-size:20px}
+  .playing .side .top button{min-height:36px;padding:4px 10px;font-size:15px}
+  .playing .info{padding:3px 10px;gap:8px}
+  .playing .info b{font-size:18px} .playing .info span{font-size:12px}
+  .playing .mid{flex:none;max-height:34dvh;min-height:0}
+  .playing .scores{gap:4px}
+  .playing .sc{padding:4px 8px;gap:7px;border-width:2px}
+  .playing .sc .av{width:24px;height:24px;font-size:14px}
+  .playing .sc .who b{font-size:15px}
+  .sc .who .avg{font-size:12px;gap:0 7px}
+  .playing .sc .who small{font-size:11px}
+  .playing .sc .big{font-size:28px} .playing .sc:not(.act) .big{font-size:22px}
+  .playing .marks{gap:2px;margin-top:2px}
+  .playing .marks span{font-size:12px;padding:1px 0 2px;border-radius:5px} .playing .marks span i{font-size:19px;min-height:19px}
+  .playing .sc:not(.act) .marks span i{font-size:15px;min-height:15px}
+  .playing .fin{padding:4px 10px;gap:2px} .playing .fin small{font-size:11px}
+  .playing .darts{gap:6px}
+  .playing .slot{min-height:34px;font-size:19px;border-radius:10px}
+  .playing .msg{min-height:16px;font-size:15px;line-height:16px}
+  .playing .act-row{gap:6px}
+  .playing .act-row button{min-height:44px;font-size:15px;padding:4px}
+  .playing .boardbox{gap:6px}
+  .seg2 button{min-height:32px;padding:3px 10px;font-size:13px}
+  .modal{padding:8px}
+  .playing .prow .num{flex-direction:row;gap:4px}.playing .prow .num em{display:none}.playing .prow .num i{font-size:clamp(16px,3.5cqh,24px)}
+  .modal .box.win{max-height:calc(100dvh - 16px)}
+}
+/* Handy quer: Spieler links, Eingabe rechts, alles kompakt */
+@media (max-height:500px) and (orientation:landscape){
+  body{padding-block:6px;padding-left:max(10px, env(safe-area-inset-left, 0px));padding-right:max(10px, env(safe-area-inset-right, 0px))}
+  .playing .game{height:calc(100dvh - 12px);min-height:0;grid-template-columns:minmax(230px,.85fr) minmax(0,1fr);gap:8px}
+  .playing .side{gap:4px;overflow-y:auto}
+  .playing .top h2{font-size:18px}
+  .playing .side .top button{min-height:32px;padding:3px 9px;font-size:14px}
+  .playing .info{padding:2px 9px} .playing .info b{font-size:16px} .playing .info span{font-size:12px}
+  .playing .mid{min-height:60px}
+  .playing .sc{padding:3px 7px;gap:6px}
+  .playing .sc .av{width:22px;height:22px;font-size:13px}
+  .playing .sc .who b{font-size:14px} .sc .who .avg{font-size:11px}
+  .playing .sc .big{font-size:24px} .playing .sc:not(.act) .big{font-size:20px}
+  .playing .marks span{font-size:11px} .playing .marks span i{font-size:16px;min-height:16px}
+  .playing .fin{padding:3px 8px} .playing .fin small{font-size:11px}
+  .playing .slot{min-height:30px;font-size:17px}
+  .playing .msg{min-height:14px;font-size:13px;line-height:14px}
+  .playing .act-row button{min-height:40px;font-size:14px;padding:3px}
+  .seg2 button{min-height:28px;padding:2px 9px;font-size:12px}
+  .playing .prow .num{flex-direction:row;gap:4px}.playing .prow .num em{display:none}.playing .prow .num i{font-size:clamp(16px,3.5cqh,24px)}
+}
 </style>
 </head>
 <body>
@@ -1055,7 +1122,9 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(vi
 addEventListener('appinstalled',()=>{installEvt=null;if(view==='help')render()});
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const isIOS=()=>/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-function footer(){return `<footer class="foot"><span class="ver">Version ${esc(version||'420.dev')}</span><button class="small" data-a="help">? Hilfe</button></footer>`}
+const FACTS=["Das Bullseye hängt 1,73 m über dem Boden, gemessen bis zur Mitte.", "Beim Steeldart sind es 2,37 m von der Vorderseite des Boards bis zur Abwurflinie, dem Oche.", "Woher das Wort «Oche» kommt, ist bis heute nicht geklärt. Ausgesprochen wird es «Ocki».", "Mit drei Darts sind höchstens 180 Punkte möglich: dreimal Triple 20.", "Das höchste Finish mit Double Out ist 170: T20, T20, Bull.", "Ein perfektes Leg 501 braucht 9 Darts, den berühmten Nine-Darter.", "169, 168, 166, 165, 163, 162 und 159 sind «Bogey-Zahlen»: mit Double Out kann man sie nicht in einer Aufnahme auschecken.", "Diese Aufnahmen sind mit drei Darts unmöglich: 163, 166, 169, 172, 173, 175, 176, 178 und 179.", "Das Board hat 82 verschiedene Felder: 20 Zahlen mit je Double, Triple und zwei Single-Feldern, dazu Bull und Single Bull.", "Das innere Bull hat einen Durchmesser von 12,7 mm, das äussere 31,8 mm.", "Ein Steeldart darf höchstens 50 Gramm schwer und 30,5 cm lang sein.", "Gute Boards heissen «Bristle Boards», sind aber nicht aus Borsten, sondern aus gepressten Sisalfasern.", "Die Zahlenfolge auf dem Board wird oft Brian Gamlin (1896) zugeschrieben. Belegt ist das aber nicht.", "Die Zahlen sind so angeordnet, dass neben hohen Zahlen tiefe liegen: Neben der 20 sitzen die 1 und die 5.", "«Madhouse» nennt man Double 1, weil der Rest von 2 schon so manchen in den Wahnsinn getrieben hat.", "«Bed & Breakfast» heissen 26 Punkte mit 20, 5 und 1. Früher kostete eine Übernachtung mit Frühstück 2 Shilling 6 Pence.", "Ein «Robin Hood» ist ein Dart, der im Schaft eines anderen Darts stecken bleibt.", "Phil «The Power» Taylor wurde 16 Mal Weltmeister, so oft wie niemand sonst.", "Der erste Nine-Darter im Fernsehen gelang John Lowe 1984 beim World Matchplay.", "Fallon Sherrock gewann 2019 als erste Frau ein Spiel gegen einen Mann an der PDC-Weltmeisterschaft.", "Luke Littler wurde Anfang 2025 mit 17 Jahren der jüngste PDC-Weltmeister.", "Die Doubles und Triples sind nur 8 mm breit. Ein Triple 20 ist also kleiner als ein Fingernagel."];
+let lastFact=-1;
+function footer(){return `<footer class="foot"><span class="ver">Version ${esc(version||'420.dev')}</span><button class="small" data-a="help">? Hilfe</button>${token?`<button class="icon out" data-a="logout" title="Logout (${esc(me)})" aria-label="Logout">${DOOR}</button>`:''}</footer>`}
 function helpView(){
   const ios=isIOS();
   return `<div class="top"><button data-a="home">← Zurück</button><h2>Hilfe</h2></div>
@@ -1089,7 +1158,7 @@ function render(){
   if(!token&&view!=='help'){modal.innerHTML='';return authView()}
   if(view==='help'){app.innerHTML=helpView();return}
   if(view==='home'){
-    app.innerHTML=`<div class="top"><h1>${LOGO}</h1><button data-a="players">Spieler</button><button data-a="stats">Statistik</button>${meInfo?.admin?'<button data-a="admin">Admin</button>':''}<button class="pick" data-a="profile" title="Mein Profil" aria-label="Mein Profil">${meInfo?av(meInfo):'Profil'}</button><button class="icon" data-a="logout" title="Logout (${esc(me)})" aria-label="Logout">${DOOR}</button></div>
+    app.innerHTML=`<div class="top"><h1 data-a="fact" title="Dart-Fakt" style="cursor:pointer">${LOGO}</h1><button data-a="players">Spieler</button><button data-a="stats">Statistik</button>${meInfo?.admin?'<button data-a="admin">Admin</button>':''}<button class="pick" data-a="profile" title="Mein Profil" aria-label="Mein Profil">${meInfo?av(meInfo):'Profil'}</button></div>
     <div class="tiles">${TYPES.map(k=>{const g=GAMES[k];return `<button class="tile${k==='x01'?' hot':''}" data-a="setup" data-v="${k}"><span class="k">${g.k}</span><b>${g.name}</b><small>${g.desc}</small></button>`}).join('')}</div>
     <h3 class="sect">Training</h3>
     <div class="tiles">${TRAIN.map(k=>{const g=GAMES[k];return `<button class="tile train" data-a="setup" data-v="${k}"><span class="k">${g.k}</span><b>${g.name}</b><small>${g.desc}</small></button>`}).join('')}</div>
@@ -1257,6 +1326,7 @@ document.addEventListener('click',e=>{
     case'rematch':{saveMatch();dropRun(G.id);const ps=[...G.ps.slice(1),G.ps[0]];startGame(G.type,G.o,ps,ps[0].team?ps.map(p=>({name:p.name,ps:p.mem})):null);break}
     case'finish':saveMatch();dropRun(G.id);G=null;hist=[];view='home';render();break;
     case'no':confirmQ=null;renderModal();break;
+    case'fact':{let i;do{i=Math.random()*FACTS.length|0}while(i===lastFact&&FACTS.length>1);lastFact=i;alertBox('🎯 Dart-Fakt\n\n'+FACTS[i]);break}
     case'help':view='help';render();scrollTo(0,0);break;
     case'install':if(installEvt){installEvt.prompt();installEvt.userChoice.finally(()=>{installEvt=null;render()})}break;
     case'yes':{if(confirmQ.code&&document.getElementById('cqcode')?.value.trim()!==confirmQ.code){const e=document.getElementById('cqerr');if(e)e.textContent='Falsche Zahl. Nichts wurde geändert.';break}
@@ -1264,7 +1334,7 @@ document.addEventListener('click',e=>{
   }
 });
 // Lustige Standard-Teamnamen (Dart, Bier, Gras)
-const TEAMNAMES=['Bull-Shit','Triple Trouble','Die Bierdeckel','Feldschlössli-Flieger','Double Trouble','Bust & Busted','Die Pfeilgifte','Shot Shot Shot','Hopfen & Malz','Die Grasdackel','Joint Venture','High Finish','Die Kifferflitzer','Treble Bubble','Promille-Profis','Rauchzeichen','Die Stängeli','Chriesi-Schnaps-Crew','Oche-Kater','Die Bierbarone','180 Promille','Kein Plan, nur Pfeil','Die Krautrocker','Schnapsidee','Grüne Welle','Die Dartmänner','Pfeil & Bogen voll','Wasted Darts','Lauwarme Stange','Checkout Chillers'];
+const TEAMNAMES=['Bull-Shit','Triple Trouble','Die Bierdeckel','Feldschlössli-Flieger','Double Trouble','Bust & Busted','Die Pfeilgifte','Shot Shot Shot','Hopfen & Malz','Die Grasdackel','Joint Venture','High Finish','Die Kifferflitzer','Treble Bubble','Promille-Profis','Rauchzeichen','Die Stängeli','Chriesi-Schnaps-Crew','Oche-Kater','Die Bierbarone','180 Promille','Kein Plan, nur Pfeil','Die Krautrocker','Schnapsidee','Grüne Welle','Die Dartmänner','Pfeil & Bogen voll','Wasted Darts','Lauwarme Stange','Checkout Chillers','Pfeilspitzen','Bierathlon','Tripel-Bock','Madhouse Mafia','Bed & Breakfast','Robin Hoodies','Die Spätzünder','Hanf im Glück','Die Grashüpfer','Rauchpause','Die Schnapsdrosseln','Kafi Schnaps','Bullseye Brauerei','Die Abstauber','Feierabend-Pfeile','Nine-Dart-Nüchtern','Die Bogeys','Die Blüemli-Gärtner','Doppelkorn-Doubles','Tipsy Twenty'];
 function teamName(T){const used=new Set((T||[]).map(t=>t.name));const free=TEAMNAMES.filter(n=>!used.has(n));return free.length?free[Math.random()*free.length|0]:'Team '+((T||[]).length+1)}
 function grabSetup(){const g=id=>document.getElementById(id);if(!setup)return;
   if(g('rand'))setup.rand=g('rand').checked;
