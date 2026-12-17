@@ -172,6 +172,22 @@ async function route(req, env) {
     adminOnly();
     return (await env.DB.prepare('SELECT * FROM users ORDER BY created').all()).results.map(pub);
   }
+  // Admin setzt ein neues Passwort (Schlüssel wird im Browser aus Login-Name + Passwort abgeleitet)
+  const upw = path.match(/^\/api\/users\/([a-f0-9]{1,40})\/password$/);
+  if (upw && m === 'POST') {
+    adminOnly();
+    const u = await env.DB.prepare('SELECT * FROM users WHERE id=?').bind(upw[1]).first();
+    if (!u) throw new Err(404, 'not_found', 'Benutzer gibt es nicht.');
+    if (!String(u.login).startsWith('pw:')) throw new Err(400, 'invalid', 'Google-Konten haben kein Passwort.');
+    const b = await body();
+    if (!/^[0-9a-f]{64}$/.test(String(b.key))) throw new Err(400, 'invalid', 'Ungültige Daten.');
+    const salt = rand(16);
+    await env.DB.batch([
+      env.DB.prepare('UPDATE users SET salt=?, hash=? WHERE id=?').bind(salt, await hmac(env.PEPPER, salt + b.key), u.id),
+      env.DB.prepare('DELETE FROM sessions WHERE user_id=? AND token<>?').bind(u.id, h),
+    ]);
+    return { ok: true };
+  }
   const ux = path.match(/^\/api\/users\/([a-f0-9]{1,40})$/);
   if (ux && (m === 'PUT' || m === 'DELETE')) {
     adminOnly();

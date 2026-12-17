@@ -86,7 +86,7 @@ npx wrangler d1 export oche --remote --output backup.sql
 npx wrangler d1 execute oche --remote --command "UPDATE users SET admin=1 WHERE login='pw:<name klein>'"
 ```
 
-Passwort vergessen: ein Admin löscht den Benutzer, danach neu registrieren. Spieler und Statistiken bleiben.
+Passwort vergessen: ein Admin setzt unter «Admin → Bearbeiten» ein neues Passwort. Das alte wird nie angezeigt.
 
 ## Gut zu wissen
 

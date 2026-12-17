@@ -913,7 +913,11 @@ function render(){
       <input type="password" id="pwold" placeholder="Altes Passwort" autocomplete="current-password">
       <input type="password" id="pwnew" placeholder="Neues Passwort (mind. 8 Zeichen)" autocomplete="new-password">
       <input type="password" id="pwnew2" placeholder="Neues Passwort wiederholen" autocomplete="new-password">
-      <button>Passwort ändern</button><small class="muted">Andere Geräte werden dabei ausgeloggt.</small></form>`:''}</div>`;
+      <button>Passwort ändern</button><small class="muted">Andere Geräte werden dabei ausgeloggt.</small></form>`:''}
+    ${meInfo?.admin&&!self&&!U.google?`<form class="box" id="apwform"><h3>Neues Passwort setzen</h3>
+      <input type="password" id="apwnew" placeholder="Neues Passwort (mind. 8 Zeichen)" autocomplete="new-password">
+      <input type="password" id="apwnew2" placeholder="Neues Passwort wiederholen" autocomplete="new-password">
+      <button>Passwort setzen</button><small class="muted">Das alte Passwort wird nicht angezeigt, nur ersetzt. ${esc(U.name)} wird auf allen Geräten ausgeloggt.</small></form>`:''}</div>`;
   }else if(view==='setup'){
     const g=GAMES[setup.type];
     app.innerHTML=`<div class="top"><button data-a="home">← Zurück</button><h2>${g.name}</h2></div>
@@ -1032,9 +1036,17 @@ async function changePw(){
   try{await api('me/password','POST',{old:await deriveKey(meInfo.login,o),key:await deriveKey(meInfo.login,n)});['pwold','pwnew','pwnew2'].forEach(id=>document.getElementById(id).value='');alertBox('Passwort geändert.')}
   catch(e){alertBox(e.message)}
 }
+async function adminPw(){
+  const v=id=>document.getElementById(id).value,n=v('apwnew'),U=uedit;
+  if(n.length<8)return alertBox('Das neue Passwort braucht mindestens 8 Zeichen.');
+  if(n!==v('apwnew2'))return alertBox('Die Passwörter sind nicht gleich.');
+  try{await api('users/'+U.id+'/password','POST',{key:await deriveKey(U.login,n)});['apwnew','apwnew2'].forEach(id=>document.getElementById(id).value='');alertBox('Neues Passwort für '+U.name+' ist gesetzt.')}
+  catch(e){alertBox(e.message)}
+}
 document.addEventListener('submit',e=>{e.preventDefault();
   if(e.target.id==='authform')return doAuth();
   if(e.target.id==='pwform')return changePw();
+  if(e.target.id==='apwform')return adminPw();
   const i=document.getElementById('newname'),n=i.value.trim();if(!n)return;
   if(players.some(p=>String(p.name).toLowerCase()===n.toLowerCase())){alertBox('Diesen Namen gibt es schon.');return}
   i.value='';i.blur();addPlayer(n);
