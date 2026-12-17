@@ -123,7 +123,7 @@ button.undo:disabled svg{color:inherit}
 .prow.dead{flex-grow:.01;min-height:48px;opacity:.35}
 .prow .num{display:flex;flex-direction:column;justify-content:center;align-items:center;font:700 30px/1 var(--disp);background:var(--panel);border-radius:12px}
 .prow .num i{font-style:normal;font-size:24px;color:var(--gold);min-height:24px}
-.prow.dead .num i{font-size:15px;min-height:0}
+.prow.dead .num i{font-size:15px;min-height:0}.playing .prow.dead .num{font-size:clamp(14px,3cqh,22px);overflow:hidden}.playing .prow.dead .num em{display:none}
 .prow.mine .num{background:var(--accent);color:var(--ink)} .prow.mine .num i{color:var(--ink)}
 .prow button{display:flex;flex-direction:column;justify-content:center;align-items:center;padding:2px;min-height:0;font:700 34px/1 var(--disp);color:#fff;border:none}
 .prow button small{font:500 12px var(--body);opacity:.75;margin-top:2px}
@@ -278,6 +278,7 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
   .playing .g-cricket .prow{grid-template-columns:minmax(104px,1fr) repeat(3,minmax(0,1.15fr))}
   .playing .g-cricket .prow .num{font-size:clamp(26px,6.5cqh,44px);flex-flow:row wrap;align-content:center;gap:0 8px}
   .playing .g-cricket .prow .num em{flex-basis:100%;text-align:center}
+  .playing .g-cricket .prow.dead .num{font-size:clamp(16px,3cqh,24px)}.playing .g-cricket .prow.dead .num em,.playing .g-cricket .prow.dead .num i{display:none}
   .playing .g-cricket .prow .num i{font-size:clamp(24px,5cqh,36px)}
   .playing .g-cricket .prow .num em{font-size:clamp(12px,2.4cqh,16px)}
 }
