@@ -585,8 +585,8 @@ const bestLabel=k=>k.startsWith('acr')?'Across the Clock wenigste Darts'+(k==='a
 const isAdm=()=>!db||!!meInfo?.admin; // Statistik anpassen / Spiele löschen nur für Admins
 const zDbl=G=>G.num===25?'Bull (50)':'D'+G.num; // 10erlä: Abschluss-Feld
 // Across the Clock: Beschriftung der Felder
-const acLab=t=>!t?'':t.n===25?(t.any?'Bull (25 oder 50)':t.m===2?'Bull (50)':'Single Bull (25)'):t.m===2?'D'+t.n:t.m===3?'T'+t.n:(t.r==='out'?'grosses '+t.n:'kleines '+t.n);
-const acShort=t=>t.n===25?(t.any?'B':t.m===2?'50':'25'):t.m===2?'D'+t.n:t.m===3?'T'+t.n:(t.r==='out'?'G'+t.n:'K'+t.n);
+const acLab=t=>!t?'':t.n===25?(t.any?'Bull (25 oder 50)':t.m===2?'Bull (50)':'Single Bull (25)'):t.m===2?'D'+t.n:t.m===3?'T'+t.n:(t.n+' Feld '+(t.r==='out'?'aussen':'innen'));
+const acShort=t=>t.n===25?(t.any?'B':t.m===2?'50':'25'):t.m===2?'D'+t.n:t.m===3?'T'+t.n:(t.n+(t.r==='out'?'a':'i'));
 function acPad(){const p=G.ps[G.cur],t=G.path[p.i],off=G.over||G.darts.length>=3||!t?'disabled':'';
   const v=t?(t.n===25&&t.any?'25,1,out':t.n+','+t.m+','+(t.r||(t.m===2?'D':t.m===3?'T':'out'))):'';
   const nx=t&&G.path[p.i+1];
@@ -692,9 +692,9 @@ cricket:{name:'Cricket',k:'15–20 + BULL',desc:'Zahlen schliessen und punkten.'
   targets:G=>[15,16,17,18,19,20,25].filter(n=>G.ps.some(q=>q.k[n]<3)), big:(p,G)=>G.o.mode==='Ohne Punkte'?'':p.s,
   sub:(G,p)=>'<div class="marks">'+[20,19,18,17,16,15,25].map(n=>`<span class="${G.ps.every(q=>q.k[n]>=3)?'dead':p.k[n]>=3?'cl':p.k[n]?'hit':''}">${n===25?'B':n}<i>${['','╱','╳','⊗'][p.k[n]]}</i></span>`).join('')+'</div>'},
 across:{name:'Across the Clock',reOpts:['a','b'],k:'DOUBLE ÜBER BULL ZUM DOUBLE',desc:'Von einer Zahl Feld für Feld über das Bull zum Double der zweiten Zahl.',
-  help:["Start und Ziel: fest wählen oder «Zufall». Bei Zufall werden zwei verschiedene Zahlen ausgelost.","Bull «Profi»: Single Bull (25), Bull (50), dann wieder Single Bull. «Light»: ein beliebiger Bull-Treffer reicht. «Ohne Bull»: vom kleinen Feld der Startzahl direkt zum kleinen Feld der Zielzahl.","In der Feld-Leiste heisst G = grosses Feld (aussen, zwischen Triple und Double), K = kleines Feld (innen, zwischen Bull und Triple).", "Jeder Treffer auf das aktuelle Feld bringt dich ein Feld weiter. Mit einer Aufnahme kannst du also bis zu 3 Felder schaffen.","Spielende «Runde fertig spielen»: ist jemand durch, dürfen die anderen die Runde noch fertig werfen. Dann gewinnt, wer am wenigsten Darts gebraucht hat. «Erster gewinnt»: wer zuerst durch ist, gewinnt sofort."],
-  rules:'Beispiel 9 → 17: Double 9, grosses Feld 9 (aussen), Triple 9, kleines Feld 9 (innen), Single Bull, Bull, Single Bull, kleines Feld 17, Triple 17, grosses Feld 17 und zum Schluss Double 17. Jeder wirft 3 Darts, dann ist der Nächste dran. Wer mit den wenigsten Darts durch ist, gewinnt.',
-  opts:[['a','Start',['Zufall',...Array.from({length:20},(_,i)=>i+1)],'Zufall'],['b','Ziel',['Zufall',...Array.from({length:20},(_,i)=>i+1)],'Zufall'],['bull','Bull',['Profi','Light','Ohne Bull'],'Profi'],['end','Spielende',['Runde fertig spielen','Erster gewinnt'],'Runde fertig spielen']],
+  help:["Start und Ziel: fest wählen oder «Zufall». Bei Zufall werden zwei verschiedene Zahlen ausgelost.","Bull «Profi»: Single Bull (25), Bull (50), dann wieder Single Bull. «Light»: ein beliebiger Bull-Treffer reicht. «Ohne Bull»: vom kleinen Feld der Startzahl direkt zum kleinen Feld der Zielzahl.","In der Feld-Leiste heisst z.B. 9a = 9 Feld aussen (zwischen Triple und Double) und 9i = 9 Feld innen (zwischen Bull und Triple).", "Jeder Treffer auf das aktuelle Feld bringt dich ein Feld weiter. Mit einer Aufnahme kannst du also bis zu 3 Felder schaffen.","Spielende «Runde fertig spielen»: ist jemand durch, dürfen die anderen die Runde noch fertig werfen. Dann gewinnt, wer am wenigsten Darts gebraucht hat. «Erster gewinnt» (Standard): wer zuerst durch ist, gewinnt sofort."],
+  rules:'Beispiel 9 → 17: Double 9, 9 Feld aussen, Triple 9, 9 Feld innen, Single Bull, Bull, Single Bull, 17 Feld innen, Triple 17, 17 Feld aussen und zum Schluss Double 17. Jeder wirft 3 Darts, dann ist der Nächste dran. Wer mit den wenigsten Darts durch ist, gewinnt.',
+  opts:[['a','Start',['Zufall',...Array.from({length:20},(_,i)=>i+1)],'Zufall'],['b','Ziel',['Zufall',...Array.from({length:20},(_,i)=>i+1)],'Zufall'],['bull','Bull',['Profi','Light','Ohne Bull'],'Profi'],['end','Spielende',['Erster gewinnt','Runde fertig spielen'],'Erster gewinnt']],
   init(G){const rnd=()=>1+(Math.random()*20|0);let a=G.o.a==='Zufall'?rnd():+G.o.a,b=G.o.b==='Zufall'?rnd():+G.o.b;
     while(a===b&&(G.o.a==='Zufall'||G.o.b==='Zufall')){if(G.o.b==='Zufall')b=rnd();else a=rnd()}
     G.a=a;G.b=b;
@@ -940,6 +940,8 @@ function aims(){
     case'x01':case'c121':{const r=route(p);return r?[parseLab(r.split(' ')[0])]:[]}
     // Nur noch dort, wo es wirklich hilft: Finish-Weg bei X01, offene Doubles bei Killer
     case'killer':return GAMES.killer.targets(G).map(n=>({n,m:2}));
+    // Across the Clock: genau das Feld, das jetzt getroffen werden muss (Wunsch Mirko)
+    case'across':{const t=G.path[p.i];return t?[{n:t.n,m:t.any?0:t.m,r:t.r}]:[]}
   }
   return[];
 }
@@ -952,14 +954,14 @@ function boardSVG(t){
   <linearGradient id="steel" x2="1" y2="1"><stop offset="0" stop-color="#f4f6f5"/><stop offset=".45" stop-color="#8e9693"/><stop offset=".7" stop-color="#e3e7e5"/><stop offset="1" stop-color="#7d8582"/></linearGradient>
   </defs><circle r="229" fill="url(#rim)" data-d="0,0,miss" style="stroke:none"/><circle r="228" fill="none" stroke="#3a3e3c" stroke-width="1" pointer-events="none"/>`;
   let glow='';
-  const add=(shape,n,m)=>{if(A.some(x=>x.n===n&&(x.m===m||x.m===0)))glow+=shape};
+  const add=(shape,n,m,k)=>{if(A.some(x=>x.n===n&&(x.m===m||x.m===0)&&(!x.r||x.r===k)))glow+=shape};
   ORDER.forEach((n,i)=>{const a1=(i-.5)*Math.PI/10,a2=(i+.5)*Math.PI/10,dim=t&&!t.includes(n)?' class="dim"':'';
     R.forEach(([r1,r2,m,k])=>{const f=m===1?(i%2?'#eee0b6':'#171717'):(i%2?'#009a49':'#e3262e'),d=arc(r1,r2,a1,a2);
-      s+=`<path d="${d}" fill="${f}" data-d="${n},${m},${k}"${dim}/>`;add(`<path d="${d}"/>`,n,m)});
+      s+=`<path d="${d}" fill="${f}" data-d="${n},${m},${k}"${dim}/>`;add(`<path d="${d}"/>`,n,m,k)});
     const a=i*Math.PI/10,on=t&&t.includes(n);s+=`<text x="${214*Math.sin(a)}" y="${-214*Math.cos(a)}" fill="${on?'var(--gold)':t?'#6f7572':'#eef1ef'}" style="${on?'font-size:25px':''}">${n}</text>`});
   const bd=t&&!t.includes(25)?' class="dim"':'';
   s+=`<circle r="34" fill="#009a49" data-d="25,1,out"${bd}/><circle r="16" fill="#e3262e" data-d="25,2,D"${bd}/>`;
-  add('<circle r="34"/>',25,1);add('<circle r="16"/>',25,2);
+  add('<circle r="34"/>',25,1,'out');add('<circle r="16"/>',25,2,'D');
   // thin blade wires
   s+='<g pointer-events="none" fill="none" stroke="url(#steel)"><circle r="198" fill="url(#shade)" stroke-width="1.3"/>';
   [16,34,92,122,166].forEach(r=>s+=`<circle r="${r}" stroke-width="1"/>`);
@@ -971,12 +973,17 @@ function boardSVG(t){
 }
 
 // Eingabearten pro Spiel. Die erste ist der Standard. 'pad' = grosse Tasten
-const IN={x01:[['board','Scheibe'],['keys','Tasten'],['sum','Summe']],cricket:[['pad','Grosse Tasten'],['board','Scheibe']],
+const IN={across:[['board','Scheibe'],['pad','Grosse Tasten']],x01:[['board','Scheibe'],['keys','Tasten'],['sum','Summe']],cricket:[['pad','Grosse Tasten'],['board','Scheibe']],
   killer:[['board','Scheibe'],['keys','Tasten']],high:[['board','Scheibe'],['keys','Tasten']],
   c121:[['keys','Tasten'],['board','Scheibe']],sc:[['keys','Tasten'],['board','Scheibe']],_:[['pad','Grosse Tasten'],['board','Scheibe']]};
 function inMode(t){const o=IN[t]||IN._,v=LS.get('oche.in.'+t,t==='x01'?LS.get('oche.x01in',null):t==='cricket'?(LS.get('oche.pad',true)?'pad':'board'):null);
   return o.some(x=>x[0]===v)?v:o[0][0]}
 let mul=1, sumStr='';
+// Einmalig: alte, pro Gerät gespeicherte Optionen auf die neuen Standards setzen (Wunsch Mirko 17.12.)
+if(!LS.get('oche.mig.defaults2',false)){
+  const g=LS.get('oche.opts.golf',null);if(g){g.pts='Triple 1 · Double 2';g.mode='Bester Dart';LS.set('oche.opts.golf',g)}
+  const a=LS.get('oche.opts.across',null);if(a){a.end='Erster gewinnt';LS.set('oche.opts.across',a)}
+  LS.set('oche.in.across',null);LS.set('oche.mig.defaults2',true)}
 function keysPad(){
   const a=G.type==='x01'||G.type==='c121'?aims()[0]:null,off=G.over||G.darts.length>=3?'disabled':'',M=['','Single','Double','Triple'];
   const k=(n,m,l)=>`<button data-a="hit" data-v="${n},${m}" class="${a&&a.n===n&&a.m===m?'sug':''}" ${off}>${l}</button>`;
