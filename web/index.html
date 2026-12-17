@@ -530,8 +530,8 @@ x01:{name:'X01',k:'301 · 501 · 701',desc:'Von der Startzahl genau auf 0.',
     return `<div class="fin none">Noch ${p.s-170} Punkte bis in den Finish-Bereich</div>`},
   big:p=>p.s, sub:(G,p)=>[G.o.legs>1?'Legs '+p.legs+'/'+G.o.legs:'',p.open?'':'braucht Double'].filter(Boolean).join(' · ')},
 golf:{name:'Golf',k:'9 ODER 18 LÖCHER',desc:'Loch 1 ist die 1, Loch 2 die 2. Wenigste Schläge gewinnt.',
-  rules:'An jedem Loch zielst du auf die Zahl des Lochs, mit bis zu 3 Darts. Triple = 1 Schlag, Double = 2 (oder umgekehrt, siehe Optionen), kleines Single (innen) = 3, grosses Single (aussen) = 4, daneben = 7. Bei «Zufall» werden die Löcher ausgelost, auch Bull kann drankommen: Bull (50) = 1 Schlag, 25 = 2 Schläge. Bei «Letzter Dart» kannst du nach jedem Dart aufhören. Wirfst du weiter, gilt der neue Dart, auch wenn er schlechter ist.',
-  opts:[['holes','Löcher',[9,18,'Zufall 9','Zufall 18'],9],['mode','Wertung',['Letzter Dart','Bester Dart'],'Letzter Dart'],['pts','Schläge',['Triple 1 · Double 2','Double 1 · Triple 2'],'Triple 1 · Double 2']],
+  rules:'An jedem Loch zielst du auf die Zahl des Lochs, mit bis zu 3 Darts. Triple = 1 Schlag, Double = 2 (oder umgekehrt, siehe Optionen), kleines Single (innen) = 3, grosses Single (aussen) = 4, daneben = 7. Bei «Zufall» werden die Löcher ausgelost, auch Bull kann drankommen: Bull (50) = 1 Schlag, 25 = 2 Schläge. Standard ist «Bester Dart»: der beste deiner Darts zählt. Bei «Letzter Dart» kannst du nach jedem Dart aufhören. Wirfst du weiter, gilt der neue Dart, auch wenn er schlechter ist.',
+  opts:[['holes','Löcher',[9,18,'Zufall 9','Zufall 18'],9],['mode','Wertung',['Bester Dart','Letzter Dart'],'Bester Dart'],['pts','Schläge',['Triple 1 · Double 2','Double 1 · Triple 2'],'Triple 1 · Double 2']],
   init(G){G.nh=parseInt(String(G.o.holes).replace(/\D/g,''));
     const all=[...Array.from({length:20},(_,i)=>i+1),25];
     G.seq=String(G.o.holes).startsWith('Zufall')?shuffle(all).slice(0,G.nh):Array.from({length:G.nh},(_,i)=>i+1);
