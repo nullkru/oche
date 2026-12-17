@@ -1,2 +1,4 @@
-// Adresse deines Workers, ohne / am Schluss (zeigt dir "npx wrangler deploy" an)
-window.OCHE_API = 'https://oche-api.DEIN-NAME.workers.dev';
+// Adresse der API ohne / am Schluss. Leer = gleiche Domain wie die App (Standard auf Cloudflare).
+window.OCHE_API = '';
+// Erweiterungen (z.B. ein Kamera-/Videosystem), werden nach der App geladen. Siehe docs/erweiterungen.md
+window.OCHE_PLUGINS = [];

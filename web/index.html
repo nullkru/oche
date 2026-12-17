@@ -136,6 +136,15 @@ th.now,td.now{background:var(--panel2)}
 .bests div{background:var(--panel2);border-radius:14px;padding:12px;display:flex;flex-direction:column}
 .bests b{font:700 40px/1 var(--disp);color:var(--gold)}
 .bests small{color:var(--mute)}
+img.av{object-fit:cover;background:var(--panel2)}
+.av.xl{width:96px;height:96px;font-size:48px}
+.badge{font:600 13px var(--disp);letter-spacing:.08em;text-transform:uppercase;background:var(--gold);color:var(--ink);border-radius:999px;padding:2px 9px}
+.tgs{display:flex;flex-wrap:wrap;gap:5px}
+.tgs span{min-width:34px;text-align:center;padding:3px 7px;border-radius:9px;background:var(--bg);font:600 16px var(--disp);color:var(--mute)}
+.tgs span.now{background:var(--gold);color:var(--ink)} .tgs span.done{opacity:.45}
+.urow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.urow .who{margin-right:auto;min-width:0}
+.urow small{color:var(--mute)}
 @media (max-width:760px), (orientation:portrait){
   .game,.two{grid-template-columns:minmax(0,1fr)}
   .scores{max-height:none}
@@ -230,6 +239,28 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const col=c=>COLORS.includes(c)?c:COLORS[0];
 const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let players=LS.get('oche.players',[]), matches=LS.get('oche.matches',[]), db=null;
+/* ---------- Schnittstelle für Erweiterungen (z.B. Kamera/Video) ----------
+   Doku: docs/erweiterungen.md. Plugins hängen sich mit Oche.on(...) an Ereignisse
+   und können mit Oche.throwDart(...) Würfe einspeisen (z.B. automatische Erkennung). */
+const bus={}, panels=[];
+const Oche={
+  version:1,
+  on(ev,f){(bus[ev]||(bus[ev]=[])).push(f);return()=>{bus[ev]=bus[ev].filter(x=>x!==f)}},
+  emit(ev,data){const e={...data,event:ev,t:Date.now()};[...(bus[ev]||[]),...(bus['*']||[])].forEach(f=>{try{f(e)}catch(err){console.error('[Oche plugin]',err)}})},
+  get state(){return G?clone(G):null},
+  get view(){return view},
+  get players(){return players.map(({photo,...p})=>clone(p))},
+  games:()=>TYPES.map(k=>({id:k,name:GAMES[k].name})),
+  // d = {n: 1-20 oder 25 (0 = daneben), m: 0-3}
+  throwDart(d){if(view!=='game'||!G||G.over||G.winners)return false;const n=+d.n,m=+d.m;
+    if(!(m>=0&&m<=3&&(n===0||n===25||n>=1&&n<=20)))return false;throwDart({n:m?n:0,m:n?m:0,r:d.r||(m===1?'out':m===2?'D':m===3?'T':'miss'),src:d.src||'plugin'});return true},
+  next(){if(view==='game'&&G)nextTurn()},
+  undo(){if(view==='game'&&G)undo()},
+  // eigenes Feld im Spielbildschirm, f(G) liefert HTML (z.B. Kamerastatus)
+  addPanel(f){panels.push(f);render()},
+  rerender(){render()}
+};
+window.Oche=Oche;
 let view='home', setup=null, G=null, hist=[], confirmQ=null;
 {const s=LS.get('oche.active',null); if(s&&s.G){G=s.G;hist=s.hist||[]}}
 const persist=()=>LS.set('oche.active',G?{G,hist:hist.slice(-60)}:null);
@@ -245,19 +276,22 @@ async function delPlayer(id){
   players=players.filter(p=>p.id!==id); if(!db)LS.set('oche.players',players); render();
 }
 async function saveMatch(){
-  const id=newId(), m={t:Date.now(),game:G.type,ps:G.ps.map(p=>p.id),win:G.winners.map(i=>G.ps[i].id),st:{}};
+  const id=G.id||newId(), m={t:Date.now(),game:G.type,ps:G.ps.map(p=>p.id),win:G.winners.map(i=>G.ps[i].id),st:{}};
   G.ps.forEach(p=>{let v=null,k='';
     if(G.type==='x01'){if(p.nd){v=+(p.pts/p.nd*3).toFixed(1);k='avg'}}
     else if(G.type==='golf'){v=sum(p.h);k='golf'+G.o.holes}
     else if(G.type==='high'){v=p.s;k='high'+G.o.rounds}
     else if(G.type==='shanghai'){v=p.s;k='sh'+G.o.rounds}
+    else if(G.type==='halve'){v=p.s;k='halve'}
+    else if(G.type==='zehn'){if(p.done){v=p.fin;k='zehn'}}
     if(v!==null)m.st[p.id]={k,v}});
   if(db){try{await db.doc('matches/'+id).set(m)}catch(e){}}
   else{matches.push({id,...m});LS.set('oche.matches',matches)}
+  Oche.emit('match:saved',{game:id,match:m});
 }
 /* ---------- login + zentrale DB ---------- */
 const API=String(window.OCHE_API||'').replace(/\/+$/,'');
-let token=LS.get('oche.token',null), me=LS.get('oche.me',''), authMode='login', authErr='', googleId='', pendingCred=null, started=false;
+let token=LS.get('oche.token',null), me=LS.get('oche.me',''), meInfo=LS.get('oche.meinfo',null), users=[], uedit=null, authMode='login', authErr='', googleId='', pendingCred=null, started=false;
 async function api(path,method='GET',body){
   let r;
   try{r=await fetch(API+'/api/'+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body)})}
@@ -295,7 +329,7 @@ const remote={
 function startSync(){
   db=remote;
   if(!started){started=true;players=[];matches=[];
-    const upd=()=>{if(view!=='game'&&!editing&&!document.activeElement?.matches('input'))render()};
+    const upd=()=>{if(view!=='game'&&view!=='user'&&!editing&&!document.activeElement?.matches('input'))render()};
     remote.collection('players').onSnapshot(s=>{players=s.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>String(a.name).localeCompare(String(b.name)));upd()});
     remote.collection('matches').onSnapshot(s=>{matches=s.docs.map(x=>({id:x.id,...x.data()}));upd()});
     setInterval(()=>{if(!document.hidden)refresh()},30000);
@@ -303,10 +337,12 @@ function startSync(){
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
   }
   const c=LS.get('oche.cache',null);if(c)publishData(c);
-  refresh();
+  refresh();loadMe();
 }
-function setSession(t,name){
-  token=t;me=name;LS.set('oche.token',t);LS.set('oche.me',name);
+function setMe(u){meInfo=u;me=u?.name||'';LS.set('oche.meinfo',u);LS.set('oche.me',me)}
+function loadMe(){api('me').then(u=>{setMe(u);if(view==='home')render()}).catch(()=>{})}
+function setSession(t,u){
+  token=t;LS.set('oche.token',t);setMe(u&&u.id?{id:u.id,name:u.name,login:u.login,google:u.google,admin:u.admin,photo:u.photo}:null);
   if(t){authErr='';pendingCred=null;view='home';startSync()}
   render();
 }
@@ -326,11 +362,11 @@ async function doAuth(){
       if(!name||!pw)throw {message:'Bitte Name und Passwort eingeben.'};
       if(authMode==='register'&&pw.length<8)throw {message:'Das Passwort braucht mindestens 8 Zeichen.'};
       r=await api(authMode,'POST',{name,key:await deriveKey(name,pw),invite:v('invite').trim()})}
-    setSession(r.token,r.name);
+    setSession(r.token,r);
   }catch(e){authErr=e.message;const m=document.getElementById('autherr');if(m)m.textContent=authErr;btn.disabled=false}
 }
 async function onGoogle(res){
-  try{const r=await api('google','POST',{credential:res.credential});setSession(r.token,r.name)}
+  try{const r=await api('google','POST',{credential:res.credential});setSession(r.token,r)}
   catch(e){if(e.code==='invite_required'){pendingCred=res.credential;authErr=''}else authErr=e.message;render()}
 }
 function drawGoogle(){
@@ -357,12 +393,15 @@ function authView(){
 }
 function boot(){
   if(token)startSync();
+  // Erweiterungen laden (siehe config.js)
+  (window.OCHE_PLUGINS||[]).forEach(u=>{const sc=document.createElement('script');sc.src=u;sc.async=false;document.head.appendChild(sc)});
   api('config').then(c=>{googleId=c.googleClientId;if(!googleId)return;
     const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.onload=drawGoogle;document.head.appendChild(sc)}).catch(()=>{});
 }
 
 /* ---------- stats ---------- */
-const TYPES=['golf','x01','cricket','clock','shanghai','killer','high'];
+// Reihenfolge = Reihenfolge im Menü
+const TYPES=['x01','cricket','zehn','golf','killer','halve','shanghai','clock','high'];
 let statId=null, editing=null;
 function pstats(p){
   const ms=matches.filter(m=>m.ps?.includes(p.id)&&m.t>(p.since||0)).sort((a,b)=>b.t-a.t);
@@ -372,10 +411,11 @@ function pstats(p){
     by[t]={n,w,rn:l.length,rw:l.filter(m=>m.win?.includes(p.id)).length};N+=n;W+=w});
   const best={};
   ms.forEach(m=>{const x=m.st?.[p.id];if(!x||typeof x.v!=='number')return;
-    if(!(x.k in best)||(String(x.k).startsWith('golf')?x.v<best[x.k]:x.v>best[x.k]))best[x.k]=x.v});
+    if(!(x.k in best)||(lowBest(x.k)?x.v<best[x.k]:x.v>best[x.k]))best[x.k]=x.v});
   return {ms,by,N,W,best};
 }
-const bestLabel=k=>k==='avg'?'X01 bester Ø':k.startsWith('golf')?'Golf '+(+k.slice(4))+' Löcher':k.startsWith('high')?'High Score '+(+k.slice(4))+' Runden':'Shanghai '+(+k.slice(2))+' Runden';
+const lowBest=k=>String(k).startsWith('golf')||k==='zehn';
+const bestLabel=k=>k==='avg'?'X01 bester Ø':k==='zehn'?'10erlä wenigste Darts':k==='halve'?'Halve-It Punkte':k.startsWith('golf')?'Golf '+(+k.slice(4))+' Löcher':k.startsWith('high')?'High Score '+(+k.slice(4))+' Runden':'Shanghai '+(+k.slice(2))+' Runden';
 const pct=(w,n)=>n?Math.round(w/n*100)+' %':'–';
 async function savePlayer(p){
   if(db){const {id,...d}=p;try{await db.doc('players/'+id).set(d)}catch(e){alertBox('Speichern hat nicht geklappt.');return false}}
@@ -395,9 +435,10 @@ function statView(){
   ${TYPES.map(t=>{const r=E?E[t]:S.by[t];return `<tr><td>${GAMES[t].name}</td><td>${E?step(t,'n'):r.n}</td><td>${E?step(t,'w'):r.w}</td><td>${pct(r.w,r.n)}</td></tr>`}).join('')}
   ${E?'':`<tr><td><b>Total</b></td><td><b>${S.N}</b></td><td><b>${S.W}</b></td><td><b>${pct(S.W,S.N)}</b></td></tr>`}</table></div>
   ${E?`<div class="box"><h3>Name</h3><div class="row"><input type="text" id="editname" maxlength="30" value="${esc(E.name)}"></div>
+    <h3>Foto</h3><div class="row">${av({name:E.name,color:E.color,photo:E.photo},'xl')}<button data-a="pphoto">Foto wählen</button>${E.photo?'<button class="danger" data-a="pphotodel">Entfernen</button>':''}</div>
     <h3>Farbe</h3><div class="chips">${COLORS.map(c=>`<button class="swatch${E.color===c?' sel':''}" data-a="color" data-v="${c}" style="background:${c}" aria-label="Farbe ${c}"></button>`).join('')}</div>
     <div><button class="danger" data-a="reset">Statistik auf 0 setzen</button></div></div>`
-  :`<div class="box"><h3>Bestwerte</h3>${Object.keys(S.best).length?`<div class="bests">${Object.entries(S.best).map(([k,v])=>`<div><b>${esc(v)}</b><small>${esc(bestLabel(k))}</small></div>`).join('')}</div>`:'<p class="muted" style="margin:0">Erscheinen nach dem nächsten fertigen X01, Golf, Shanghai oder High Score.</p>'}</div>
+  :`<div class="box"><h3>Bestwerte</h3>${Object.keys(S.best).length?`<div class="bests">${Object.entries(S.best).map(([k,v])=>`<div><b>${esc(v)}</b><small>${esc(bestLabel(k))}</small></div>`).join('')}</div>`:'<p class="muted" style="margin:0">Erscheinen nach dem nächsten fertigen X01, 10erlä, Golf, Halve-It, Shanghai oder High Score.</p>'}</div>
   <div class="box"><h3>Letzte Spiele</h3>${S.ms.length?S.ms.slice(0,30).map(m=>{const x=m.st?.[p.id];return `<div class="pl"><span style="min-width:0;margin-right:auto"><b>${GAMES[m.game]?.name||'Spiel'}</b> · ${m.win?.includes(p.id)?'🏆 Sieg':'Niederlage'}${x?' · '+esc(x.v):''}<br><small class="muted">${new Date(m.t).toLocaleDateString('de-CH')} · ${m.ps.map(id=>esc(players.find(q=>q.id===id)?.name||'gelöscht')).join(', ')}</small></span><button class="danger" data-a="delmatch" data-v="${esc(m.id)}">Löschen</button></div>`}).join(''):'<p class="muted" style="margin:0">Noch keine gespeicherten Spiele.</p>'}</div>`}`;
 }
 
@@ -474,7 +515,7 @@ shanghai:{name:'Shanghai',k:'RUNDE = ZAHL',desc:'Single, Double und Triple in ei
 killer:{name:'Killer',k:'AB 2 SPIELERN',desc:'Werde Killer und nimm den anderen die Leben.',
   rules:'Jeder bekommt eine Zahl. Triff das Double deiner Zahl, dann bist du Killer. Als Killer nimmt jeder Treffer auf das Double eines Gegners diesem ein Leben. Triffst du als Killer dein eigenes Double, verlierst du selbst eines. Wer zuletzt übrig ist, gewinnt.',
   min:2,
-  opts:[['lives','Leben',[3,5,7],3]],
+  opts:[['lives','Leben',[2,3,5,7],3]],
   init(G){const ns=shuffle(Array.from({length:20},(_,i)=>i+1));G.ps.forEach((p,i)=>{p.num=ns[i];p.l=G.o.lives;p.kill=false})},
   dart(G,p,d){if(d.m!==2)return;const q=G.ps.find(x=>x.num===d.n&&x.l>0);if(!q)return;
     if(!p.kill){if(q===p){p.kill=true;G.msg=p.name+' ist Killer!'}return}
@@ -483,6 +524,34 @@ killer:{name:'Killer',k:'AB 2 SPIELERN',desc:'Werde Killer und nimm den anderen 
   info(G){const p=G.ps[G.cur];return [p.kill?'Jagd frei':'Ziel: D'+p.num,p.kill?'Triff die Doubles der Gegner':'Triff dein Double']},
   targets:G=>{const p=G.ps[G.cur];return p.kill?G.ps.filter(q=>q.l>0&&q!==p).map(q=>q.num):[p.num]},
   alive:p=>p.l>0, big:p=>p.l?'♥'.repeat(Math.min(p.l,3))+(p.l>3?'+'+(p.l-3):''):'✕', sub:(G,p)=>'Zahl '+p.num+(p.kill?' · Killer':'')},
+zehn:{name:'10erlä',k:'8 PUNKTE + DOUBLE',desc:'Auf 8 Punkte kommen, dann mit dem Double raus. Wenigste Darts gewinnt.',
+  rules:'Zu Beginn wird eine Zahl ausgelost oder gewählt. Nur diese Zahl zählt: Single = 1 Punkt, Double = 2, Triple = 3. Sobald du mindestens 8 Punkte hast, ist nur noch das Double der Zahl offen. Triffst du es, bist du fertig. Wer mit den wenigsten Darts fertig ist, gewinnt. Bei „Runde fertig spielen“ endet das Spiel, sobald nach dem ersten Fertigen alle gleich oft dran waren.',
+  opts:[['num','Zahl',['Zufall',...Array.from({length:20},(_,i)=>i+1)],'Zufall'],['end','Spielende',['Alle fertig','Runde fertig spielen'],'Alle fertig']],
+  init(G){G.num=G.o.num==='Zufall'?1+(Math.random()*20|0):+G.o.num;G.ps.forEach(p=>{p.s=0;p.done=false;p.fin=0})},
+  dart(G,p,d){if(d.n!==G.num||!d.m)return;
+    if(p.s>=8){if(d.m===2){p.s+=2;p.done=true;p.fin=(p.nd||0)+1;G.over=true;G.msg=p.name+' ist fertig: '+p.fin+' Darts'}return}
+    p.s+=d.m;G.msg=p.s>=8?'8 erreicht! Jetzt D'+G.num:'+'+d.m},
+  next(G){const done=G.ps.filter(q=>q.done),rest=G.ps.slice(G.cur+1).some(q=>!q.done);
+    if(done.length===G.ps.length||(G.o.end!=='Alle fertig'&&done.length&&!rest)){const b=Math.min(...done.map(q=>q.fin));G.winners=G.ps.flatMap((q,i)=>q.done&&q.fin===b?[i]:[])}},
+  info(G){const p=G.ps[G.cur];return ['Zahl '+G.num,p.s>=8?'Nur noch D'+G.num+' ist offen':'Auf 8 Punkte, dann D'+G.num]},
+  targets:G=>[G.num], alive:p=>!p.done,
+  big:p=>p.done?'✓':p.s, sub:(G,p)=>p.done?'Fertig mit '+p.fin+' Darts':p.s>=8?'Jetzt D'+G.num:'Punkte · '+(p.nd||0)+' Darts'},
+halve:{name:'Halve-It',k:'AUCH SPLIT SCORE',desc:'Jede Runde ein Ziel. Kein Treffer, Punkte halbiert.',
+  rules:'Jede Runde hat ein Ziel: eine Zahl, ein beliebiges Double, ein beliebiges Triple oder Bull. Nur Treffer auf das Ziel zählen, mit vollem Wert. Triffst du in deiner Aufnahme das Ziel kein einziges Mal, wird dein Punktestand halbiert (abgerundet). Nach der letzten Runde gewinnt, wer am meisten Punkte hat.',
+  opts:[['seq','Ziele',['Klassisch','Lang','Zufall'],'Klassisch'],['start','Startpunkte',[0,40],40]],
+  init(G){const S={Klassisch:[15,16,'D',17,18,'T',19,20,25],Lang:[12,13,14,'D',15,16,17,'T',18,19,20,25]};
+    G.seq=G.o.seq==='Zufall'?[...shuffle([...shuffle(Array.from({length:20},(_,i)=>i+1)).slice(0,6),'D','T']),25]:S[G.o.seq];
+    G.ps.forEach(p=>{p.s=+G.o.start;p.halved=0})},
+  tg:G=>G.seq[Math.min(G.round,G.seq.length)-1],
+  ok(G,d){const t=this.tg(G);return t==='D'?d.m===2:t==='T'?d.m===3:d.m>0&&d.n===t},
+  dart(G,p,d){if(this.ok(G,d)){p.s+=val(d);G.msg='+'+val(d)}},
+  next(G){const p=G.ps[G.cur];
+    if(!G.darts.some(d=>this.ok(G,d))){p.s=Math.floor(p.s/2);p.halved++;party('Halbiert!',p.name+' hat noch '+p.s,true)}
+    if(G.round>=G.seq.length&&G.cur===G.ps.length-1)G.winners=best(G)},
+  info(G){const t=this.tg(G);return ['Runde '+G.round+'/'+G.seq.length,'Ziel: '+(t==='D'?'beliebiges Double':t==='T'?'beliebiges Triple':t===25?'Bull':'die '+t)]},
+  targets(G){const t=this.tg(G);return typeof t==='number'?[t]:null},
+  extra:G=>'<div class="box"><div class="tgs">'+G.seq.map((t,i)=>`<span class="${i+1===G.round?'now':i+1<G.round?'done':''}">${t===25?'B':t}</span>`).join('')+'</div></div>',
+  big:p=>p.s, sub:(G,p)=>p.halved?p.halved+'× halbiert':'Punkte'},
 high:{name:'High Score',k:'EINFACH & SCHNELL',desc:'Die meisten Punkte nach x Runden.',
   rules:'Alle Treffer zählen. Nach der letzten Runde gewinnt, wer am meisten Punkte hat.',
   opts:[['rounds','Runden',[5,10,15],10]],
@@ -506,24 +575,30 @@ function checkout(s,left){
 }
 const clone=o=>JSON.parse(JSON.stringify(o));
 function startGame(type,o,ps){
-  G={type,o:clone(o),ps:ps.map(p=>({id:p.id,name:p.name,color:p.color})),cur:0,round:1,darts:[],over:false,msg:'',bad:false,winners:null,legEnd:false,hs:7};
+  G={id:newId(),type,o:clone(o),ps:ps.map(p=>({id:p.id,name:p.name,color:p.color})),cur:0,round:1,darts:[],over:false,msg:'',bad:false,winners:null,legEnd:false,hs:7};
   GAMES[type].init(G);G.ts=clone(G.ps[0]);hist=[];view='game';persist();render();
+  Oche.emit('game:start',{game:G.id,gameType:type,options:clone(G.o),players:clone(G.ps)});
 }
 function throwDart(d){
   if(G.over||G.winners||G.darts.length>=3)return;
   hist.push(clone(G));G.msg='';G.bad=false;G.darts.push(d);
   {const p=G.ps[G.cur],i0=p.i;GAMES[G.type].dart(G,p,d);
    if(G.type!=='x01'){p.nd=(p.nd||0)+1;p.tp=(p.tp||0)+val(d);
-     const ok=G.type==='cricket'?(d.n in p.k?d.m:0):G.type==='clock'?+(p.i>i0):G.type==='killer'?+(d.m===2):0;
+     const ok=G.type==='cricket'?(d.n in p.k?d.m:0):G.type==='clock'?+(p.i>i0):G.type==='killer'?+(d.m===2):G.type==='zehn'?+(d.n===G.num&&d.m>0):G.type==='halve'?+GAMES.halve.ok(G,d):0;
      p.ok=(p.ok||0)+ok}}
   if(G.darts.length>=3)G.over=true;
   track(d);mul=1;cheer();
   if(navigator.vibrate)try{navigator.vibrate(15)}catch(e){}
   persist();render();
+  Oche.emit('dart',{game:G.id,player:G.ps[G.cur].id,dart:{n:d.n,m:d.m,r:d.r,src:d.src||'ui'},index:G.darts.length-1,msg:G.msg});
+  endCheck();
 }
+// Ereignis "Spiel vorbei" genau einmal pro Sieg melden
+function endCheck(){if(G?.winners&&!G.ended){G.ended=true;persist();Oche.emit('game:end',{game:G.id,gameType:G.type,winners:G.winners.map(i=>G.ps[i].id),state:clone(G)})}}
 function nextTurn(){
   if(!G.darts.length||G.winners)return;
   hist.push(clone(G));
+  const who=G.ps[G.cur].id,darts=clone(G.darts);
   judge();
   const g=GAMES[G.type],jump=g.next&&g.next(G);
   if(!G.winners&&!jump){
@@ -532,8 +607,10 @@ function nextTurn(){
   }
   if(!G.winners){G.darts=[];G.over=false;G.msg='';G.bad=false;G.ts=clone(G.ps[G.cur])}
   persist();render();
+  Oche.emit('turn',{game:G.id,player:who,darts,next:G.winners?null:G.ps[G.cur].id,round:G.round});
+  endCheck();
 }
-function undo(){if(!hist.length)return;sumStr='';mul=1;document.querySelector('.cheer')?.remove();G=hist.pop();persist();render()}
+function undo(){if(!hist.length)return;sumStr='';mul=1;document.querySelector('.cheer')?.remove();G=hist.pop();persist();render();Oche.emit('undo',{game:G.id,state:clone(G)})}
 
 /* ---------- board ---------- */
 const ORDER=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
@@ -559,6 +636,8 @@ function aims(){
     case'clock':return p.i>=20?[{n:25,m:G.o.hit==='Nur Double'?2:0}]:[{n:p.i+1,m:G.o.hit==='Nur Double'?2:G.o.hit==='Nur Triple'||G.o.skip==='Ja'?3:0}];
     case'killer':return GAMES.killer.targets(G).map(n=>({n,m:2}));
     case'shanghai':return[{n:G.round,m:0}];
+    case'zehn':return[{n:G.num,m:p.s>=8?2:3}];
+    case'halve':{const t=GAMES.halve.tg(G);return typeof t==='number'?[{n:t,m:t===25?0:3}]:[]}
   }
   return[];
 }
@@ -619,6 +698,8 @@ function submitSum(x,nd){
   else{p.s=r;p.pts+=x;
     if(r===0){p.legs++;if(p.legs>=G.o.legs)G.winners=[G.cur];else{G.legEnd=true;G.msg='Leg für '+p.name+'!'}}}
   track(null,x);cheer();persist();render();
+  Oche.emit('dart',{game:G.id,player:p.id,total:x,darts:nd,src:'sum',msg:G.msg});
+  endCheck();
 }
 function inputArea(g){
   if(G.type==='x01')return x01Input(g);
@@ -638,6 +719,7 @@ function avgOf(q){
   const out=[n+(n===1?' Dart':' Darts'),'Ø '+(n?f((t==='x01'?q.pts:q.tp||0)/n*3):'–')+' Pkt'];
   if(t==='golf'&&q.h.length)out.push('Ø '+f(sum(q.h)/q.h.length)+' /Loch');
   if(t==='cricket'&&n)out.push('Ø '+f((q.ok||0)/n*3)+' Marks');
+  if(t==='zehn'||t==='halve')n&&out.push(Math.round((q.ok||0)/n*100)+' % Treffer');
   if((t==='clock'||t==='killer')&&n)out.push(Math.round((q.ok||0)/n*100)+(t==='clock'?' % Treffer':' % Doubles'));
   return out.map(x=>'<i>'+x+'</i>').join('');
 }
@@ -701,6 +783,7 @@ function leader(){
     case'cricket':return G.o.mode==='Ohne Punkte'?mk(p):(G.o.mode==='Cut Throat'?-p.s:p.s)*100+mk(p);
     case'clock':return p.i;
     case'killer':return p.l;
+    case'zehn':return p.done?1000-p.fin:p.s;
     default:return p.s}});
   const b=Math.max(...sc);
   return sc.filter(x=>x===b).length===1?sc.indexOf(b):-1;
@@ -723,6 +806,8 @@ function summary(){
   if(t==='clock'){add('Felder geschafft',p=>p.i,1);add('Trefferquote %',p=>p.nd?Math.round((p.ok||0)/p.nd*100):null,1)}
   if(t==='killer'){add('Leben übrig',p=>p.l,1);add('Double-Quote %',p=>p.nd?Math.round((p.ok||0)/p.nd*100):null,1)}
   if(t==='shanghai'||t==='high')add('Punkte',p=>p.s,1);
+  if(t==='zehn'){add('Darts bis fertig',p=>p.done?p.fin:null,-1);add('Punkte',p=>p.s,1)}
+  if(t==='halve'){add('Punkte',p=>p.s,1);add('Halbiert',p=>p.halved||0,-1)}
   add('Ø Punkte / 3 Darts',p=>per(t==='x01'?p.pts:p.tp||0,p),1);
   add('Beste Aufnahme',p=>X(p).best||0,1);
   add('Triples',p=>X(p).T||0,1);add('Doubles',p=>X(p).D||0,1);add('Daneben',p=>X(p).miss||0,-1);
@@ -739,24 +824,53 @@ function summary(){
 const app=document.getElementById('app'),modal=document.getElementById('modal');
 function alertBox(t){confirmQ={t,ok:null};renderModal()}
 function ask(t,ok){confirmQ={t,ok};renderModal()}
-function av(p){return `<span class="av" style="background:${col(p.color)}">${esc((String(p.name||'?')[0]||'?').toUpperCase())}</span>`}
+const okPhoto=s=>typeof s==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s);
+function av(p,cls=''){const ph=p.photo!==undefined?p.photo:players.find(x=>x.id===p.id)?.photo;
+  return okPhoto(ph)?`<img class="av ${cls}" src="${ph}" alt="">`:`<span class="av ${cls}" style="background:${col(p.color)}">${esc((String(p.name||'?')[0]||'?').toUpperCase())}</span>`}
+// Foto wählen, quadratisch zuschneiden und verkleinern (ca. 10 KB)
+function pickPhoto(cb){
+  const i=document.createElement('input');i.type='file';i.accept='image/*';
+  i.onchange=()=>{const f=i.files[0];if(!f)return;const img=new Image();
+    img.onload=()=>{const S=160,c=document.createElement('canvas'),q=Math.min(img.width,img.height);c.width=c.height=S;
+      c.getContext('2d').drawImage(img,(img.width-q)/2,(img.height-q)/2,q,q,0,0,S,S);URL.revokeObjectURL(img.src);cb(c.toDataURL('image/jpeg',.82))};
+    img.onerror=()=>alertBox('Dieses Bild kann der Browser nicht lesen.');img.src=URL.createObjectURL(f)};
+  i.click();
+}
 function render(){
   app.classList.toggle('playing',!!token&&view==='game');
   if(!token){modal.innerHTML='';return authView()}
   if(view==='home'){
-    app.innerHTML=`<div class="top"><h1>Oche<i>.</i></h1><button data-a="players">Spieler</button><button data-a="stats">Statistik</button><button data-a="logout" title="Eingeloggt als ${esc(me)}">Logout</button></div>
+    app.innerHTML=`<div class="top"><h1>Oche<i>.</i></h1><button data-a="players">Spieler</button><button data-a="stats">Statistik</button>${meInfo?.admin?'<button data-a="admin">Admin</button>':''}<button class="pick" data-a="profile" title="Mein Profil" aria-label="Mein Profil">${meInfo?av(meInfo):'Profil'}</button><button data-a="logout" title="Eingeloggt als ${esc(me)}">Logout</button></div>
     ${G?`<div class="box"><div class="row" style="flex-wrap:wrap"><span style="margin-right:auto">Laufendes Spiel: <b>${GAMES[G.type].name}</b> · ${G.ps.map(p=>esc(p.name)).join(', ')}</span><button class="danger" data-a="discard">Verwerfen</button><button class="primary" data-a="resume">Weiterspielen</button></div></div>`:''}
-    <div class="tiles">${['golf','x01','cricket','clock','shanghai','killer','high'].map(k=>{const g=GAMES[k];return `<button class="tile${k==='golf'?' hot':''}" data-a="setup" data-v="${k}"><span class="k">${g.k}</span><b>${g.name}</b><small>${g.desc}</small></button>`}).join('')}</div>`;
+     <div class="tiles">${TYPES.map(k=>{const g=GAMES[k];return `<button class="tile${k==='x01'?' hot':''}" data-a="setup" data-v="${k}"><span class="k">${g.k}</span><b>${g.name}</b><small>${g.desc}</small></button>`}).join('')}</div>`;
   }else if(view==='players'){
     app.innerHTML=`<div class="top"><button data-a="home">← Zurück</button><h2>Spieler</h2></div>
     <div class="box"><form class="row" id="addform"><input type="text" id="newname" placeholder="Name eingeben" maxlength="30" autocomplete="off"><button class="primary">Hinzufügen</button></form>
-    ${players.length?players.map(p=>`<div class="pl">${av(p)}<b style="margin-right:auto">${esc(p.name)}</b><button class="danger" data-a="del" data-v="${esc(p.id)}">Löschen</button></div>`).join(''):'<p class="muted">Noch keine Spieler. Füge dich und deine Freunde oben hinzu.</p>'}</div>`;
+    ${players.length?players.map(p=>`<div class="pl">${av(p)}<b style="margin-right:auto">${esc(p.name)}</b><button data-a="pedit" data-v="${esc(p.id)}">Bearbeiten</button><button class="danger" data-a="del" data-v="${esc(p.id)}">Löschen</button></div>`).join(''):'<p class="muted">Noch keine Spieler. Füge dich und deine Freunde oben hinzu.</p>'}</div>`;
   }else if(view==='stats'){
     const rows=players.map(p=>({p,...pstats(p)})).sort((a,b)=>b.W-a.W);
     app.innerHTML=`<div class="top"><button data-a="home">← Zurück</button><h2>Statistik</h2></div>
     ${rows.length?`<p class="muted" style="margin:0">Spieler antippen für Details und zum Anpassen.</p>${rows.map(r=>`<button class="pick srow" data-a="stat" data-v="${esc(r.p.id)}">${av(r.p)}<b>${esc(r.p.name)}</b><span class="nums">${r.N} Spiele · ${r.W} Siege · ${pct(r.W,r.N)}</span><span class="n">›</span></button>`).join('')}`:'<div class="box"><p class="muted" style="margin:0">Lege zuerst unter «Spieler» jemanden an.</p></div>'}`;
   }else if(view==='player'){
     statView();
+  }else if(view==='admin'){
+    app.innerHTML=`<div class="top"><button data-a="home">← Zurück</button><h2>Benutzer</h2></div>
+    <p class="muted" style="margin:0">Benutzer sind die Logins. Spieler für Spiele und Statistik verwaltest du unter «Spieler».</p>
+    <div class="box">${users.length?users.map(u=>`<div class="urow">${av(u)}<span class="who"><b>${esc(u.name)}</b> ${u.admin?'<span class="badge">Admin</span>':''}<br><small>${u.google?'Google-Login':'Login: '+esc(u.login)} · seit ${new Date(u.created).toLocaleDateString('de-CH')}</small></span><button data-a="uadmin" data-v="${esc(u.id)}" ${u.id===meInfo?.id?'disabled':''}>${u.admin?'Admin entfernen':'Zum Admin machen'}</button><button data-a="uedit" data-v="${esc(u.id)}">Bearbeiten</button></div>`).join(''):'<p class="muted" style="margin:0">Lade …</p>'}</div>`;
+  }else if(view==='user'){
+    const U=uedit,self=U.id===meInfo?.id;
+    app.innerHTML=`<div class="top"><button data-a="${U.back}">← Zurück</button><h2>${self?'Mein Profil':esc(U.name)}</h2><button class="primary" data-a="usave">Speichern</button></div>
+    <div class="two"><div class="box"><h3>Anzeigename</h3><input type="text" id="uename" maxlength="30" value="${esc(U.name)}">
+      <small class="muted">${U.google?'Login mit Google':'Login-Name bleibt: '+esc(U.login)}</small>
+      <h3>Foto</h3><div class="row">${av({name:U.name,color:COLORS[1],photo:U.photo},'xl')}<button data-a="uphoto">Foto wählen</button>${U.photo?'<button class="danger" data-a="uphotodel">Entfernen</button>':''}</div>
+      ${meInfo?.admin?`<label class="row"><input type="checkbox" id="ueadmin" ${U.admin?'checked':''} ${self?'disabled':''} style="width:26px;height:26px"> Admin${self?' (dir selbst kannst du das nicht entziehen)':''}</label>`:''}
+      ${meInfo?.admin&&!self?'<div><button class="danger" data-a="udel">Benutzer löschen</button></div>':''}
+    </div>
+    ${self&&!U.google?`<form class="box" id="pwform"><h3>Passwort ändern</h3>
+      <input type="password" id="pwold" placeholder="Altes Passwort" autocomplete="current-password">
+      <input type="password" id="pwnew" placeholder="Neues Passwort (mind. 8 Zeichen)" autocomplete="new-password">
+      <input type="password" id="pwnew2" placeholder="Neues Passwort wiederholen" autocomplete="new-password">
+      <button>Passwort ändern</button><small class="muted">Andere Geräte werden dabei ausgeloggt.</small></form>`:''}</div>`;
   }else if(view==='setup'){
     const g=GAMES[setup.type];
     app.innerHTML=`<div class="top"><button data-a="home">← Zurück</button><h2>${g.name}</h2></div>
@@ -777,7 +891,7 @@ function render(){
       <div class="top"><button data-a="home" aria-label="Menü">☰ Menü</button><h2>${g.name}</h2><button data-a="rules" aria-label="Regeln">?</button></div>
       <div class="info"><b>${a}</b><span>${b}</span></div>
       <div class="mid"><div class="scores">${G.ps.map((q,i)=>`<div class="sc${i===G.cur?' act':''}${g.alive&&!g.alive(q)?' out':''}" style="--c:${col(q.color)}">${av(q)}<div class="who"><b>${esc(q.name)}${i===leader()?CROWN:''}</b><span class="avg">${avgOf(q)}</span><small>${G.type==='cricket'?'':g.sub(G,q)}</small>${G.type==='cricket'?g.sub(G,q):''}</div><span class="big">${g.big(q,G)}</span></div>`).join('')}</div>
-      ${g.extra&&G.type!=='x01'?g.extra(G):''}</div>
+      ${g.extra&&G.type!=='x01'?g.extra(G):''}${panels.map(f=>{try{return f(clone(G))||''}catch(e){return ''}}).join('')}</div>
       ${G.type==='x01'?g.extra(G):''}
       <div class="darts">${[0,1,2].map(i=>G.darts[i]?`<div class="slot f">${lab(G.darts[i])}</div>`:`<div class="slot">${i+1}</div>`).join('')}</div>
       <div class="msg${G.bad?' bad':''}" aria-live="polite">${esc(G.msg)}</div>
@@ -807,8 +921,19 @@ document.addEventListener('click',e=>{
     case'authmode':authMode=v;authErr='';pendingCred=null;render();break;
     case'logout':ask('Ausloggen ('+me+')?',()=>{api('logout','POST').catch(()=>{});LS.set('oche.cache',null);players=[];matches=[];setSession(null,'')});break;
     case'players':case'stats':view=b.dataset.a;render();break;
+    case'pedit':statId=v;startEdit();view='player';render();break;
+    case'pphoto':editing.name=document.getElementById('editname').value;pickPhoto(ph=>{editing.photo=ph;render()});break;
+    case'pphotodel':editing.name=document.getElementById('editname').value;editing.photo='';render();break;
+    case'admin':view='admin';users=[];render();loadUsers();break;
+    case'profile':if(!meInfo){loadMe();break}uedit={...meInfo,back:'home'};view='user';render();break;
+    case'uedit':{const u=users.find(x=>x.id===v);if(u){uedit={...u,back:'admin'};view='user';render()}break}
+    case'uadmin':{const u=users.find(x=>x.id===v);if(u)ask((u.admin?'Admin-Rechte von ':'')+u.name+(u.admin?' entfernen?':' zum Admin machen?'),()=>api('users/'+u.id,'PUT',{admin:!u.admin}).then(loadUsers).catch(e=>alertBox(e.message)));break}
+    case'uphoto':uedit.name=document.getElementById('uename').value;pickPhoto(ph=>{uedit.photo=ph;render()});break;
+    case'uphotodel':uedit.name=document.getElementById('uename').value;uedit.photo='';render();break;
+    case'usave':saveUser();break;
+    case'udel':ask(uedit.name+' wirklich löschen? Das Login verschwindet, Spieler und Statistiken bleiben.',()=>api('users/'+uedit.id,'DELETE').then(()=>{view='admin';render();loadUsers()}).catch(e=>alertBox(e.message)));break;
     case'stat':statId=v;editing=null;view='player';render();break;
-    case'edit':{const p=players.find(x=>x.id===statId),S=pstats(p);editing={name:p.name,color:p.color};TYPES.forEach(t=>editing[t]={n:S.by[t].n,w:S.by[t].w});render();break}
+    case'edit':startEdit();render();break;
     case'editcancel':editing=null;render();break;
     case'step':{const [t,f,d]=v.split(','),r=editing[t];editing.name=document.getElementById('editname').value;r[f]=Math.max(0,r[f]+ +d);
       if(r.w>r.n){if(f==='w')r.n=r.w;else r.w=r.n}render();break}
@@ -817,7 +942,7 @@ document.addEventListener('click',e=>{
       if(!n){alertBox('Bitte einen Namen eingeben.');break}
       if(players.some(x=>x.id!==p.id&&String(x.name).toLowerCase()===n.toLowerCase())){alertBox('Diesen Namen gibt es schon.');break}
       const adj={};TYPES.forEach(t=>adj[t]={n:editing[t].n-S.by[t].rn,w:editing[t].w-S.by[t].rw});
-      savePlayer({...p,name:n,color:editing.color,adj}).then(ok=>{if(ok){editing=null;render()}});break}
+      savePlayer({...p,name:n,color:editing.color,photo:editing.photo,adj}).then(ok=>{if(ok){editing=null;render()}});break}
     case'reset':{const p=players.find(x=>x.id===statId);ask('Alle Statistiken von '+p.name+' auf 0 setzen? Das lässt sich nicht rückgängig machen.',()=>savePlayer({...p,adj:{},since:Date.now()}).then(ok=>{if(ok){editing=null;render()}}));break}
     case'delmatch':ask('Dieses Spiel löschen? Es verschwindet aus der Statistik aller Mitspieler.',()=>delMatch(v));break;
     case'resume':view='game';render();break;
@@ -848,8 +973,26 @@ document.addEventListener('click',e=>{
     case'yes':{const f=confirmQ.ok;confirmQ=null;renderModal();f();break}
   }
 });
+function startEdit(){const p=players.find(x=>x.id===statId),S=pstats(p);editing={name:p.name,color:p.color,photo:p.photo||''};TYPES.forEach(t=>editing[t]={n:S.by[t].n,w:S.by[t].w})}
+function loadUsers(){api('users').then(u=>{users=u;if(view==='admin')render()}).catch(e=>alertBox(e.message))}
+async function saveUser(){
+  const U=uedit,self=U.id===meInfo?.id,name=document.getElementById('uename').value.trim(),adm=document.getElementById('ueadmin');
+  try{
+    const r=self?await api('me','PUT',{name,photo:U.photo}):await api('users/'+U.id,'PUT',{name,photo:U.photo,admin:adm?adm.checked:U.admin});
+    if(self)setMe({...meInfo,name:r.name,photo:r.photo});
+    if(U.back==='admin'){view='admin';render();loadUsers()}else{view='home';render()}
+  }catch(e){alertBox(e.message)}
+}
+async function changePw(){
+  const v=id=>document.getElementById(id).value,o=v('pwold'),n=v('pwnew');
+  if(n.length<8)return alertBox('Das neue Passwort braucht mindestens 8 Zeichen.');
+  if(n!==v('pwnew2'))return alertBox('Die neuen Passwörter sind nicht gleich.');
+  try{await api('me/password','POST',{old:await deriveKey(meInfo.login,o),key:await deriveKey(meInfo.login,n)});['pwold','pwnew','pwnew2'].forEach(id=>document.getElementById(id).value='');alertBox('Passwort geändert.')}
+  catch(e){alertBox(e.message)}
+}
 document.addEventListener('submit',e=>{e.preventDefault();
   if(e.target.id==='authform')return doAuth();
+  if(e.target.id==='pwform')return changePw();
   const i=document.getElementById('newname'),n=i.value.trim();if(!n)return;
   if(players.some(p=>String(p.name).toLowerCase()===n.toLowerCase())){alertBox('Diesen Namen gibt es schon.');return}
   i.value='';i.blur();addPlayer(n);

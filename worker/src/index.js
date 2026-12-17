@@ -40,7 +40,22 @@ async function session(env, user) {
     env.DB.prepare('DELETE FROM sessions WHERE expires<?').bind(Date.now()),
     env.DB.prepare('INSERT INTO sessions VALUES (?,?,?)').bind(await sha(token), user.id, Date.now() + SESSION_DAYS * 864e5),
   ]);
-  return { token, name: user.name };
+  return { token, ...pub(user) };
+}
+// öffentliche Sicht auf einen Benutzer (ohne Hash/Salt)
+const pub = u => ({ id: u.id, name: u.name, login: String(u.login || '').replace(/^pw:/, ''), google: String(u.login || '').startsWith('google:'),
+  admin: !!u.admin, photo: u.photo || '', created: u.created });
+const PHOTO_MAX = 60000;
+function photoOk(v) {
+  if (v === '' || v == null) return '';
+  if (typeof v !== 'string' || v.length > PHOTO_MAX || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v))
+    throw new Err(400, 'invalid', 'Foto ist ungültig oder zu gross.');
+  return v;
+}
+function nameOk(v) {
+  const n = String(v || '').trim();
+  if (!/^[\p{L}\p{N} ._-]{2,30}$/u.test(n)) throw new Err(400, 'invalid', 'Name: 2 bis 30 Zeichen (Buchstaben, Zahlen, . _ -).');
+  return n;
 }
 
 const b64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
@@ -65,14 +80,21 @@ async function verifyGoogle(env, jwt) {
 
 function clean(table, d) {
   const bad = () => new Err(400, 'invalid', 'Ungültige Daten.');
-  if (!d || typeof d !== 'object' || JSON.stringify(d).length > 8000) throw bad();
+  if (!d || typeof d !== 'object' || JSON.stringify(d).length > 8000 + PHOTO_MAX) throw bad();
   if (table === 'players') {
     if (typeof d.name !== 'string' || !d.name.trim() || d.name.length > 30) throw bad();
-    return { name: d.name, color: String(d.color || ''), adj: d.adj || {}, since: +d.since || 0 };
+    const p = { name: d.name, color: String(d.color || ''), adj: d.adj || {}, since: +d.since || 0 };
+    const photo = photoOk(d.photo);
+    if (photo) p.photo = photo;
+    return p;
   }
+  if (JSON.stringify(d).length > 8000) throw bad();
   if (typeof d.game !== 'string' || !Array.isArray(d.ps) || !Array.isArray(d.win) || !(+d.t > 0)) throw bad();
   return { t: +d.t, game: d.game, ps: d.ps.map(String), win: d.win.map(String), st: d.st || {} };
 }
+
+// Der allererste Benutzer wird automatisch Admin
+const firstUser = async env => (await env.DB.prepare('SELECT COUNT(*) n FROM users').first()).n === 0 ? 1 : 0;
 
 async function route(req, env) {
   const path = new URL(req.url).pathname, m = req.method;
@@ -92,9 +114,9 @@ async function route(req, env) {
     if (path === '/api/register') {
       await checkInvite(req, env, b.invite);
       if (u) throw new Err(409, 'taken', 'Diesen Namen gibt es schon.');
-      const user = { id: rand(12), name }, salt = rand(16);
-      await env.DB.prepare('INSERT INTO users VALUES (?,?,?,?,?,?)')
-        .bind(user.id, login, name, salt, await hmac(env.PEPPER, salt + key), Date.now()).run();
+      const user = { id: rand(12), name, login, admin: await firstUser(env), created: Date.now() }, salt = rand(16);
+      await env.DB.prepare('INSERT INTO users (id,login,name,salt,hash,created,admin) VALUES (?,?,?,?,?,?,?)')
+        .bind(user.id, login, name, salt, await hmac(env.PEPPER, salt + key), user.created, user.admin).run();
       return session(env, user);
     }
     if (!u || !same(u.hash, await hmac(env.PEPPER, u.salt + key)))
@@ -110,8 +132,8 @@ async function route(req, env) {
     let u = await env.DB.prepare('SELECT * FROM users WHERE login=?').bind(login).first();
     if (!u) {
       await checkInvite(req, env, b.invite);
-      u = { id: rand(12), name: String(p.given_name || p.name || 'Spieler').slice(0, 30) };
-      await env.DB.prepare('INSERT INTO users (id,login,name,created) VALUES (?,?,?,?)').bind(u.id, login, u.name, Date.now()).run();
+      u = { id: rand(12), login, name: String(p.given_name || p.name || 'Spieler').slice(0, 30), admin: await firstUser(env), created: Date.now() };
+      await env.DB.prepare('INSERT INTO users (id,login,name,created,admin) VALUES (?,?,?,?,?)').bind(u.id, login, u.name, u.created, u.admin).run();
     }
     return session(env, u);
   }
@@ -119,8 +141,57 @@ async function route(req, env) {
   // ab hier nur eingeloggt
   const token = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
   const h = await sha(token);
-  const s = token && await env.DB.prepare('SELECT 1 FROM sessions WHERE token=? AND expires>?').bind(h, Date.now()).first();
-  if (!s) throw new Err(401, 'auth', 'Bitte neu einloggen.');
+  const me = token && await env.DB.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires>?').bind(h, Date.now()).first();
+  if (!me) throw new Err(401, 'auth', 'Bitte neu einloggen.');
+  const adminOnly = () => { if (!me.admin) throw new Err(403, 'forbidden', 'Nur für Admins.'); };
+
+  // eigenes Profil
+  if (path === '/api/me' && m === 'GET') return pub(me);
+  if (path === '/api/me' && m === 'PUT') {
+    const b = await body();
+    const name = b.name === undefined ? me.name : nameOk(b.name), photo = b.photo === undefined ? (me.photo || '') : photoOk(b.photo);
+    await env.DB.prepare('UPDATE users SET name=?, photo=? WHERE id=?').bind(name, photo || null, me.id).run();
+    return pub({ ...me, name, photo });
+  }
+  if (path === '/api/me/password' && m === 'POST') {
+    if (!me.hash) throw new Err(400, 'invalid', 'Google-Konten haben kein Passwort.');
+    await guard(req, env);
+    const b = await body();
+    if (!/^[0-9a-f]{64}$/.test(String(b.old)) || !/^[0-9a-f]{64}$/.test(String(b.key))) throw new Err(400, 'invalid', 'Ungültige Daten.');
+    if (!same(me.hash, await hmac(env.PEPPER, me.salt + b.old))) await fail(req, env, 401, 'wrong', 'Altes Passwort ist falsch.');
+    const salt = rand(16);
+    await env.DB.batch([
+      env.DB.prepare('UPDATE users SET salt=?, hash=? WHERE id=?').bind(salt, await hmac(env.PEPPER, salt + b.key), me.id),
+      env.DB.prepare('DELETE FROM sessions WHERE user_id=? AND token<>?').bind(me.id, h),
+    ]);
+    return { ok: true };
+  }
+
+  // Benutzerverwaltung (nur Admins)
+  if (path === '/api/users' && m === 'GET') {
+    adminOnly();
+    return (await env.DB.prepare('SELECT * FROM users ORDER BY created').all()).results.map(pub);
+  }
+  const ux = path.match(/^\/api\/users\/([a-f0-9]{1,40})$/);
+  if (ux && (m === 'PUT' || m === 'DELETE')) {
+    adminOnly();
+    const u = await env.DB.prepare('SELECT * FROM users WHERE id=?').bind(ux[1]).first();
+    if (!u) throw new Err(404, 'not_found', 'Benutzer gibt es nicht.');
+    if (m === 'DELETE') {
+      if (u.id === me.id) throw new Err(400, 'self', 'Du kannst dich nicht selbst löschen.');
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(u.id),
+        env.DB.prepare('DELETE FROM users WHERE id=?').bind(u.id),
+      ]);
+      return { ok: true };
+    }
+    const b = await body();
+    const name = b.name === undefined ? u.name : nameOk(b.name), photo = b.photo === undefined ? (u.photo || '') : photoOk(b.photo);
+    const admin = b.admin === undefined ? u.admin : (b.admin ? 1 : 0);
+    if (u.id === me.id && !admin) throw new Err(400, 'self', 'Du kannst dir die Admin-Rechte nicht selbst entziehen.');
+    await env.DB.prepare('UPDATE users SET name=?, photo=?, admin=? WHERE id=?').bind(name, photo || null, admin, u.id).run();
+    return pub({ ...u, name, photo, admin });
+  }
 
   if (path === '/api/logout' && m === 'POST') {
     await env.DB.prepare('DELETE FROM sessions WHERE token=?').bind(h).run();
@@ -144,13 +215,19 @@ async function route(req, env) {
 
 export default {
   async fetch(req, env) {
-    const cors = {
+    // Frontend und API laufen auf derselben Domain. CORS nur, falls ALLOWED_ORIGIN gesetzt ist
+    // (z.B. wenn das Frontend woanders gehostet wird).
+    const cors = { 'Cache-Control': 'no-store' };
+    if (env.ALLOWED_ORIGIN) Object.assign(cors, {
       'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN,
       'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
       'Access-Control-Allow-Headers': 'Authorization,Content-Type',
       'Access-Control-Max-Age': '86400',
-      'Cache-Control': 'no-store',
-    };
+    });
+    if (!new URL(req.url).pathname.startsWith('/api/')) {
+      // statische Dateien liefert Cloudflare direkt aus, hier landet nur Unbekanntes
+      return env.ASSETS ? env.ASSETS.fetch(new Request(new URL('/', req.url))) : new Response('Not found', { status: 404 });
+    }
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     try {
       return Response.json(await route(req, env), { headers: cors });

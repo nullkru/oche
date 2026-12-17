@@ -1,10 +1,15 @@
-name = "oche-api"
+# Oche: ein einziger Cloudflare Worker liefert die App (web/) und die API (/api/*) aus.
+name = "oche"
 main = "src/index.js"
 compatibility_date = "2026-06-01"
 
+[assets]
+directory = "../web"
+binding = "ASSETS"
+
 [vars]
-# Adresse deiner GitHub-Pages-Seite, ohne Pfad und ohne / am Schluss
-ALLOWED_ORIGIN = "https://DEIN-GITHUB-NAME.github.io"
+# Nur nötig, wenn das Frontend auf einer anderen Domain läuft (z.B. GitHub Pages). Sonst leer lassen.
+ALLOWED_ORIGIN = ""
 # Leer lassen = kein Google-Button
 GOOGLE_CLIENT_ID = ""
 
@@ -12,3 +17,4 @@ GOOGLE_CLIENT_ID = ""
 binding = "DB"
 database_name = "oche"
 database_id = "HIER-DIE-ID-AUS-d1-create"
+migrations_dir = "migrations"

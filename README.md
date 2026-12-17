@@ -1,55 +1,80 @@
 # Oche – Dart Scorer
 
-- `web/` – die App, läuft auf GitHub Pages
-- `worker/` – API + Login, läuft auf Cloudflare Workers, Daten in D1 (SQLite)
+Ein einziger Cloudflare Worker liefert alles aus:
 
-Setup dauert ca. 15 Minuten. Du brauchst Node.js, kein sudo.
+- `web/` – die App (statische Dateien, Workers Static Assets)
+- `worker/` – API + Login unter `/api/*`, Daten in D1 (SQLite)
+- `worker/migrations/` – Datenbank-Schema, wird mit `wrangler d1 migrations apply` eingespielt
+- `docs/erweiterungen.md` – Schnittstelle für Plugins (z.B. ein Kamera-/Videosystem)
 
-## 1. Backend
+Kostet im Free-Plan nichts. Du brauchst Node.js, kein sudo.
+
+## Spiele
+
+X01, Cricket, 10erlä, Golf, Killer (2/3/5/7 Leben), Halve-It (Split Score), Shanghai, Around the Clock, High Score.
+
+## Benutzer und Admins
+
+- Registrieren geht nur mit dem Einladungscode (`INVITE_CODE`).
+- **Der erste registrierte Benutzer wird automatisch Admin.** Admins sehen oben den Knopf «Admin»
+  und können dort andere Benutzer zum Admin machen, umbenennen, ein Foto setzen oder löschen.
+- Jeder kann unter seinem Avatar oben rechts Anzeigename, Foto und Passwort ändern.
+- Spieler (für Spiele und Statistik) sind unabhängig von den Logins. Unter «Spieler → Bearbeiten»
+  gibt es Name, Farbe und Foto.
+
+## 1. Erstes Deployment (lokal, ca. 10 Minuten)
 
 ```sh
 cd worker
-npx wrangler login
-npx wrangler d1 create oche
+npx wrangler login                 # öffnet den Browser, mit deinem Cloudflare-Konto anmelden
+npx wrangler d1 create oche        # zeigt eine database_id an
 ```
 
-Die angezeigte `database_id` in `wrangler.toml` eintragen, dort auch `ALLOWED_ORIGIN`
-auf `https://<dein-github-name>.github.io` setzen. Dann:
+Die `database_id` in `worker/wrangler.toml` eintragen und committen. Dann:
 
 ```sh
-npx wrangler d1 execute oche --remote --file schema.sql
-npx wrangler d1 execute oche --remote --file seed.sql   # eure bisherigen Spieler + Spiele
-npx wrangler deploy
+npx wrangler d1 migrations apply oche --remote
+npx wrangler d1 execute oche --remote --file seed.sql   # optional: eure bisherigen Spieler + Spiele
+npx wrangler deploy                                     # zeigt die URL an: https://oche.<konto>.workers.dev
 openssl rand -hex 32 | npx wrangler secret put PEPPER
 npx wrangler secret put INVITE_CODE                     # Code für deine Kumpels, lang wählen
 ```
 
 `PEPPER` danach nie ändern, sonst funktionieren die Passwörter nicht mehr.
-
-## 2. Frontend
-
-1. In `web/config.js` die Worker-URL eintragen (zeigt `wrangler deploy` an).
-2. Neues GitHub-Repo `oche` anlegen und pushen:
-   ```sh
-   cd ..
-   git init -b main
-   git add .
-   git commit -m "Oche dart scorer"
-   git remote add origin git@github.com:<dein-github-name>/oche.git
-   git push -u origin main
-   ```
-3. Im Repo: **Settings → Pages → Source: GitHub Actions**. Unter **Actions** den Workflow einmal starten.
-4. Fertig: `https://<dein-github-name>.github.io/oche/`
-
 `seed.sql` steht in `.gitignore`, eure Namen landen also nicht im Repo.
 
-## 3. Google-Login (optional)
+Danach die URL öffnen, als Erster registrieren: du bist Admin.
+
+## 2. Automatisch deployen bei jedem Push (optional)
+
+Der Workflow `.github/workflows/deploy.yml` spielt bei jedem Push auf `main` die Migrationen ein und deployt.
+Ohne Secrets wird er einfach übersprungen.
+
+1. Cloudflare Dashboard → **My Profile → API Tokens → Create Token → Vorlage «Edit Cloudflare Workers»**,
+   zusätzlich die Berechtigung **Account → D1 → Edit** hinzufügen.
+2. Im GitHub-Repo: **Settings → Secrets and variables → Actions**
+   - `CLOUDFLARE_API_TOKEN` = der Token
+   - `CLOUDFLARE_ACCOUNT_ID` = Account ID (rechts auf der Workers-Übersichtsseite)
+
+## 3. Eigene Domain (optional)
+
+Dashboard → Workers & Pages → `oche` → **Settings → Domains & Routes → Add → Custom Domain**,
+z.B. `dart.deinedomain.ch` (die Domain muss bei Cloudflare liegen).
+
+## 4. Google-Login (optional)
 
 1. https://console.cloud.google.com/auth/clients → OAuth-Client vom Typ **Web application**.
-2. **Authorized JavaScript origins**: `https://<dein-github-name>.github.io`
-3. Client-ID in `wrangler.toml` bei `GOOGLE_CLIENT_ID` eintragen, `npx wrangler deploy`.
+2. **Authorized JavaScript origins**: die URL deiner App, z.B. `https://oche.<konto>.workers.dev`
+3. Client-ID in `wrangler.toml` bei `GOOGLE_CLIENT_ID` eintragen und deployen.
 
-Ein Client-Secret braucht es nicht. Ohne Client-ID erscheint einfach kein Google-Button.
+## Lokal entwickeln
+
+```sh
+cd worker
+printf 'PEPPER=dev\nINVITE_CODE=dev\n' > .dev.vars
+npx wrangler d1 migrations apply oche --local
+npx wrangler dev        # http://localhost:8787
+```
 
 ## Betrieb
 
@@ -57,14 +82,11 @@ Ein Client-Secret braucht es nicht. Ohne Client-ID erscheint einfach kein Google
 # Backup
 npx wrangler d1 export oche --remote --output backup.sql
 
-# Benutzer anzeigen
-npx wrangler d1 execute oche --remote --command "SELECT name, login FROM users"
-
-# Jemanden rauswerfen (danach INVITE_CODE ändern)
-npx wrangler d1 execute oche --remote --command "DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE name='X'); DELETE FROM users WHERE name='X';"
+# Jemanden zum Admin machen, falls kein Admin mehr Zugriff hat
+npx wrangler d1 execute oche --remote --command "UPDATE users SET admin=1 WHERE login='pw:<name klein>'"
 ```
 
-Passwort vergessen: Benutzer löschen und neu registrieren lassen. Spieler und Statistiken bleiben.
+Passwort vergessen: ein Admin löscht den Benutzer, danach neu registrieren. Spieler und Statistiken bleiben.
 
 ## Gut zu wissen
 
