@@ -7,6 +7,7 @@
 <title>Oche Dart Scorer</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#0e1210">
+<link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -41,6 +42,7 @@ h1,h2,h3{font-family:var(--disp);margin:0;line-height:1.05;text-wrap:balance}
 .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .top h1{font-size:40px;letter-spacing:.02em;text-transform:uppercase;margin-right:auto}
 .top h1 i{font-style:normal;color:var(--red)}
+.logo{display:inline-flex;align-items:baseline;gap:.04em}.logo svg{width:.74em;height:.74em;align-self:center;margin-top:-.04em;flex:none}
 .top h2{font-size:32px;margin-right:auto}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
 .tile{text-align:left;background:var(--panel);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:6px;min-height:140px}
@@ -144,6 +146,12 @@ th.now,td.now{background:var(--panel2)}
 .bests div{background:var(--panel2);border-radius:14px;padding:12px;display:flex;flex-direction:column}
 .bests b{font:700 40px/1 var(--disp);color:var(--gold)}
 .bests small{color:var(--mute)}
+.big1{width:100%;height:min(70dvh,640px);display:flex;flex-direction:column;gap:8px;min-height:0}
+.playing .big1{height:auto;flex:1 1 0}
+.big1 .bt{text-align:center;color:var(--mute);font-size:15px}.big1 .bt b{color:var(--gold);font:700 22px var(--disp)}
+.big1 button{flex:1 1 0;min-height:0;border:none;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 clamp(30px,9cqh,68px)/1 var(--disp)}
+.big1 button small{font:500 14px var(--body);opacity:.8;margin-top:4px}
+.big1 .m1{background:var(--panel2)} .big1 .m2{background:#157a49} .big1 .m3{background:#b8332c}
 img.av{object-fit:cover;background:var(--panel2)}
 .av.xl{width:96px;height:96px;font-size:48px}
 .badge{font:600 13px var(--disp);letter-spacing:.08em;text-transform:uppercase;background:var(--gold);color:var(--ink);border-radius:999px;padding:2px 9px}
@@ -242,6 +250,8 @@ img.av{object-fit:cover;background:var(--panel2)}
 <div id="modal"></div>
 <script src="config.js"></script>
 <script>
+// Logo: das O ist eine schlichte Dartscheibe
+const LOGO='<span class="logo" aria-label="Oche"><svg viewBox="-50 -50 100 100" aria-hidden="true"><path fill="#e0463e" d="M-7.20 -45.43A46 46 0 0 1 7.20 -45.43L5.04 -31.80A32.199999999999996 32.199999999999996 0 0 0 -5.04 -31.80ZM20.88 -40.99A46 46 0 0 1 32.53 -32.53L22.77 -22.77A32.199999999999996 32.199999999999996 0 0 0 14.62 -28.69ZM40.99 -20.88A46 46 0 0 1 45.43 -7.20L31.80 -5.04A32.199999999999996 32.199999999999996 0 0 0 28.69 -14.62ZM45.43 7.20A46 46 0 0 1 40.99 20.88L28.69 14.62A32.199999999999996 32.199999999999996 0 0 0 31.80 5.04ZM32.53 32.53A46 46 0 0 1 20.88 40.99L14.62 28.69A32.199999999999996 32.199999999999996 0 0 0 22.77 22.77ZM7.20 45.43A46 46 0 0 1 -7.20 45.43L-5.04 31.80A32.199999999999996 32.199999999999996 0 0 0 5.04 31.80ZM-20.88 40.99A46 46 0 0 1 -32.53 32.53L-22.77 22.77A32.199999999999996 32.199999999999996 0 0 0 -14.62 28.69ZM-40.99 20.88A46 46 0 0 1 -45.43 7.20L-31.80 5.04A32.199999999999996 32.199999999999996 0 0 0 -28.69 14.62ZM-45.43 -7.20A46 46 0 0 1 -40.99 -20.88L-28.69 -14.62A32.199999999999996 32.199999999999996 0 0 0 -31.80 -5.04ZM-32.53 -32.53A46 46 0 0 1 -20.88 -40.99L-14.62 -28.69A32.199999999999996 32.199999999999996 0 0 0 -22.77 -22.77Z"/><path fill="#1fa463" d="M7.20 -45.43A46 46 0 0 1 20.88 -40.99L14.62 -28.69A32.199999999999996 32.199999999999996 0 0 0 5.04 -31.80ZM32.53 -32.53A46 46 0 0 1 40.99 -20.88L28.69 -14.62A32.199999999999996 32.199999999999996 0 0 0 22.77 -22.77ZM45.43 -7.20A46 46 0 0 1 45.43 7.20L31.80 5.04A32.199999999999996 32.199999999999996 0 0 0 31.80 -5.04ZM40.99 20.88A46 46 0 0 1 32.53 32.53L22.77 22.77A32.199999999999996 32.199999999999996 0 0 0 28.69 14.62ZM20.88 40.99A46 46 0 0 1 7.20 45.43L5.04 31.80A32.199999999999996 32.199999999999996 0 0 0 14.62 28.69ZM-7.20 45.43A46 46 0 0 1 -20.88 40.99L-14.62 28.69A32.199999999999996 32.199999999999996 0 0 0 -5.04 31.80ZM-32.53 32.53A46 46 0 0 1 -40.99 20.88L-28.69 14.62A32.199999999999996 32.199999999999996 0 0 0 -22.77 22.77ZM-45.43 7.20A46 46 0 0 1 -45.43 -7.20L-31.80 -5.04A32.199999999999996 32.199999999999996 0 0 0 -31.80 5.04ZM-40.99 -20.88A46 46 0 0 1 -32.53 -32.53L-22.77 -22.77A32.199999999999996 32.199999999999996 0 0 0 -28.69 -14.62ZM-20.88 -40.99A46 46 0 0 1 -7.20 -45.43L-5.04 -31.80A32.199999999999996 32.199999999999996 0 0 0 -14.62 -28.69Z"/><circle r="11.04" fill="#1fa463"/><circle r="5.06" fill="#e0463e"/></svg>che<i>.</i></span>';
 const COLORS=['#f2b840','#4ea8ff','#ff6b61','#3ddc97','#c792ff','#ff9f43','#5ce1e6','#ff7eb6'];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const col=c=>COLORS.includes(c)?c:COLORS[0];
@@ -393,7 +403,7 @@ function drawGoogle(){
 }
 function authView(){
   const reg=authMode==='register';
-  app.innerHTML=`<div class="auth"><div class="top"><h1>Oche<i>.</i></h1></div>
+  app.innerHTML=`<div class="auth"><div class="top"><h1>${LOGO}</h1></div>
   <form class="box" id="authform">
   ${pendingCred?`<p style="margin:0">Fast geschafft. Beim ersten Mal brauchst du den Einladungscode.</p>
     <input type="text" id="invite" placeholder="Einladungscode" autocomplete="off">`
@@ -611,6 +621,13 @@ function throwDart(d){
 }
 // Ereignis "Spiel vorbei" genau einmal pro Sieg melden
 function endCheck(){if(G?.winners&&!G.ended){G.ended=true;persist();Oche.emit('game:end',{game:G.id,gameType:G.type,winners:G.winners.map(i=>G.ps[i].id),state:clone(G)})}}
+// «Daneben»: restliche Darts der Aufnahme als Fehlwürfe zählen und weitergeben (ein Schritt zum Rückgängigmachen)
+function missRest(){
+  if(!G||G.winners)return;const h0=hist.length;
+  while(!G.over&&!G.winners&&G.darts.length<3)throwDart({n:0,m:0,r:'miss'});
+  if(!G.winners)nextTurn();
+  hist.splice(h0+1);persist();
+}
 function nextTurn(){
   if(!G.darts.length||G.winners)return;
   hist.push(clone(G));
@@ -648,12 +665,8 @@ function aims(){
   const p=G.ps[G.cur];
   switch(G.type){
     case'x01':{const r=route(p);return r?[parseLab(r.split(' ')[0])]:[]}
-    case'golf':return[{n:G.round,m:G.o.pts[0]==='T'?3:2}];
-    case'clock':return p.i>=20?[{n:25,m:G.o.hit==='Nur Double'?2:0}]:[{n:p.i+1,m:G.o.hit==='Nur Double'?2:G.o.hit==='Nur Triple'||G.o.skip==='Ja'?3:0}];
+    // Nur noch dort, wo es wirklich hilft: Finish-Weg bei X01, offene Doubles bei Killer
     case'killer':return GAMES.killer.targets(G).map(n=>({n,m:2}));
-    case'shanghai':return[{n:G.round,m:0}];
-    case'zehn':return[{n:G.num,m:p.s>=8?2:3}];
-    case'halve':{const t=GAMES.halve.tg(G);return typeof t==='number'?[{n:t,m:t===25?0:3}]:[]}
   }
   return[];
 }
@@ -684,23 +697,33 @@ function boardSVG(t){
   return s+'</svg>';
 }
 
-let cricketPad=LS.get('oche.pad',true);
-let x01In=LS.get('oche.x01in','board'), mul=1, sumStr='';
-function x01Input(g){
-  const sw='<div class="seg2">'+[['board','Scheibe'],['keys','Tasten'],['sum','Summe']].map(([k,l])=>`<button data-a="xin" data-v="${k}" class="${x01In===k?'on':''}">${l}</button>`).join('')+'</div>';
-  if(x01In==='board')return sw+boardSVG(null);
-  if(x01In==='keys'){
-    const a=aims()[0],off=G.over||G.darts.length>=3?'disabled':'',M=['','Single','Double','Triple'];
-    const k=(n,m,l)=>`<button data-a="hit" data-v="${n},${m}" class="${a&&a.n===n&&a.m===m?'sug':''}" ${off}>${l}</button>`;
-    return sw+`<div class="keys"><div class="muls">${[1,2,3].map(m=>`<button data-a="mul" data-v="${m}" class="m${m}${mul===m?' sel':''}${a&&a.n!==25&&a.m===m&&mul!==m?' sug':''}">${M[m]}</button>`).join('')}</div>
+// Eingabearten pro Spiel. Die erste ist der Standard. 'pad' = grosse Tasten
+const IN={x01:[['board','Scheibe'],['keys','Tasten'],['sum','Summe']],cricket:[['pad','Grosse Tasten'],['board','Scheibe']],
+  killer:[['board','Scheibe'],['keys','Tasten']],high:[['board','Scheibe'],['keys','Tasten']],_:[['pad','Grosse Tasten'],['board','Scheibe']]};
+function inMode(t){const o=IN[t]||IN._,v=LS.get('oche.in.'+t,t==='x01'?LS.get('oche.x01in',null):t==='cricket'?(LS.get('oche.pad',true)?'pad':'board'):null);
+  return o.some(x=>x[0]===v)?v:o[0][0]}
+let mul=1, sumStr='';
+function keysPad(){
+  const a=G.type==='x01'?aims()[0]:null,off=G.over||G.darts.length>=3?'disabled':'',M=['','Single','Double','Triple'];
+  const k=(n,m,l)=>`<button data-a="hit" data-v="${n},${m}" class="${a&&a.n===n&&a.m===m?'sug':''}" ${off}>${l}</button>`;
+  return `<div class="keys"><div class="muls">${[1,2,3].map(m=>`<button data-a="mul" data-v="${m}" class="m${m}${mul===m?' sel':''}${a&&a.n!==25&&a.m===m&&mul!==m?' sug':''}">${M[m]}</button>`).join('')}</div>
     <div class="nums">${Array.from({length:20},(_,i)=>i+1).map(n=>k(n,mul,['','','D','T'][mul]+n)).join('')}</div>
     <div class="bulls">${k(25,1,'25')}${k(25,2,'Bull')}</div></div>`;
-  }
+}
+function sumPad(){
   const p=G.ps[G.cur],off=G.over||G.darts.length?'disabled':'';
   const why=!p.open?'Double In: zuerst mit Scheibe oder Tasten ein Double eingeben.':G.darts.length&&!G.over?'Diese Aufnahme läuft schon mit Einzeldarts.':'Punkte der ganzen Aufnahme (3 Darts)';
-  return sw+`<div class="sum"><div class="disp">${sumStr||'0'}</div><small class="muted">${why}</small>
+  return `<div class="sum"><div class="disp">${sumStr||'0'}</div><small class="muted">${why}</small>
    <div class="quick">${[26,41,45,60,81,100,140,180].map(x=>`<button data-a="quick" data-v="${x}" ${off||(p.open?'':'disabled')}>${x}</button>`).join('')}</div>
    <div class="numpad">${[1,2,3,4,5,6,7,8,9,'⌫',0,'OK'].map(x=>`<button data-a="digit" data-v="${x}" class="${x==='OK'?'primary':''}" ${off||(p.open?'':'disabled')}>${x}</button>`).join('')}</div></div>`;
+}
+// Grosse Tasten für Spiele, in denen gerade nur eine Zahl zählt. Andere Zahlen = «Daneben».
+function bigPad(n){
+  const off=G.over||G.darts.length>=3?'disabled':'';
+  const b=(m,r,t,l)=>`<button class="m${m}" data-a="hit" data-v="${n},${m},${r}" ${off}>${t}<small>${l}</small></button>`;
+  const rows=n===25?[b(2,'D','Bull','50'),b(1,'out','25','Single Bull')]
+    :[b(3,'T','T'+n,'Triple'),b(2,'D','D'+n,'Double'),...(G.type==='golf'?[b(1,'in',n,'Single innen'),b(1,'out',n,'Single aussen')]:[b(1,'out',n,'Single')])];
+  return `<div class="big1"><div class="bt">Ziel: <b>${n===25?'Bull':n}</b> · andere Zahl = Daneben</div>${rows.join('')}</div>`;
 }
 function submitSum(x,nd){
   const p=G.ps[G.cur];if(G.over||G.winners||G.darts.length||!p.open)return;
@@ -718,10 +741,12 @@ function submitSum(x,nd){
   endCheck();
 }
 function inputArea(g){
-  if(G.type==='x01')return x01Input(g);
-  if(G.type!=='cricket')return boardSVG(g.targets?g.targets(G):null);
-  const sw=`<div class="seg2"><button data-a="pad" data-v="1" class="${cricketPad?'on':''}">Grosse Tasten</button><button data-a="pad" data-v="" class="${cricketPad?'':'on'}">Scheibe</button></div>`;
-  if(!cricketPad)return sw+boardSVG(g.targets(G));
+  const t=G.type,o=IN[t]||IN._,mo=inMode(t),tg=g.targets?g.targets(G):null;
+  const sw='<div class="seg2">'+o.map(([k,l])=>`<button data-a="inm" data-v="${k}" class="${mo===k?'on':''}">${l}</button>`).join('')+'</div>';
+  if(mo==='board')return sw+boardSVG(t==='x01'?null:tg);
+  if(mo==='keys')return sw+keysPad();
+  if(mo==='sum')return sw+sumPad();
+  if(t!=='cricket')return sw+(tg&&tg.length===1?bigPad(tg[0]):keysPad());
   const p=G.ps[G.cur],off=G.over||G.darts.length>=3?'disabled':'';
   return sw+'<div class="pad">'+[20,19,18,17,16,15,25].map(n=>{
     const k=p.k[n],dead=G.ps.every(q=>q.k[n]>=3),b=n===25,
@@ -856,7 +881,7 @@ function render(){
   app.classList.toggle('playing',!!token&&view==='game');
   if(!token){modal.innerHTML='';return authView()}
   if(view==='home'){
-    app.innerHTML=`<div class="top"><h1>Oche<i>.</i></h1><button data-a="players">Spieler</button><button data-a="stats">Statistik</button>${meInfo?.admin?'<button data-a="admin">Admin</button>':''}<button class="pick" data-a="profile" title="Mein Profil" aria-label="Mein Profil">${meInfo?av(meInfo):'Profil'}</button><button data-a="logout" title="Eingeloggt als ${esc(me)}">Logout</button></div>
+    app.innerHTML=`<div class="top"><h1>${LOGO}</h1><button data-a="players">Spieler</button><button data-a="stats">Statistik</button>${meInfo?.admin?'<button data-a="admin">Admin</button>':''}<button class="pick" data-a="profile" title="Mein Profil" aria-label="Mein Profil">${meInfo?av(meInfo):'Profil'}</button><button data-a="logout" title="Eingeloggt als ${esc(me)}">Logout</button></div>
     <div class="tiles">${TYPES.map(k=>{const g=GAMES[k];return `<button class="tile${k==='x01'?' hot':''}" data-a="setup" data-v="${k}"><span class="k">${g.k}</span><b>${g.name}</b><small>${g.desc}</small></button>`}).join('')}</div>
     ${runs.length?`<div class="box"><h3>Laufende Spiele (${runs.length})</h3>${[...runs].sort((a,b)=>(b.G.tu||0)-(a.G.tu||0)).map(({G:R})=>{const g=GAMES[R.type],[a]=R.winners?['fertig']:g.info.call(g,R);
       return `<div class="urow"><span class="who"><b>${g.name}</b> · ${esc(a)}<br><small>${R.ps.map(p=>esc(p.name)).join(', ')}${R.tu?' · '+new Date(R.tu).toLocaleString('de-CH',{weekday:'short',hour:'2-digit',minute:'2-digit'}):''}</small></span><button class="danger" data-a="discard" data-v="${esc(R.id)}">Verwerfen</button><button class="primary" data-a="resume" data-v="${esc(R.id)}">Weiterspielen</button></div>`}).join('')}</div>`:''}`;
@@ -912,7 +937,7 @@ function render(){
       ${G.type==='x01'?g.extra(G):''}
       <div class="darts">${[0,1,2].map(i=>G.darts[i]?`<div class="slot f">${lab(G.darts[i])}</div>`:`<div class="slot">${i+1}</div>`).join('')}</div>
       <div class="msg${G.bad?' bad':''}" aria-live="polite">${esc(G.msg)}</div>
-      <div class="act-row"><button data-a="undo" ${hist.length?'':'disabled'}>↶ Zurück</button><button data-a="miss" ${G.over?'disabled':''}>Daneben</button><button class="primary" data-a="next" ${G.darts.length?'':'disabled'}>${G.legEnd?'Nächstes Leg':'Weiter →'}</button></div>
+      <div class="act-row"><button data-a="undo" ${hist.length?'':'disabled'}>↶ Zurück</button><button data-a="miss" ${G.over?'disabled':''} title="Restliche Darts daneben, nächster Spieler">Daneben →</button><button class="primary" data-a="next" ${G.darts.length?'':'disabled'}>${G.legEnd?'Nächstes Leg':'Weiter →'}</button></div>
     </div><div class="boardbox">${inputArea(g)}</div></div>`;
     document.querySelector('.sc.act')?.scrollIntoView({block:'nearest'});
   }
@@ -973,14 +998,13 @@ document.addEventListener('click',e=>{
       if(document.getElementById('rand').checked)ps=shuffle(ps);
       const go=()=>{LS.set('oche.opts.'+setup.type,setup.o);LS.set('oche.sel',setup.sel);startGame(setup.type,setup.o,ps)};
       go();break}
-    case'hit':{const [n,m]=v.split(',').map(Number);throwDart({n,m,r:m===1?'out':m===2?'D':'T'});break}
-    case'xin':x01In=v;sumStr='';LS.set('oche.x01in',v);render();break;
+    case'hit':{const [n,m,r]=v.split(',');throwDart({n:+n,m:+m,r:r||(+m===1?'out':+m===2?'D':'T')});break}
+    case'inm':LS.set('oche.in.'+G.type,v);sumStr='';mul=1;render();break;
     case'mul':mul=+v;render();break;
     case'quick':submitSum(+v);break;
     case'digit':if(v==='OK'){if(sumStr!=='')submitSum(+sumStr)}else{sumStr=v==='⌫'?sumStr.slice(0,-1):(sumStr+v).replace(/^0+(?=\d)/,'').slice(0,3);render()}break;
     case'sumdarts':{const x=confirmQ.darts;confirmQ=null;renderModal();submitSum(x,+v);break}
-    case'pad':cricketPad=!!v;LS.set('oche.pad',cricketPad);render();break;
-    case'miss':throwDart({n:0,m:0,r:'miss'});break;
+    case'miss':missRest();break;
     case'next':nextTurn();break;
     case'undo':undo();break;
     case'rules':alertBox(GAMES[G.type].rules);break;

@@ -1,8 +1,8 @@
 // Oche Service Worker: hält die App offline verfügbar.
 // Die App-Dateien kommen zuerst aus dem Netz (damit Updates sofort da sind) und sonst aus dem Cache.
 // /api/* wird nie gecacht; Spielresultate ohne Netz puffert die App selbst und reicht sie später nach.
-const CACHE = 'oche-v1';
-const SHELL = ['/', '/config.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png'];
+const CACHE = 'oche-v2';
+const SHELL = ['/', '/config.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/icons/icon.svg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
