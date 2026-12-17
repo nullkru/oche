@@ -528,8 +528,8 @@ x01:{name:'X01',k:'301 · 501 · 701',desc:'Von der Startzahl genau auf 0.',
     return `<div class="fin none">Noch ${p.s-170} Punkte bis in den Finish-Bereich</div>`},
   big:p=>p.s, sub:(G,p)=>[G.o.legs>1?'Legs '+p.legs+'/'+G.o.legs:'',p.open?'':'braucht Double'].filter(Boolean).join(' · ')},
 golf:{name:'Golf',k:'9 ODER 18 LÖCHER',desc:'Loch 1 ist die 1, Loch 2 die 2. Wenigste Schläge gewinnt.',
-  rules:'An jedem Loch zielst du auf die Zahl des Lochs, mit bis zu 3 Darts. Double = 1 Schlag, Triple = 2, kleines Single (innen) = 3, grosses Single (aussen) = 4, daneben = 7. Bei „Letzter Dart“ kannst du nach jedem Dart aufhören. Wirfst du weiter, gilt der neue Dart, auch wenn er schlechter ist.',
-  opts:[['holes','Löcher',[9,18],9],['mode','Wertung',['Letzter Dart','Bester Dart'],'Letzter Dart'],['pts','Schläge',['Double 1 · Triple 2','Triple 1 · Double 2'],'Double 1 · Triple 2']],
+  rules:'An jedem Loch zielst du auf die Zahl des Lochs, mit bis zu 3 Darts. Triple = 1 Schlag, Double = 2 (oder umgekehrt, siehe Optionen), kleines Single (innen) = 3, grosses Single (aussen) = 4, daneben = 7. Bei „Letzter Dart“ kannst du nach jedem Dart aufhören. Wirfst du weiter, gilt der neue Dart, auch wenn er schlechter ist.',
+  opts:[['holes','Löcher',[9,18],9],['mode','Wertung',['Letzter Dart','Bester Dart'],'Letzter Dart'],['pts','Schläge',['Triple 1 · Double 2','Double 1 · Triple 2'],'Triple 1 · Double 2']],
   init(G){G.ps.forEach(p=>p.h=[])},
   strokes(G,d){if(d.n!==G.round||d.m===0)return 7;const t=G.o.pts[0]==='T';if(d.m===2)return t?2:1;if(d.m===3)return t?1:2;return d.r==='in'?3:4},
   dart(G,p,d){const s=G.darts.map(x=>this.strokes(G,x));G.hs=G.o.mode[0]==='B'?Math.min(...s):s[s.length-1];
@@ -586,7 +586,7 @@ killer:{name:'Killer',k:'AB 2 SPIELERN',desc:'Werde Killer und nimm den anderen 
   alive:p=>p.l>0, big:p=>p.l?'♥'.repeat(Math.min(p.l,3))+(p.l>3?'+'+(p.l-3):''):'✕', sub:(G,p)=>'Zahl '+p.num+(p.kill?' · Killer':'')},
 zehn:{name:'10erlä',k:'8 PUNKTE + DOUBLE',desc:'Auf 8 Punkte kommen, dann mit dem Double raus. Wenigste Darts gewinnt.',
   rules:'Zu Beginn wird eine Zahl ausgelost oder gewählt. Nur diese Zahl zählt: Single = 1 Punkt, Double = 2, Triple = 3. Sobald du mindestens 8 Punkte hast, ist nur noch das Double der Zahl offen. Triffst du es, bist du fertig. Wer mit den wenigsten Darts fertig ist, gewinnt. Bei „Runde fertig spielen“ endet das Spiel, sobald nach dem ersten Fertigen alle gleich oft dran waren.',
-  opts:[['num','Zahl',['Zufall',...Array.from({length:20},(_,i)=>i+1)],'Zufall'],['end','Spielende',['Alle fertig','Runde fertig spielen'],'Alle fertig']],
+  opts:[['num','Zahl',['Zufall',...Array.from({length:20},(_,i)=>i+1)],'Zufall'],['end','Spielende',['Runde fertig spielen','Alle fertig'],'Runde fertig spielen']],
   init(G){G.num=G.o.num==='Zufall'?1+(Math.random()*20|0):+G.o.num;G.ps.forEach(p=>{p.s=0;p.done=false;p.fin=0})},
   dart(G,p,d){if(d.n!==G.num||!d.m)return;
     if(p.s>=8){if(d.m===2){p.s+=2;p.done=true;p.fin=(p.nd||0)+1;G.over=true;G.msg=p.name+' ist fertig: '+p.fin+' Darts'}return}
