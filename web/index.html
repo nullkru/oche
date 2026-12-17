@@ -256,6 +256,8 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
 .muls button.sel{opacity:1;border-color:var(--fg)}
 .keys .nums{display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(4,minmax(0,1fr));gap:8px;flex:4.6 1 0;min-height:0}
 .bulls{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:1 1 0}
+.keys .bt{text-align:center;color:var(--mute);font-size:15px}.keys .bt b{color:var(--gold);font:700 22px var(--disp)}
+.bulls button:only-child{grid-column:1/-1}
 .pickhint{margin:0 0 8px;font-size:14px;color:var(--mute);text-align:center}.pickn .nums{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;height:100%}.pickn button{min-height:52px!important;display:flex;flex-direction:column;align-items:center;justify-content:center}.pickn button small{font:500 11px var(--body);opacity:.8;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .keys button.sug{border:3px solid var(--gold);box-shadow:0 0 14px var(--gold);opacity:1}
 .sum .disp{text-align:center;font:700 clamp(40px,12cqh,84px)/1 var(--disp);color:var(--gold);background:var(--panel);border-radius:14px;padding:6px;font-variant-numeric:tabular-nums}
@@ -1128,6 +1130,14 @@ if(!LS.get('oche.mig.defaults3',false)){
 if(!LS.get('oche.mig.nosave1',false)){
   for(const [t,ks] of [['zehn',['num']],['across',['a','b']]]){const o=LS.get('oche.opts.'+t,null);if(o){ks.forEach(k=>delete o[k]);LS.set('oche.opts.'+t,o)}}
   LS.set('oche.mig.nosave1',true)}
+// Halve-It: in den Runden «beliebiges Double/Triple» nur diese Tasten zeigen (Mirko 17.12.)
+function fixPad(m){
+  const off=G.over||G.darts.length>=3?'disabled':'',L=m===2?'D':'T';
+  const k=n=>`<button data-a="hit" data-v="${n},${m}" ${off}>${n===25?'Bull':L+n}</button>`;
+  return `<div class="keys"><div class="bt">Ziel: <b>beliebiges ${m===2?'Double':'Triple'}</b></div>
+    <div class="nums">${Array.from({length:20},(_,i)=>i+1).map(k).join('')}</div>
+    <div class="bulls">${m===2?k(25):''}<button data-a="hit" data-v="0,0,miss" ${off}>Kein ${m===2?'Double':'Triple'}</button></div></div>`;
+}
 function keysPad(){
   const a=G.type==='x01'||G.type==='c121'||G.type==='rco'?aims()[0]:null,off=G.over||G.darts.length>=3?'disabled':'',M=['','Single','Double','Triple'];
   const k=(n,m,l)=>`<button data-a="hit" data-v="${n},${m}" class="${a&&a.n===n&&a.m===m?'sug':''}" ${off}>${l}</button>`;
@@ -1176,6 +1186,7 @@ function inputArea(g){
   if(mo==='keys')return sw+keysPad();
   if(mo==='sum')return sw+sumPad();
   if(g.one)return sw+acPad();
+  if(t==='halve'&&!tg){const x=GAMES.halve.tg(G);if(x==='D'||x==='T')return sw+fixPad(x==='D'?2:3)}
   if(t!=='cricket')return sw+(tg&&tg.length===1?bigPad(tg[0]):keysPad());
   const p=G.ps[G.cur],off=G.over||G.darts.length>=3?'disabled':'';
   return sw+'<div class="pad'+(crN(G).length>7?' tac':'')+'">'+crN(G).map(n=>{
