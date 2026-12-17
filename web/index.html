@@ -250,7 +250,7 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
 .muls button.sel{opacity:1;border-color:var(--fg)}
 .keys .nums{display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(4,minmax(0,1fr));gap:8px;flex:4.6 1 0;min-height:0}
 .bulls{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:1 1 0}
-.pickn .nums{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;height:100%}.pickn button{min-height:52px!important;display:flex;flex-direction:column;align-items:center;justify-content:center}.pickn button small{font:500 11px var(--body);opacity:.8;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.pickhint{margin:0 0 8px;font-size:14px;color:var(--mute);text-align:center}.pickn .nums{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;height:100%}.pickn button{min-height:52px!important;display:flex;flex-direction:column;align-items:center;justify-content:center}.pickn button small{font:500 11px var(--body);opacity:.8;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .keys button.sug{border:3px solid var(--gold);box-shadow:0 0 14px var(--gold);opacity:1}
 .sum .disp{text-align:center;font:700 clamp(40px,12cqh,84px)/1 var(--disp);color:var(--gold);background:var(--panel);border-radius:14px;padding:6px;font-variant-numeric:tabular-nums}
 .sum small{text-align:center}
@@ -614,7 +614,7 @@ shanghai:{name:'Shanghai',k:'RUNDE = ZAHL',desc:'Single, Double und Triple in ei
   info:G=>['Runde '+G.round,'von '+G.o.rounds+' · Ziel: die '+G.round],
   targets:G=>[G.round], big:p=>p.s, sub:()=>'Punkte'},
 killer:{name:'Killer',k:'AB 2 SPIELERN',desc:'Werde Killer und nimm den anderen die Leben.',
-  help:["Leben: mit wie vielen Leben jeder startet.", "Zahlen «Zufall»: jeder bekommt eine zufällige Zahl. «Selbst wählen»: nach dem Start wählt jeder der Reihe nach seine Zahl, per Taste oder indem er auf die Scheibe tippt. Jede Zahl gibt es nur einmal.", "Nur Doubles zählen. Solange du kein Killer bist, zählt nur dein eigenes Double."],
+  help:["Leben: mit wie vielen Leben jeder startet.", "Zahlen «Zufall»: jeder bekommt eine zufällige Zahl. «Selbst wählen»: nach dem Start wirft jeder der Reihe nach mit der falschen Hand und bekommt die getroffene Zahl (auch Bull möglich). Antippen per Taste oder auf der Scheibe. Jede Zahl gibt es nur einmal. Mit Bull ist das Double Bull (50) dein Double.", "Nur Doubles zählen. Solange du kein Killer bist, zählt nur dein eigenes Double."],
   rules:'Jeder bekommt eine Zahl. Triff das Double deiner Zahl, dann bist du Killer. Als Killer nimmt jeder Treffer auf das Double eines Gegners diesem ein Leben. Triffst du als Killer dein eigenes Double, verlierst du selbst eines. Wer zuletzt übrig ist, gewinnt.',
   min:2,
   opts:[['lives','Leben',[2,3,5,7],3],['nums','Zahlen',['Zufall','Selbst wählen'],'Zufall']],
@@ -623,9 +623,9 @@ killer:{name:'Killer',k:'AB 2 SPIELERN',desc:'Werde Killer und nimm den anderen 
     if(!p.kill){if(q===p){p.kill=true;G.msg=p.name+' ist Killer!'}return}
     q.l--;G.msg=q.l?q.name+' verliert ein Leben':q.name+' ist raus!';G.bad=true;
     const al=G.ps.flatMap((x,i)=>x.l>0?[i]:[]);if(al.length===1){G.winners=al;G.over=true}else if(p.l===0)G.over=true},
-  info(G){if(G.pick!=null)return ['Zahlen wählen',esc(G.ps[G.pick].name)+' wählt seine Zahl'];const p=G.ps[G.cur];return [p.kill?'Jagd frei':'Ziel: D'+p.num,p.kill?'Triff die Doubles der Gegner':'Triff dein Double']},
+  info(G){if(G.pick!=null)return ['Zahlen auslosen',esc(G.ps[G.pick].name)+' wirft mit der falschen Hand'];const p=G.ps[G.cur];return [p.kill?'Jagd frei':'Ziel: '+(p.num===25?'Bull (50)':'D'+p.num),p.kill?'Triff die Doubles der Gegner':'Triff dein Double']},
   targets:G=>{if(G.pick!=null)return null;const p=G.ps[G.cur];return p.kill?G.ps.filter(q=>q.l>0&&q!==p).map(q=>q.num):[p.num]},
-  alive:p=>p.l>0, big:p=>p.l?'♥'.repeat(Math.min(p.l,3))+(p.l>3?'+'+(p.l-3):''):'✕', sub:(G,p)=>'Zahl '+(p.num||'?')+(p.kill?' · Killer':'')},
+  alive:p=>p.l>0, big:p=>p.l?'♥'.repeat(Math.min(p.l,3))+(p.l>3?'+'+(p.l-3):''):'✕', sub:(G,p)=>(p.num===25?'Bull':'Zahl '+(p.num||'?'))+(p.kill?' · Killer':'')},
 zehn:{name:'10erlä',k:'8 PUNKTE + DOUBLE',desc:'Auf 8 Punkte kommen, dann mit dem Double raus. Wenigste Darts gewinnt.',
   help:["Zahl: wird ausgelost oder fest gewählt und gilt für alle.", "Spielende «Runde fertig spielen»: ist jemand fertig, dürfen die anderen die Runde noch zu Ende werfen. Dann gewinnt, wer am wenigsten Darts gebraucht hat. «Alle fertig»: es wird gespielt, bis alle fertig sind.", "Ein Double, das dich erst auf 8 oder mehr bringt, beendet noch nicht. Erst ein Double ab 8 Punkten macht dich fertig."],
   rules:'Zu Beginn wird eine Zahl ausgelost oder gewählt. Nur diese Zahl zählt: Single = 1 Punkt, Double = 2, Triple = 3. Sobald du mindestens 8 Punkte hast, ist nur noch das Double der Zahl offen. Triffst du es, bist du fertig. Wer mit den wenigsten Darts fertig ist, gewinnt. Bei „Runde fertig spielen“ endet das Spiel, sobald nach dem ersten Fertigen alle gleich oft dran waren.',
@@ -740,16 +740,16 @@ function startGame(type,o,ps,teams=null){
 }
 // Killer «Selbst wählen»: jeder Spieler bekommt nach dem Start seine Zahl
 function pickNum(n){
-  if(G.ps.some(q=>q.num===n)){alertBox('Die '+n+' ist schon vergeben.');return}
+  if(G.ps.some(q=>q.num===n)){alertBox((n===25?'Bull':'Die '+n)+' ist schon vergeben.');return}
   hist.push(clone(G));G.ps[G.pick].num=n;G.pick++;
   if(G.pick>=G.ps.length){G.pick=null;G.msg='Alle Zahlen verteilt. '+G.ps[G.cur].name+' beginnt.'}
   persist();render();
 }
 function pickPad(){
-  return `<div class="keys pickn"><div class="nums">${Array.from({length:20},(_,i)=>i+1).map(n=>{const q=G.ps.find(x=>x.num===n);return `<button data-a="pknum" data-v="${n}" ${q?'disabled':''}>${n}${q?`<small>${esc(q.name)}</small>`:''}</button>`}).join('')}</div></div>`;
+  return `<div class="keys pickn"><p class="pickhint">Mit der <b>falschen Hand</b> auf die Scheibe werfen und die getroffene Zahl antippen. Bull geht auch. Daneben: nochmals werfen.</p><div class="nums">${[...Array.from({length:20},(_,i)=>i+1),25].map(n=>{const q=G.ps.find(x=>x.num===n);return `<button data-a="pknum" data-v="${n}" ${q?'disabled':''}>${n===25?'Bull':n}${q?`<small>${esc(q.name)}</small>`:''}</button>`}).join('')}</div></div>`;
 }
 function throwDart(d){
-  if(G.pick!=null){if(d.n>=1&&d.n<=20)pickNum(d.n);return}
+  if(G.pick!=null){if(d.n>=1&&d.n<=20||d.n===25)pickNum(d.n);return}
   if(G.over||G.winners||G.darts.length>=3)return;
   hist.push(clone(G));G.msg='';G.bad=false;G.darts.push(d);
   {const p=G.ps[G.cur],i0=p.i,pts0=p.pts||0;GAMES[G.type].dart(G,p,d);
