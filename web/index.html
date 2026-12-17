@@ -13,6 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Oche">
+<script>if(location.protocol==='http:'&&!/^(localhost|127\.0\.0\.1)$/.test(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)</script>
 <script>if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))</script>
 <meta name="claude:search" content="A tablet-friendly darts scoring app in German with player management and statistics. Tap a dartboard to enter throws for X01 (301/501/701), Golf, Cricket, Around the Clock, Shanghai, Killer and High Score, each with rule options. Dark pub look with green and red accents. Also a Dart Zähler or Scoreboard.">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -512,6 +513,7 @@ function setSession(t,u){
   render();
 }
 async function deriveKey(name,pw){
+  if(!crypto?.subtle)throw new Error('Keine sichere Verbindung. Bitte die App über https://'+location.host+' öffnen.');
   const e=new TextEncoder();
   const k=await crypto.subtle.importKey('raw',e.encode(pw),'PBKDF2',false,['deriveBits']);
   const b=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',iterations:600000,salt:e.encode('oche:'+name.normalize('NFC').toLowerCase())},k,256);

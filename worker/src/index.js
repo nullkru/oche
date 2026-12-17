@@ -376,9 +376,24 @@ export default {
       'Access-Control-Allow-Headers': 'Authorization,Content-Type',
       'Access-Control-Max-Age': '86400',
     });
-    if (!new URL(req.url).pathname.startsWith('/api/')) {
-      // statische Dateien liefert Cloudflare direkt aus, hier landet nur Unbekanntes
-      return env.ASSETS ? env.ASSETS.fetch(new Request(new URL('/', req.url))) : new Response('Not found', { status: 404 });
+    const url = new URL(req.url);
+    // Schema, mit dem der Browser bei Cloudflare angefragt hat (fehlt lokal bei wrangler dev)
+    let scheme = '';
+    try { scheme = JSON.parse(req.headers.get('cf-visitor') || '{}').scheme || ''; } catch (e) { /* egal */ }
+    // Nur über https: ohne sichere Verbindung fehlt im Browser die Verschlüsselung fürs Login (crypto.subtle)
+    if (scheme === 'http') {
+      url.protocol = 'https:';
+      return Response.redirect(url.toString(), 301);
+    }
+    if (!url.pathname.startsWith('/api/')) {
+      if (!env.ASSETS) return new Response('Not found', { status: 404 });
+      let res = await env.ASSETS.fetch(req);
+      // unbekannte Pfade: App ausliefern
+      if (res.status === 404 && req.method === 'GET') res = await env.ASSETS.fetch(new Request(new URL('/', req.url)));
+      if (scheme !== 'https') return res;
+      res = new Response(res.body, res);
+      res.headers.set('Strict-Transport-Security', 'max-age=31536000');
+      return res;
     }
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     try {

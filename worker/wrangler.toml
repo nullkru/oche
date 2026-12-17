@@ -11,6 +11,8 @@ routes = [
 [assets]
 directory = "../web"
 binding = "ASSETS"
+# Worker zuerst: leitet http auf https um und setzt HSTS (Login braucht eine sichere Verbindung)
+run_worker_first = true
 
 [vars]
 # Nur nötig, wenn das Frontend auf einer anderen Domain läuft (z.B. GitHub Pages). Sonst leer lassen.
