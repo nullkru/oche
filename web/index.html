@@ -692,7 +692,7 @@ cricket:{name:'Cricket',k:'15–20 + BULL',desc:'Zahlen schliessen und punkten.'
   info:G=>['Runde '+G.round,G.o.mode],
   targets:G=>[15,16,17,18,19,20,25].filter(n=>G.ps.some(q=>q.k[n]<3)), big:(p,G)=>G.o.mode==='Ohne Punkte'?'':p.s,
   sub:(G,p)=>'<div class="marks">'+[20,19,18,17,16,15,25].map(n=>`<span class="${G.ps.every(q=>q.k[n]>=3)?'dead':p.k[n]>=3?'cl':p.k[n]?'hit':''}">${n===25?'B':n}<i>${['','╱','╳','⊗'][p.k[n]]}</i></span>`).join('')+'</div>'},
-across:{name:'Across the Clock',reOpts:['a','b'],k:'DOUBLE ÜBER BULL ZUM DOUBLE',desc:'Von einer Zahl Feld für Feld über das Bull zum Double der zweiten Zahl.',
+across:{name:'Across the Clock',noSave:['a','b'],reOpts:['a','b'],k:'DOUBLE ÜBER BULL ZUM DOUBLE',desc:'Von einer Zahl Feld für Feld über das Bull zum Double der zweiten Zahl.',
   help:["Start und Ziel: fest wählen oder «Zufall». Bei Zufall werden zwei verschiedene Zahlen ausgelost.","Bull «Profi»: Single Bull (25), Bull (50), dann wieder Single Bull. «Light»: ein beliebiger Bull-Treffer reicht. «Ohne Bull»: vom kleinen Feld der Startzahl direkt zum kleinen Feld der Zielzahl.","In der Feld-Leiste heisst z.B. 9a = 9 Feld aussen (zwischen Triple und Double) und 9i = 9 Feld innen (zwischen Bull und Triple).", "Jeder Treffer auf das aktuelle Feld bringt dich ein Feld weiter. Mit einer Aufnahme kannst du also bis zu 3 Felder schaffen.","Spielende «Runde fertig spielen»: ist jemand durch, dürfen die anderen die Runde noch fertig werfen. Dann gewinnt, wer am wenigsten Darts gebraucht hat. «Erster gewinnt» (Standard): wer zuerst durch ist, gewinnt sofort."],
   rules:'Beispiel 9 → 17: Double 9, 9 Feld aussen, Triple 9, 9 Feld innen, Single Bull, Bull, Single Bull, 17 Feld innen, Triple 17, 17 Feld aussen und zum Schluss Double 17. Jeder wirft 3 Darts, dann ist der Nächste dran. Wer mit den wenigsten Darts durch ist, gewinnt.',
   opts:[['a','Start',['Zufall',...Array.from({length:20},(_,i)=>i+1)],'Zufall'],['b','Ziel',['Zufall',...Array.from({length:20},(_,i)=>i+1)],'Zufall'],['bull','Bull',['Profi','Light','Ohne Bull'],'Profi'],['end','Spielende',['Erster gewinnt','Runde fertig spielen'],'Erster gewinnt']],
@@ -748,7 +748,7 @@ killer:{name:'Killer',k:'AB 2 SPIELERN',desc:'Werde Killer und nimm den anderen 
   info(G){if(G.pick!=null)return ['Zahlen auslosen',esc(G.ps[G.pick].name)+' wirft mit der falschen Hand'];const p=G.ps[G.cur];return [p.kill?'Jagd frei':'Ziel: '+(p.num===25?'Bull (50)':'D'+p.num),p.kill?'Triff die Doubles der Gegner':G.o.become==='Eigene Zahl'?'Triff deine Zahl':'Triff dein Double']},
   targets:G=>{if(G.pick!=null)return null;const p=G.ps[G.cur];return p.kill?G.ps.filter(q=>q.l>0&&q!==p).map(q=>q.num):[p.num]},
   alive:p=>p.l>0, big:p=>p.l?'♥'.repeat(Math.min(p.l,3))+(p.l>3?'+'+(p.l-3):''):'✕', sub:(G,p)=>(p.num===25?'Bull':'Zahl '+(p.num||'?'))+(p.kill?' · Killer':'')},
-zehn:{name:'10erlä',reOpts:['num'],k:'8 PUNKTE + DOUBLE',desc:'Auf 8 Punkte kommen, dann mit dem Double raus. Wenigste Darts gewinnt.',
+zehn:{name:'10erlä',reOpts:['num'],noSave:['num'],k:'8 PUNKTE + DOUBLE',desc:'Auf 8 Punkte kommen, dann mit dem Double raus. Wenigste Darts gewinnt.',
   help:["Zahl: wird ausgelost oder fest gewählt und gilt für alle. Bei «Zufall» kann auch Bull ausgelost werden.", "Bei Bull: Single Bull (25) = 1 Punkt, Bull (50) = 2 Punkte. Ab 8 Punkten machst du mit Bull (50) fertig.", "Spielende «Erster gewinnt» (Standard): wer zuerst fertig ist, gewinnt sofort. «Runde fertig spielen»: ist jemand fertig, dürfen die anderen die Runde noch zu Ende werfen. Dann gewinnt, wer am wenigsten Darts gebraucht hat. «Alle fertig»: es wird gespielt, bis alle fertig sind.", "Ein Double, das dich erst auf 8 oder mehr bringt, beendet noch nicht. Erst ein Double ab 8 Punkten macht dich fertig."],
   rules:'Zu Beginn wird eine Zahl ausgelost oder gewählt. Nur diese Zahl zählt: Single = 1 Punkt, Double = 2, Triple = 3. Sobald du mindestens 8 Punkte hast, ist nur noch das Double der Zahl offen. Triffst du es, bist du fertig. Bei „Erster gewinnt“ gewinnt, wer zuerst fertig ist. Sonst gewinnt, wer mit den wenigsten Darts fertig ist. Bei „Runde fertig spielen“ endet das Spiel, sobald nach dem ersten Fertigen alle gleich oft dran waren.',
   opts:[['num','Zahl',['Zufall',...Array.from({length:20},(_,i)=>i+1),'Bull'],'Zufall'],['end','Spielende',['Erster gewinnt','Runde fertig spielen','Alle fertig'],'Erster gewinnt']],
@@ -989,6 +989,9 @@ if(!LS.get('oche.mig.defaults3',false)){
   const z=LS.get('oche.opts.zehn',null);if(z){z.end='Erster gewinnt';LS.set('oche.opts.zehn',z)}
   LS.set('oche.in.across',null);
   LS.set('oche.mig.defaults3',true)}
+if(!LS.get('oche.mig.nosave1',false)){
+  for(const [t,ks] of [['zehn',['num']],['across',['a','b']]]){const o=LS.get('oche.opts.'+t,null);if(o){ks.forEach(k=>delete o[k]);LS.set('oche.opts.'+t,o)}}
+  LS.set('oche.mig.nosave1',true)}
 function keysPad(){
   const a=G.type==='x01'||G.type==='c121'?aims()[0]:null,off=G.over||G.darts.length>=3?'disabled':'',M=['','Single','Double','Triple'];
   const k=(n,m,l)=>`<button data-a="hit" data-v="${n},${m}" class="${a&&a.n===n&&a.m===m?'sug':''}" ${off}>${l}</button>`;
@@ -1415,7 +1418,7 @@ document.addEventListener('click',e=>{
     case'start':{grabSetup();let ps=setup.sel.map(id=>players.find(p=>p.id===id)).filter(Boolean),teams=null;
       if(setup.teams){LS.set('oche.teams',setup.teams);teams=setup.teams.map(t=>({name:t.name.trim()||'Team',ps:t.sel.map(id=>players.find(p=>p.id===id)).filter(Boolean)})).filter(t=>t.ps.length)}
       if(setup.rand){ps=shuffle(ps);if(teams)teams=shuffle(teams)}
-      LS.set('oche.opts.'+setup.type,setup.o);if(!teams)LS.set('oche.sel',setup.sel);startGame(setup.type,setup.o,ps,teams);break}
+      {const ns=GAMES[setup.type].noSave||[];LS.set('oche.opts.'+setup.type,Object.fromEntries(Object.entries(setup.o).filter(([k])=>!ns.includes(k))))}if(!teams)LS.set('oche.sel',setup.sel);startGame(setup.type,setup.o,ps,teams);break}
     case'hit':{const [n,m,r]=v.split(',');throwDart({n:+n,m:+m,r:r||(+m===1?'out':+m===2?'D':'T')});break}
     case'inm':LS.set('oche.in.'+G.type,v);sumStr='';mul=1;render();break;
     case'mul':mul=+v;render();break;
