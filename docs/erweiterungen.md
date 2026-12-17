@@ -25,6 +25,7 @@ genau einem Spiel in der Statistik zuordnen.
 | `game:start`  | `gameType`, `options`, `players` |
 | `dart`        | `player`, `dart` (`{n, m, r, src}`), `index` (0–2), `msg` · bei X01-Summeneingabe stattdessen `total`, `darts` |
 | `turn`        | `player`, `darts` (die Aufnahme), `next` (wer jetzt dran ist), `round` |
+| `game:resume` | `gameType` (ein anderes laufendes Spiel wurde geöffnet) |
 | `undo`        | `state` |
 | `game:end`    | `gameType`, `winners`, `state` |
 | `match:saved` | `match` (so wie es in der DB landet) |

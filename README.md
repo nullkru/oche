@@ -91,5 +91,6 @@ Passwort vergessen: ein Admin löscht den Benutzer, danach neu registrieren. Spi
 ## Gut zu wissen
 
 - Alle eingeloggten Benutzer sehen und bearbeiten dieselben Spieler und Statistiken.
-- Ein laufendes Spiel liegt auf dem Gerät. Fertige Spiele gehen in die zentrale DB,
+- Es können mehrere Spiele gleichzeitig laufen, sie stehen im Menü unter den Spielmodi.
+  Laufende Spiele liegen auf dem Gerät. Fertige Spiele gehen in die zentrale DB,
   ohne Netz werden sie nachgereicht.

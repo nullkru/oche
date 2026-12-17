@@ -262,9 +262,17 @@ const Oche={
 };
 window.Oche=Oche;
 let view='home', setup=null, G=null, hist=[], confirmQ=null;
-{const s=LS.get('oche.active',null); if(s&&s.G){G=s.G;hist=s.hist||[]}}
-const persist=()=>LS.set('oche.active',G?{G,hist:hist.slice(-60)}:null);
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+// Mehrere laufende Spiele, je mit eigenem Verlauf. G ist das gerade geöffnete.
+let runs=LS.get('oche.games',[]);
+{const s=LS.get('oche.active',null); if(s&&s.G){s.G.id=s.G.id||newId();runs.push(s);LS.set('oche.active',null);LS.set('oche.games',runs)}}
+function persist(){
+  if(G){G.tu=Date.now();const e={G,hist:hist.slice(-60)},i=runs.findIndex(r=>r.G.id===G.id);if(i<0)runs.push(e);else runs[i]=e}
+  LS.set('oche.games',runs);
+}
+function dropRun(id){runs=runs.filter(r=>r.G.id!==id);LS.set('oche.games',runs)}
+function openRun(id){const r=runs.find(x=>x.G.id===id);if(!r)return;G=r.G;hist=r.hist||[];sumStr='';mul=1;view='game';render();Oche.emit('game:resume',{game:G.id,gameType:G.type})}
+function leaveGame(){if(G){persist();G=null;hist=[]}}
 async function addPlayer(name){
   const p={name:name.slice(0,30),color:COLORS[players.length%COLORS.length]}, id=newId();
   if(db){try{await db.doc('players/'+id).set(p)}catch(e){alertBox('Speichern hat nicht geklappt.');return}}
@@ -841,8 +849,9 @@ function render(){
   if(!token){modal.innerHTML='';return authView()}
   if(view==='home'){
     app.innerHTML=`<div class="top"><h1>Oche<i>.</i></h1><button data-a="players">Spieler</button><button data-a="stats">Statistik</button>${meInfo?.admin?'<button data-a="admin">Admin</button>':''}<button class="pick" data-a="profile" title="Mein Profil" aria-label="Mein Profil">${meInfo?av(meInfo):'Profil'}</button><button data-a="logout" title="Eingeloggt als ${esc(me)}">Logout</button></div>
-    ${G?`<div class="box"><div class="row" style="flex-wrap:wrap"><span style="margin-right:auto">Laufendes Spiel: <b>${GAMES[G.type].name}</b> · ${G.ps.map(p=>esc(p.name)).join(', ')}</span><button class="danger" data-a="discard">Verwerfen</button><button class="primary" data-a="resume">Weiterspielen</button></div></div>`:''}
-     <div class="tiles">${TYPES.map(k=>{const g=GAMES[k];return `<button class="tile${k==='x01'?' hot':''}" data-a="setup" data-v="${k}"><span class="k">${g.k}</span><b>${g.name}</b><small>${g.desc}</small></button>`}).join('')}</div>`;
+    <div class="tiles">${TYPES.map(k=>{const g=GAMES[k];return `<button class="tile${k==='x01'?' hot':''}" data-a="setup" data-v="${k}"><span class="k">${g.k}</span><b>${g.name}</b><small>${g.desc}</small></button>`}).join('')}</div>
+    ${runs.length?`<div class="box"><h3>Laufende Spiele (${runs.length})</h3>${[...runs].sort((a,b)=>(b.G.tu||0)-(a.G.tu||0)).map(({G:R})=>{const g=GAMES[R.type],[a]=R.winners?['fertig']:g.info.call(g,R);
+      return `<div class="urow"><span class="who"><b>${g.name}</b> · ${esc(a)}<br><small>${R.ps.map(p=>esc(p.name)).join(', ')}${R.tu?' · '+new Date(R.tu).toLocaleString('de-CH',{weekday:'short',hour:'2-digit',minute:'2-digit'}):''}</small></span><button class="danger" data-a="discard" data-v="${esc(R.id)}">Verwerfen</button><button class="primary" data-a="resume" data-v="${esc(R.id)}">Weiterspielen</button></div>`}).join('')}</div>`:''}`;
   }else if(view==='players'){
     app.innerHTML=`<div class="top"><button data-a="home">← Zurück</button><h2>Spieler</h2></div>
     <div class="box"><form class="row" id="addform"><input type="text" id="newname" placeholder="Name eingeben" maxlength="30" autocomplete="off"><button class="primary">Hinzufügen</button></form>
@@ -917,7 +926,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b||b.disabled)return;
   const v=b.dataset.v;
   switch(b.dataset.a){
-    case'home':view='home';render();break;
+    case'home':leaveGame();view='home';render();break;
     case'authmode':authMode=v;authErr='';pendingCred=null;render();break;
     case'logout':ask('Ausloggen ('+me+')?',()=>{api('logout','POST').catch(()=>{});LS.set('oche.cache',null);players=[];matches=[];setSession(null,'')});break;
     case'players':case'stats':view=b.dataset.a;render();break;
@@ -945,8 +954,8 @@ document.addEventListener('click',e=>{
       savePlayer({...p,name:n,color:editing.color,photo:editing.photo,adj}).then(ok=>{if(ok){editing=null;render()}});break}
     case'reset':{const p=players.find(x=>x.id===statId);ask('Alle Statistiken von '+p.name+' auf 0 setzen? Das lässt sich nicht rückgängig machen.',()=>savePlayer({...p,adj:{},since:Date.now()}).then(ok=>{if(ok){editing=null;render()}}));break}
     case'delmatch':ask('Dieses Spiel löschen? Es verschwindet aus der Statistik aller Mitspieler.',()=>delMatch(v));break;
-    case'resume':view='game';render();break;
-    case'discard':ask('Laufendes Spiel verwerfen?',()=>{G=null;hist=[];persist();render()});break;
+    case'resume':openRun(v);break;
+    case'discard':{const r=runs.find(x=>x.G.id===v);if(r)ask(GAMES[r.G.type].name+' mit '+r.G.ps.map(p=>p.name).join(', ')+' verwerfen?',()=>{dropRun(v);render()});break}
     case'del':{const p=players.find(x=>x.id===v);if(p)ask(p.name+' wirklich löschen?',()=>delPlayer(v));break}
     case'setup':{const g=GAMES[v],saved=LS.get('oche.opts.'+v,{}),o={};g.opts.forEach(([k,,vs,d])=>o[k]=vs.includes(saved[k])?saved[k]:d);
       setup={type:v,o,sel:LS.get('oche.sel',[]).filter(id=>players.some(p=>p.id===id)),rand:false};view='setup';render();break}
@@ -955,7 +964,7 @@ document.addEventListener('click',e=>{
     case'start':{let ps=setup.sel.map(id=>players.find(p=>p.id===id)).filter(Boolean);
       if(document.getElementById('rand').checked)ps=shuffle(ps);
       const go=()=>{LS.set('oche.opts.'+setup.type,setup.o);LS.set('oche.sel',setup.sel);startGame(setup.type,setup.o,ps)};
-      G&&!G.winners?ask('Es läuft noch ein Spiel. Verwerfen und neu starten?',go):go();break}
+      go();break}
     case'hit':{const [n,m]=v.split(',').map(Number);throwDart({n,m,r:m===1?'out':m===2?'D':'T'});break}
     case'xin':x01In=v;sumStr='';LS.set('oche.x01in',v);render();break;
     case'mul':mul=+v;render();break;
@@ -967,8 +976,8 @@ document.addEventListener('click',e=>{
     case'next':nextTurn();break;
     case'undo':undo();break;
     case'rules':alertBox(GAMES[G.type].rules);break;
-    case'rematch':{saveMatch();const ps=[...G.ps.slice(1),G.ps[0]];startGame(G.type,G.o,ps);break}
-    case'finish':saveMatch();G=null;hist=[];persist();view='home';render();break;
+    case'rematch':{saveMatch();dropRun(G.id);const ps=[...G.ps.slice(1),G.ps[0]];startGame(G.type,G.o,ps);break}
+    case'finish':saveMatch();dropRun(G.id);G=null;hist=[];view='home';render();break;
     case'no':confirmQ=null;renderModal();break;
     case'yes':{const f=confirmQ.ok;confirmQ=null;renderModal();f();break}
   }
