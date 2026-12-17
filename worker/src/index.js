@@ -272,13 +272,24 @@ async function route(req, env) {
   const x = path.match(/^\/api\/(players|matches)\/([a-z0-9]{1,40})$/);
   if (x && m === 'PUT') {
     const d = clean(x[1], await body());
+    let upsert = `INSERT INTO ${x[1]} VALUES (?1,?2) ON CONFLICT(id) DO UPDATE SET data=?2`;
+    if (!me.admin) {
+      // Statistik anpassen (Spiele/Siege, auf 0 setzen) und gespeicherte Spiele ändern dürfen nur Admins
+      if (x[1] === 'players') {
+        const old = await env.DB.prepare('SELECT data FROM players WHERE id=?').bind(x[2]).first();
+        const o = old ? JSON.parse(old.data) : {};
+        d.adj = o.adj || {};
+        d.since = +o.since || 0;
+      } else upsert = `INSERT INTO matches VALUES (?1,?2) ON CONFLICT(id) DO NOTHING`;
+    }
     await env.DB.batch([
-      env.DB.prepare(`INSERT INTO ${x[1]} VALUES (?1,?2) ON CONFLICT(id) DO UPDATE SET data=?2`).bind(x[2], JSON.stringify(d)),
+      env.DB.prepare(upsert).bind(x[2], JSON.stringify(d)),
       ...(x[1] === 'players' ? [env.DB.prepare('UPDATE users SET photo=? WHERE player_id=?').bind(d.photo || null, x[2])] : []),
     ]);
     return { ok: true };
   }
   if (x && m === 'DELETE') {
+    adminOnly();
     await env.DB.prepare(`DELETE FROM ${x[1]} WHERE id=?`).bind(x[2]).run();
     return { ok: true };
   }
