@@ -76,7 +76,7 @@ input[type=text],input[type=password]{background:var(--bg);border:1px solid var(
 button.icon{min-height:40px;width:44px;padding:0;display:grid;place-items:center;opacity:.8}
 .pwwrap{position:relative;display:block;width:100%}.pwwrap input{width:100%;padding-right:52px;box-sizing:border-box}
 .pwwrap .eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);min-height:0;width:42px;height:38px;padding:0;border:0;background:none;display:grid;place-items:center;opacity:.7}
-.foot{display:flex;justify-content:center;align-items:center;gap:12px;margin:28px 0 12px;color:var(--mute);font-size:13px;position:relative}.foot .out{position:absolute;right:0;bottom:0}.foot{flex-wrap:wrap}.foot .sync{flex-basis:100%;text-align:center}.foot .vibe{margin-left:-6px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px;background:var(--mute)}.dot.ok{background:var(--accent)}.dot.bad{background:var(--red)}.dot.wait{background:var(--gold)}
+.foot{display:flex;justify-content:center;align-items:center;gap:12px;margin:28px 0 12px;color:var(--mute);font-size:13px;position:relative}.foot .out{position:absolute;right:0;bottom:0}.foot{flex-wrap:wrap}.foot .sync{flex-basis:100%;text-align:center}.foot .vibe{margin-left:-6px}.foot .upd.ok{color:var(--accent)}.foot button.upd{color:var(--ink);background:var(--gold);border-color:var(--gold);opacity:1;margin-left:4px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px;background:var(--mute)}.dot.ok{background:var(--accent)}.dot.bad{background:var(--red)}.dot.wait{background:var(--gold)}
 .steps{margin:0;padding-left:22px}.steps li{margin:6px 0}
 .tablewrap{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
@@ -449,7 +449,8 @@ function syncText(){
   if(!syncOk)return `<span class="dot bad"></span>Offline · letzter Sync ${t}${wait}`;
   return n?`<span class="dot wait"></span>Online${wait}`:`<span class="dot ok"></span>Synchron mit Online-DB · ${t}`;
 }
-function showSync(){document.querySelectorAll('.sync').forEach(e=>e.innerHTML=syncText())}
+function showSync(){document.querySelectorAll('.sync').forEach(e=>e.innerHTML=footStat())}
+function footStat(){const a=syncText(),b=updText();return a?a+b:b.replace(/^ · /,'')}
 addEventListener('offline',()=>{syncOk=false;showSync()});
 async function refresh(){
   if(!token||loading)return; loading=true;
@@ -1129,14 +1130,23 @@ const DOOR='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="
 const EYE='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const EYEOFF='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/></svg>';
 let version='', installEvt=null, helpBack='home';
-fetch('version.json',{cache:'no-cache'}).then(r=>r.json()).then(v=>{version=v.v;document.querySelectorAll('.ver').forEach(e=>e.textContent='Version '+version)}).catch(()=>{});
+// BUILD wird beim Deploy in diese Datei geschrieben = Version des laufenden Codes. version.json = Version auf dem Server.
+const BUILD='__OCHE_BUILD__', DEV=BUILD.startsWith('__');
+let latest='';
+if(!DEV)version=BUILD;
+function checkVersion(){fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(v=>{latest=v.v;if(DEV)version=v.v;
+  document.querySelectorAll('.ver').forEach(e=>e.textContent='Version '+version);showSync()}).catch(()=>{})}
+checkVersion();setInterval(()=>{if(!document.hidden)checkVersion()},300000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()});
+function updText(){if(DEV||!latest)return '';return latest===BUILD?' · <span class="upd ok">✓ App aktuell</span>':` · <button class="small upd" data-a="appupdate">⬆ Update ${esc(latest)} laden</button>`}
+async function appUpdate(){try{const r=await navigator.serviceWorker?.getRegistration();await r?.update()}catch(e){}location.reload()}
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(view==='help')render()});
 addEventListener('appinstalled',()=>{installEvt=null;if(view==='help')render()});
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const isIOS=()=>/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const FACTS=["Das Bullseye hängt 1,73 m über dem Boden, gemessen bis zur Mitte.", "Beim Steeldart sind es 2,37 m von der Vorderseite des Boards bis zur Abwurflinie, dem Oche.", "Woher das Wort «Oche» kommt, ist bis heute nicht geklärt. Ausgesprochen wird es «Ocki».", "Mit drei Darts sind höchstens 180 Punkte möglich: dreimal Triple 20.", "Das höchste Finish mit Double Out ist 170: T20, T20, Bull.", "Ein perfektes Leg 501 braucht 9 Darts, den berühmten Nine-Darter.", "169, 168, 166, 165, 163, 162 und 159 sind «Bogey-Zahlen»: mit Double Out kann man sie nicht in einer Aufnahme auschecken.", "Diese Aufnahmen sind mit drei Darts unmöglich: 163, 166, 169, 172, 173, 175, 176, 178 und 179.", "Das Board hat 82 verschiedene Felder: 20 Zahlen mit je Double, Triple und zwei Single-Feldern, dazu Bull und Single Bull.", "Das innere Bull hat einen Durchmesser von 12,7 mm, das äussere 31,8 mm.", "Ein Steeldart darf höchstens 50 Gramm schwer und 30,5 cm lang sein.", "Gute Boards heissen «Bristle Boards», sind aber nicht aus Borsten, sondern aus gepressten Sisalfasern.", "Die Zahlenfolge auf dem Board wird oft Brian Gamlin (1896) zugeschrieben. Belegt ist das aber nicht.", "Die Zahlen sind so angeordnet, dass neben hohen Zahlen tiefe liegen: Neben der 20 sitzen die 1 und die 5.", "«Madhouse» nennt man Double 1, weil der Rest von 2 schon so manchen in den Wahnsinn getrieben hat.", "«Bed & Breakfast» heissen 26 Punkte mit 20, 5 und 1. Früher kostete eine Übernachtung mit Frühstück 2 Shilling 6 Pence.", "Ein «Robin Hood» ist ein Dart, der im Schaft eines anderen Darts stecken bleibt.", "Phil «The Power» Taylor wurde 16 Mal Weltmeister, so oft wie niemand sonst.", "Der erste Nine-Darter im Fernsehen gelang John Lowe 1984 beim World Matchplay.", "Fallon Sherrock gewann 2019 als erste Frau ein Spiel gegen einen Mann an der PDC-Weltmeisterschaft.", "Luke Littler wurde Anfang 2025 mit 17 Jahren der jüngste PDC-Weltmeister.", "Die Doubles und Triples sind nur 8 mm breit. Ein Triple 20 ist also kleiner als ein Fingernagel."];
 let lastFact=-1;
-function footer(){return `<footer class="foot">${token?`<span class="sync">${syncText()}</span>`:''}<span class="ver">Version ${esc(version||'420.dev')}</span><span class="vibe">· 100% vibe coded</span><button class="small" data-a="help">? Hilfe</button>${token?`<button class="icon out" data-a="logout" title="Logout (${esc(me)})" aria-label="Logout">${DOOR}</button>`:''}</footer>`}
+function footer(){return `<footer class="foot"><span class="sync">${footStat()}</span><span class="ver">Version ${esc(version||'420.dev')}</span><span class="vibe">· 100% vibe coded</span><button class="small" data-a="help">? Hilfe</button>${token?`<button class="icon out" data-a="logout" title="Logout (${esc(me)})" aria-label="Logout">${DOOR}</button>`:''}</footer>`}
 function helpView(){
   const ios=isIOS();
   return `<div class="top"><button data-a="home">← Zurück</button><h2>Hilfe</h2></div>
@@ -1339,6 +1349,7 @@ document.addEventListener('click',e=>{
     case'finish':saveMatch();dropRun(G.id);G=null;hist=[];view='home';render();break;
     case'no':confirmQ=null;renderModal();break;
     case'fact':{let i;do{i=Math.random()*FACTS.length|0}while(i===lastFact&&FACTS.length>1);lastFact=i;alertBox('🎯 Dart-Fakt\n\n'+FACTS[i]);break}
+    case'appupdate':appUpdate();break;
     case'help':view='help';render();scrollTo(0,0);break;
     case'install':if(installEvt){installEvt.prompt();installEvt.userChoice.finally(()=>{installEvt=null;render()})}break;
     case'yes':{if(confirmQ.code&&document.getElementById('cqcode')?.value.trim()!==confirmQ.code){const e=document.getElementById('cqerr');if(e)e.textContent='Falsche Zahl. Nichts wurde geändert.';break}
