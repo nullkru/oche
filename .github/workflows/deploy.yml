@@ -22,6 +22,14 @@ jobs:
           fi
       - if: steps.check.outputs.go == 'true'
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Version 420.X.Y aus der Anzahl Commits (X = Hunderter, Y = Rest)
+      - if: steps.check.outputs.go == 'true'
+        run: |
+          n=$(git rev-list --count HEAD)
+          echo "{\"v\":\"420.$((n/100)).$((n%100))\",\"c\":\"${GITHUB_SHA::7}\"}" > web/version.json
+          cat web/version.json
       - if: steps.check.outputs.go == 'true'
         uses: cloudflare/wrangler-action@v3
         with:

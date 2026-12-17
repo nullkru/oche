@@ -73,6 +73,11 @@ input[type=text],input[type=password]{background:var(--bg);border:1px solid var(
 .row{display:flex;gap:8px;align-items:center}
 .muted{color:var(--mute)}
 .rules{color:var(--mute);font-size:15px}.rules ul{margin:4px 0 0;padding-left:20px}.rules li{margin:3px 0}.modal p{white-space:pre-line}button.small{min-height:0;padding:6px 10px;font-size:13px;opacity:.8}
+button.icon{min-height:40px;width:44px;padding:0;display:grid;place-items:center;opacity:.8}
+.pwwrap{position:relative;display:block;width:100%}.pwwrap input{width:100%;padding-right:52px;box-sizing:border-box}
+.pwwrap .eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);min-height:0;width:42px;height:38px;padding:0;border:0;background:none;display:grid;place-items:center;opacity:.7}
+.foot{display:flex;justify-content:center;align-items:center;gap:12px;margin:28px 0 12px;color:var(--mute);font-size:13px}
+.steps{margin:0;padding-left:22px}.steps li{margin:6px 0}
 .tablewrap{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 th,td{padding:8px 6px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -453,7 +458,7 @@ function authView(){
   <div id="autherr" class="err" role="alert">${esc(authErr)}</div>
   <button class="primary" id="authbtn">${pendingCred||reg?'Konto erstellen':'Einloggen'}</button>
   ${pendingCred?'<button type="button" data-a="authmode" data-v="login">Abbrechen</button>':'<div id="gbtn"></div>'}
-  </form></div>`;
+  </form></div>${footer()}`;
   drawGoogle();
 }
 function boot(){
@@ -528,7 +533,7 @@ function statView(){
 const val=d=>d.n*d.m;
 const lab=d=>d.t!=null?'Σ '+d.t:d.m===0?'Miss':d.n===25?(d.m===2?'Bull':'25'):['','','D','T'][d.m]+d.n;
 const GAMES={
-x01:{name:'X01',k:'301 · 501 · 701',desc:'Von der Startzahl genau auf 0.',
+x01:{name:'X01',k:'301 · 501 · 701',desc:'Classic Darts',
   help:["Startpunkte: 301 ist kurz, 501 der Standard (auch im Profi-Dart), 701 lang.", "Check-in Straight: jeder Treffer zählt sofort. Double: du musst zuerst ein Double treffen, erst ab dann wird abgezogen.", "Check-out Straight: jeder Dart darf auf 0 bringen. Double: der letzte Dart muss ein Double (oder Bull 50) sein. Master: der letzte Dart muss ein Double oder ein Triple sein.", "Bei Double und Master Out ist ein Rest von 1 nicht ausmachbar, darum ist das ein Bust.", "Legs zum Sieg: wer zuerst so viele Legs gewinnt, gewinnt das Spiel. Das nächste Leg beginnt der nächste Spieler."],
   rules:'Jeder Wurf wird abgezogen. Wer zuerst genau 0 erreicht, gewinnt das Leg. Überworfen (oder mit Double Out auf 1) heisst Bust: die Aufnahme zählt nicht.',
   opts:[['start','Startpunkte',[301,501,701],501],['in','Check-in',['Straight','Double'],'Straight'],['out','Check-out',['Straight','Double','Master'],'Double'],['legs','Legs zum Sieg',[1,2,3,5],1]],
@@ -1024,16 +1029,56 @@ function pickPhoto(cb){
     img.onerror=()=>alertBox('Dieses Bild kann der Browser nicht lesen.');img.src=URL.createObjectURL(f)};
   i.click();
 }
+// Version (wird beim Deploy aus der Anzahl Commits gesetzt), Hilfe und App-Installation
+const DOOR='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h8"/><path d="M14 3l5 2v14l-5 2z"/><circle cx="16.5" cy="12" r=".9" fill="currentColor"/></svg>';
+const EYE='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYEOFF='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/></svg>';
+let version='', installEvt=null, helpBack='home';
+fetch('version.json',{cache:'no-cache'}).then(r=>r.json()).then(v=>{version=v.v;document.querySelectorAll('.ver').forEach(e=>e.textContent='Version '+version)}).catch(()=>{});
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(view==='help')render()});
+addEventListener('appinstalled',()=>{installEvt=null;if(view==='help')render()});
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=()=>/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function footer(){return `<footer class="foot"><span class="ver">Version ${esc(version||'420.dev')}</span><button class="small" data-a="help">? Hilfe</button></footer>`}
+function helpView(){
+  const ios=isIOS();
+  return `<div class="top"><button data-a="home">← Zurück</button><h2>Hilfe</h2></div>
+  <div class="box"><h3>Oche als App installieren</h3>
+  ${standalone()?'<p style="margin:0">Oche läuft bereits als App. 🎯</p>'
+   :installEvt?'<p style="margin:0">Ein Tipp genügt, dann liegt Oche wie eine App auf deinem Startbildschirm.</p><button class="primary" data-a="install">App installieren</button>'
+   :ios?'<p style="margin:0">Auf dem iPhone und iPad geht das nur über Safari, ein Knopf ist dort technisch nicht möglich. Folge der Anleitung unten.</p>'
+   :'<p style="margin:0">Dein Browser bietet hier keinen Installations-Knopf an. Folge der Anleitung unten.</p>'}</div>
+  <div class="two"><div class="box"><h3>iPhone / iPad</h3><ol class="steps">
+    <li>Öffne <b>${esc(location.host)}</b> in <b>Safari</b>.</li>
+    <li>Tippe unten (iPad: oben) auf das <b>Teilen-Symbol</b> (Quadrat mit Pfeil nach oben).</li>
+    <li>Scrolle und wähle <b>«Zum Home-Bildschirm»</b>.</li>
+    <li>Tippe oben rechts auf <b>«Hinzufügen»</b>. Oche erscheint als Icon auf dem Home-Bildschirm.</li></ol></div>
+  <div class="box"><h3>Android</h3><ol class="steps">
+    <li>Öffne <b>${esc(location.host)}</b> in <b>Chrome</b>.</li>
+    <li>Tippe auf <b>«App installieren»</b>, wenn Chrome das unten anbietet, oder oben auf diese Seite den Knopf <b>«App installieren»</b>.</li>
+    <li>Sonst: oben rechts auf <b>⋮</b> tippen und <b>«App installieren»</b> bzw. <b>«Zum Startbildschirm hinzufügen»</b> wählen.</li>
+    <li>Bestätigen. Oche erscheint bei deinen Apps und auf dem Startbildschirm.</li></ol></div></div>
+  <div class="box"><h3>Gut zu wissen</h3><ul class="steps"><li>Als App startet Oche ohne Browserleiste im Vollbild.</li><li>Neue Versionen kommen automatisch, du musst nichts neu installieren.</li><li>Laufende Spiele sind pro Gerät gespeichert.</li></ul></div>
+  ${footer()}`;
+}
+// Passwortfelder: Auge zum Ein- und Ausblenden
+function pwEyes(root){root.querySelectorAll('input[type=password]:not([data-eye])').forEach(i=>{i.dataset.eye='1';
+  const w=document.createElement('span');w.className='pwwrap';i.replaceWith(w);w.appendChild(i);
+  const b=document.createElement('button');b.type='button';b.className='eye';b.setAttribute('aria-label','Passwort anzeigen');b.innerHTML=EYE;w.appendChild(b)})}
+new MutationObserver(()=>pwEyes(document.body)).observe(document.documentElement,{childList:true,subtree:true});
+document.addEventListener('click',e=>{const b=e.target.closest('.pwwrap .eye');if(!b)return;e.preventDefault();e.stopPropagation();
+  const i=b.parentNode.querySelector('input'),show=i.type==='password';i.type=show?'text':'password';b.innerHTML=show?EYEOFF:EYE;b.setAttribute('aria-label',show?'Passwort verbergen':'Passwort anzeigen');i.focus()},true);
 function render(){
   app.classList.toggle('playing',!!token&&view==='game');
-  if(!token){modal.innerHTML='';return authView()}
+  if(!token&&view!=='help'){modal.innerHTML='';return authView()}
+  if(view==='help'){app.innerHTML=helpView();return}
   if(view==='home'){
-    app.innerHTML=`<div class="top"><h1>${LOGO}</h1><button data-a="players">Spieler</button><button data-a="stats">Statistik</button>${meInfo?.admin?'<button data-a="admin">Admin</button>':''}<button class="pick" data-a="profile" title="Mein Profil" aria-label="Mein Profil">${meInfo?av(meInfo):'Profil'}</button><button class="small" data-a="logout" title="Eingeloggt als ${esc(me)}">Logout</button></div>
+    app.innerHTML=`<div class="top"><h1>${LOGO}</h1><button data-a="players">Spieler</button><button data-a="stats">Statistik</button>${meInfo?.admin?'<button data-a="admin">Admin</button>':''}<button class="pick" data-a="profile" title="Mein Profil" aria-label="Mein Profil">${meInfo?av(meInfo):'Profil'}</button><button class="icon" data-a="logout" title="Logout (${esc(me)})" aria-label="Logout">${DOOR}</button></div>
     <div class="tiles">${TYPES.map(k=>{const g=GAMES[k];return `<button class="tile${k==='x01'?' hot':''}" data-a="setup" data-v="${k}"><span class="k">${g.k}</span><b>${g.name}</b><small>${g.desc}</small></button>`}).join('')}</div>
     <h3 class="sect">Training</h3>
     <div class="tiles">${TRAIN.map(k=>{const g=GAMES[k];return `<button class="tile train" data-a="setup" data-v="${k}"><span class="k">${g.k}</span><b>${g.name}</b><small>${g.desc}</small></button>`}).join('')}</div>
     ${runs.length?`<h3 class="sect">Laufende Spiele (${runs.length})</h3><div class="box">${[...runs].sort((a,b)=>(b.G.tu||0)-(a.G.tu||0)).map(({G:R})=>{const g=GAMES[R.type],[a]=R.winners?['fertig']:g.info.call(g,R);
-      return `<div class="urow"><span class="who"><b>${g.name}</b> · ${esc(a)}<br><small>${R.ps.map(p=>esc(p.name)).join(', ')}${R.tu?' · '+new Date(R.tu).toLocaleString('de-CH',{weekday:'short',hour:'2-digit',minute:'2-digit'}):''}</small></span><button class="danger" data-a="discard" data-v="${esc(R.id)}">Verwerfen</button><button class="primary" data-a="resume" data-v="${esc(R.id)}">Weiterspielen</button></div>`}).join('')}</div>`:''}`;
+      return `<div class="urow"><span class="who"><b>${g.name}</b> · ${esc(a)}<br><small>${R.ps.map(p=>esc(p.name)).join(', ')}${R.tu?' · '+new Date(R.tu).toLocaleString('de-CH',{weekday:'short',hour:'2-digit',minute:'2-digit'}):''}</small></span><button class="danger" data-a="discard" data-v="${esc(R.id)}">Verwerfen</button><button class="primary" data-a="resume" data-v="${esc(R.id)}">Weiterspielen</button></div>`}).join('')}</div>`:''}${footer()}`;
   }else if(view==='players'){
     app.innerHTML=`<div class="top"><button data-a="home">← Zurück</button><h2>Spieler</h2></div>
     <div class="box"><form class="row" id="addform"><input type="text" id="newname" placeholder="Name eingeben" maxlength="30" autocomplete="off"><button class="primary">Hinzufügen</button></form>
@@ -1195,6 +1240,8 @@ document.addEventListener('click',e=>{
     case'rematch':{saveMatch();dropRun(G.id);const ps=[...G.ps.slice(1),G.ps[0]];startGame(G.type,G.o,ps,ps[0].team?ps.map(p=>({name:p.name,ps:p.mem})):null);break}
     case'finish':saveMatch();dropRun(G.id);G=null;hist=[];view='home';render();break;
     case'no':confirmQ=null;renderModal();break;
+    case'help':view='help';render();scrollTo(0,0);break;
+    case'install':if(installEvt){installEvt.prompt();installEvt.userChoice.finally(()=>{installEvt=null;render()})}break;
     case'yes':{if(confirmQ.code&&document.getElementById('cqcode')?.value.trim()!==confirmQ.code){const e=document.getElementById('cqerr');if(e)e.textContent='Falsche Zahl. Nichts wurde geändert.';break}
       const f=confirmQ.ok;confirmQ=null;renderModal();f();break}
   }
