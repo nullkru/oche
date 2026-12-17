@@ -1,0 +1,163 @@
+// Oche API: Cloudflare Worker + D1
+const SESSION_DAYS = 90;
+const enc = new TextEncoder();
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+const rand = n => hex(crypto.getRandomValues(new Uint8Array(n)));
+const sha = async s => hex(await crypto.subtle.digest('SHA-256', enc.encode(s)));
+async function hmac(key, msg) {
+  const k = await crypto.subtle.importKey('raw', enc.encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return hex(await crypto.subtle.sign('HMAC', k, enc.encode(msg)));
+}
+function same(a, b) {
+  if (a.length !== b.length) return false;
+  let r = 0;
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+class Err extends Error { constructor(status, code, msg) { super(msg); this.status = status; this.code = code; } }
+
+const ip = req => req.headers.get('CF-Connecting-IP') || 'local';
+async function guard(req, env) {
+  const r = await env.DB.prepare('SELECT COUNT(*) n FROM fails WHERE ip=? AND t>?').bind(ip(req), Date.now() - 900e3).first();
+  if (r.n >= 15) throw new Err(429, 'slow_down', 'Zu viele Versuche. Probier es in 15 Minuten nochmal.');
+}
+async function fail(req, env, status, code, msg) {
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM fails WHERE t<?').bind(Date.now() - 900e3),
+    env.DB.prepare('INSERT INTO fails VALUES (?,?)').bind(ip(req), Date.now()),
+  ]);
+  throw new Err(status, code, msg);
+}
+async function checkInvite(req, env, code) {
+  if (!env.INVITE_CODE) throw new Err(500, 'config', 'INVITE_CODE ist nicht gesetzt.');
+  if (!code) throw new Err(403, 'invite_required', 'Einladungscode fehlt.');
+  if (!same(await sha(String(code)), await sha(env.INVITE_CODE)))
+    await fail(req, env, 403, 'invite_wrong', 'Einladungscode ist falsch.');
+}
+async function session(env, user) {
+  const token = rand(32);
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM sessions WHERE expires<?').bind(Date.now()),
+    env.DB.prepare('INSERT INTO sessions VALUES (?,?,?)').bind(await sha(token), user.id, Date.now() + SESSION_DAYS * 864e5),
+  ]);
+  return { token, name: user.name };
+}
+
+const b64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function verifyGoogle(env, jwt) {
+  const bad = () => new Err(401, 'google', 'Google-Login ungültig.');
+  if (!env.GOOGLE_CLIENT_ID) throw bad();
+  let h, p, parts;
+  try {
+    parts = String(jwt).split('.');
+    h = JSON.parse(new TextDecoder().decode(b64(parts[0])));
+    p = JSON.parse(new TextDecoder().decode(b64(parts[1])));
+  } catch { throw bad(); }
+  const res = await fetch(env.GOOGLE_JWKS_URL || 'https://www.googleapis.com/oauth2/v3/certs', { cf: { cacheTtl: 3600 } });
+  const jwk = (await res.json()).keys.find(k => k.kid === h.kid);
+  if (!jwk || h.alg !== 'RS256') throw bad();
+  const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+  const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64(parts[2]), enc.encode(parts[0] + '.' + parts[1]));
+  if (!ok || p.aud !== env.GOOGLE_CLIENT_ID || !['accounts.google.com', 'https://accounts.google.com'].includes(p.iss)
+      || !(p.exp * 1000 > Date.now()) || !p.sub) throw bad();
+  return p;
+}
+
+function clean(table, d) {
+  const bad = () => new Err(400, 'invalid', 'Ungültige Daten.');
+  if (!d || typeof d !== 'object' || JSON.stringify(d).length > 8000) throw bad();
+  if (table === 'players') {
+    if (typeof d.name !== 'string' || !d.name.trim() || d.name.length > 30) throw bad();
+    return { name: d.name, color: String(d.color || ''), adj: d.adj || {}, since: +d.since || 0 };
+  }
+  if (typeof d.game !== 'string' || !Array.isArray(d.ps) || !Array.isArray(d.win) || !(+d.t > 0)) throw bad();
+  return { t: +d.t, game: d.game, ps: d.ps.map(String), win: d.win.map(String), st: d.st || {} };
+}
+
+async function route(req, env) {
+  const path = new URL(req.url).pathname, m = req.method;
+  const body = async () => { try { return await req.json(); } catch { throw new Err(400, 'invalid', 'Ungültige Daten.'); } };
+
+  if (path === '/api/config' && m === 'GET') return { googleClientId: env.GOOGLE_CLIENT_ID || '' };
+
+  if ((path === '/api/register' || path === '/api/login') && m === 'POST') {
+    if (!env.PEPPER) throw new Err(500, 'config', 'PEPPER ist nicht gesetzt.');
+    await guard(req, env);
+    const b = await body();
+    const name = String(b.name || '').trim(), key = String(b.key || '');
+    if (!/^[\p{L}\p{N} ._-]{2,30}$/u.test(name) || !/^[0-9a-f]{64}$/.test(key))
+      throw new Err(400, 'invalid', 'Name: 2 bis 30 Zeichen (Buchstaben, Zahlen, . _ -).');
+    const login = 'pw:' + name.normalize('NFC').toLowerCase();
+    const u = await env.DB.prepare('SELECT * FROM users WHERE login=?').bind(login).first();
+    if (path === '/api/register') {
+      await checkInvite(req, env, b.invite);
+      if (u) throw new Err(409, 'taken', 'Diesen Namen gibt es schon.');
+      const user = { id: rand(12), name }, salt = rand(16);
+      await env.DB.prepare('INSERT INTO users VALUES (?,?,?,?,?,?)')
+        .bind(user.id, login, name, salt, await hmac(env.PEPPER, salt + key), Date.now()).run();
+      return session(env, user);
+    }
+    if (!u || !same(u.hash, await hmac(env.PEPPER, u.salt + key)))
+      await fail(req, env, 401, 'wrong', 'Name oder Passwort ist falsch.');
+    return session(env, u);
+  }
+
+  if (path === '/api/google' && m === 'POST') {
+    await guard(req, env);
+    const b = await body();
+    const p = await verifyGoogle(env, b.credential);
+    const login = 'google:' + p.sub;
+    let u = await env.DB.prepare('SELECT * FROM users WHERE login=?').bind(login).first();
+    if (!u) {
+      await checkInvite(req, env, b.invite);
+      u = { id: rand(12), name: String(p.given_name || p.name || 'Spieler').slice(0, 30) };
+      await env.DB.prepare('INSERT INTO users (id,login,name,created) VALUES (?,?,?,?)').bind(u.id, login, u.name, Date.now()).run();
+    }
+    return session(env, u);
+  }
+
+  // ab hier nur eingeloggt
+  const token = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
+  const h = await sha(token);
+  const s = token && await env.DB.prepare('SELECT 1 FROM sessions WHERE token=? AND expires>?').bind(h, Date.now()).first();
+  if (!s) throw new Err(401, 'auth', 'Bitte neu einloggen.');
+
+  if (path === '/api/logout' && m === 'POST') {
+    await env.DB.prepare('DELETE FROM sessions WHERE token=?').bind(h).run();
+    return { ok: true };
+  }
+  if (path === '/api/data' && m === 'GET') {
+    const read = async t => (await env.DB.prepare(`SELECT id, data FROM ${t}`).all()).results.map(r => ({ id: r.id, data: JSON.parse(r.data) }));
+    return { players: await read('players'), matches: await read('matches') };
+  }
+  const x = path.match(/^\/api\/(players|matches)\/([a-z0-9]{1,40})$/);
+  if (x && m === 'PUT') {
+    await env.DB.prepare(`INSERT INTO ${x[1]} VALUES (?1,?2) ON CONFLICT(id) DO UPDATE SET data=?2`).bind(x[2], JSON.stringify(clean(x[1], await body()))).run();
+    return { ok: true };
+  }
+  if (x && m === 'DELETE') {
+    await env.DB.prepare(`DELETE FROM ${x[1]} WHERE id=?`).bind(x[2]).run();
+    return { ok: true };
+  }
+  throw new Err(404, 'not_found', 'Nicht gefunden.');
+}
+
+export default {
+  async fetch(req, env) {
+    const cors = {
+      'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN,
+      'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
+      'Access-Control-Allow-Headers': 'Authorization,Content-Type',
+      'Access-Control-Max-Age': '86400',
+      'Cache-Control': 'no-store',
+    };
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    try {
+      return Response.json(await route(req, env), { headers: cors });
+    } catch (e) {
+      if (e instanceof Err) return Response.json({ error: e.code, message: e.message }, { status: e.status, headers: cors });
+      console.error(e);
+      return Response.json({ error: 'server', message: 'Serverfehler.' }, { status: 500, headers: cors });
+    }
+  },
+};

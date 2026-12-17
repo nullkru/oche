@@ -1,0 +1,14 @@
+name = "oche-api"
+main = "src/index.js"
+compatibility_date = "2026-06-01"
+
+[vars]
+# Adresse deiner GitHub-Pages-Seite, ohne Pfad und ohne / am Schluss
+ALLOWED_ORIGIN = "https://DEIN-GITHUB-NAME.github.io"
+# Leer lassen = kein Google-Button
+GOOGLE_CLIENT_ID = ""
+
+[[d1_databases]]
+binding = "DB"
+database_name = "oche"
+database_id = "HIER-DIE-ID-AUS-d1-create"
