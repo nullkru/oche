@@ -165,6 +165,7 @@ button.undo:disabled svg{color:inherit}
 .shine small{color:var(--gold);font-size:14px;line-height:1.3}
 .sumtable td.top1{background:rgba(242,184,64,.16);color:var(--gold);font-weight:600}
 .sumtable td,.sumtable th{padding:6px}
+.dur{margin:0;text-align:center;color:var(--mute);font-size:17px}.dur b{color:var(--gold);font:700 22px var(--disp)}
 .winbtns{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px;position:sticky;bottom:-18px;background:var(--panel);padding:10px 0}
 .winbtns button{padding:6px}
 .win h2{font-size:48px!important;text-transform:uppercase;color:var(--gold)}
@@ -438,12 +439,12 @@ async function saveMatch(){
   const id=G.id||newId();
   if(G.ps.some(p=>p.team)){
     // Team-Spiel: Statistik pro Spieler. Bestwerte nur, wo sie zu einem einzelnen Spieler gehören (Schnitt)
-    const m={t:Date.now(),game:G.type,...(varOf(G.type,G.o)?{v:varOf(G.type,G.o)}:{}),ps:G.ps.flatMap(p=>p.mem.map(x=>x.id)),win:G.winners.flatMap(i=>G.ps[i].mem.map(x=>x.id)),st:{},teams:G.ps.map(p=>({n:p.name,ps:p.mem.map(x=>x.id)}))};
+    const m={t:Date.now(),...(gDur(G)?{dur:Math.round(gDur(G)/1000)}:{}),game:G.type,...(varOf(G.type,G.o)?{v:varOf(G.type,G.o)}:{}),ps:G.ps.flatMap(p=>p.mem.map(x=>x.id)),win:G.winners.flatMap(i=>G.ps[i].mem.map(x=>x.id)),st:{},teams:G.ps.map(p=>({n:p.name,ps:p.mem.map(x=>x.id)}))};
     G.ps.forEach(p=>p.mem.forEach(x=>{if((G.type==='x01'||G.type==='sc')&&x.nd)m.st[x.id]={k:G.type==='x01'?'avg':'sc',v:+(x.sc/x.nd*3).toFixed(1)}}));
     if(db){try{await db.doc('matches/'+id).set(m)}catch(e){}}else{matches.push({id,...m});LS.set('oche.matches',matches)}
     Oche.emit('match:saved',{game:id,match:m});return;
   }
-  const m={t:Date.now(),game:G.type,...(varOf(G.type,G.o)?{v:varOf(G.type,G.o)}:{}),ps:G.ps.map(p=>p.id),win:G.winners.map(i=>G.ps[i].id),st:{}};
+  const m={t:Date.now(),...(gDur(G)?{dur:Math.round(gDur(G)/1000)}:{}),game:G.type,...(varOf(G.type,G.o)?{v:varOf(G.type,G.o)}:{}),ps:G.ps.map(p=>p.id),win:G.winners.map(i=>G.ps[i].id),st:{}};
   G.ps.forEach((p,pi)=>{let v=null,k='';
     let more=null;const won=G.winners.includes(pi);
     if(G.type==='x01'){if(p.nd){v=+(p.pts/p.nd*3).toFixed(1);k='avg';more={};if(p.bl)more['leg'+G.o.start]=p.bl;if(p.bc)more.co=p.bc;if(p.x?.best)more.ht=p.x.best}}
@@ -1011,7 +1012,7 @@ const curMem=p=>p&&p.team?p.mem[p.mi%p.mem.length]:null;
 function startGame(type,o,ps,teams=null){
   const sides=teams?teams.map((t,i)=>({id:'team'+i,name:String(t.name||'Team '+(i+1)).slice(0,30),color:COLORS[(i+4)%COLORS.length],team:1,mi:0,mem:t.ps.map(p=>({id:p.id,name:p.name,color:p.color}))}))
     :ps.map(p=>({id:p.id,name:p.name,color:p.color}));
-  G={id:newId(),type,o:clone(o),ps:sides,cur:0,round:1,darts:[],over:false,msg:'',bad:false,winners:null,legEnd:false,hs:7};
+  G={id:newId(),type,o:clone(o),ps:sides,cur:0,round:1,darts:[],over:false,msg:'',bad:false,winners:null,legEnd:false,hs:7,t0:Date.now()};
   GAMES[type].init(G);G.ts=clone(G.ps[0]);hist=[];view='game';persist();render();
   Oche.emit('game:start',{game:G.id,gameType:type,options:clone(G.o),players:clone(G.ps)});
 }
@@ -1047,7 +1048,7 @@ function throwDart(d){
   endCheck();if(!inMiss)autoNext();
 }
 // Ereignis "Spiel vorbei" genau einmal pro Sieg melden
-function endCheck(){if(G?.winners&&!G.ended){G.ended=true;persist();Oche.emit('game:end',{game:G.id,gameType:G.type,winners:G.winners.map(i=>G.ps[i].id),state:clone(G)})}}
+function endCheck(){if(G?.winners&&!G.ended){G.ended=true;G.t1=Date.now();persist();Oche.emit('game:end',{game:G.id,gameType:G.type,winners:G.winners.map(i=>G.ps[i].id),state:clone(G)})}}
 // «Daneben»: restliche Darts der Aufnahme als Fehlwürfe zählen und weitergeben (ein Schritt zum Rückgängigmachen)
 let inMiss=false;
 function missRest(){
@@ -1321,6 +1322,9 @@ function track(d,total){
   if(G.type==='x01'){if(!G.bad)x.best=Math.max(x.best,total??G.ts.s-p.s)}
   else x.best=Math.max(x.best,sum(G.darts.map(val)));
 }
+// Spieldauer in ms (alte Spiele ohne t0: Startzeit steckt in der Spiel-Id)
+const gDur=G=>{const a=G.t0||parseInt(G.id.slice(0,-5),36),b=G.t1||G.tu||Date.now();return a&&b>a?b-a:null};
+const fDur=ms=>{const m=Math.round(ms/60000);return m<1?'unter 1 Min':m<60?m+' Min':Math.floor(m/60)+' Std '+String(m%60).padStart(2,'0')+' Min'};
 function summary(){
   const t=G.type,P=G.ps,f=v=>v==null?'–':Number.isInteger(v)?String(v):v.toFixed(1);
   const rows=[],add=(l,get,dir)=>rows.push({l,dir,v:P.map(get)});
@@ -1342,6 +1346,7 @@ function summary(){
   if(t==='fb')add('Tore',p=>p.s,1);
   if(t==='jdc'){add('Punkte',p=>p.s,1)}
   add('Ø Punkte / 3 Darts',p=>per(t==='x01'?p.pts:p.tp||0,p),1);
+  if(!NOMPR.includes(t)&&t!=='cricket')add('MPR',p=>per(p.mk||0,p),1);
   add('Beste Aufnahme',p=>X(p).best||0,1);
   add('Triples',p=>X(p).T||0,1);add('Doubles',p=>X(p).D||0,1);add('Daneben',p=>X(p).miss||0,-1);
   add('Darts',p=>p.nd||0,0);
@@ -1351,7 +1356,8 @@ function summary(){
     return `<tr><td>${r.l}</td>${r.v.map((v,i)=>{const hi=b!==null&&v===b;if(hi)stars[i].push(r.l);return `<td class="${hi?'top1':''}">${hi?'★ ':''}${f(v)}</td>`}).join('')}</tr>`}).join('');
   const cards=P.length>1?`<div class="shine">${P.map((p,i)=>`<div style="--c:${col(p.color)}">${av(p)}<b>${esc(p.name)}${G.winners.includes(i)?CROWN:''}</b><small>${stars[i].length?'Brillierte bei: '+stars[i].join(', '):'War auch dabei.'}</small></div>`).join('')}</div>`:'';
   const mem=P.some(p=>p.team)?`<div class="tablewrap sumtable"><table><tr><th>Spieler</th><th>Team</th><th>Darts</th><th>Ø / 3 Darts</th></tr>${P.flatMap(p=>p.mem.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(p.name)}</td><td>${x.nd||0}</td><td>${x.nd?(x.sc/x.nd*3).toFixed(1):'–'}</td></tr>`)).join('')}</table></div>`:'';
-  return cards+`<div class="tablewrap sumtable"><table><tr><th></th>${P.map(p=>`<th>${esc(p.name)}</th>`).join('')}</tr>${body}</table></div>`+mem;
+  const d=gDur(G),dur=d?`<p class="dur">⏱ Spieldauer: <b>${fDur(d)}</b></p>`:'';
+  return dur+cards+`<div class="tablewrap sumtable"><table><tr><th></th>${P.map(p=>`<th>${esc(p.name)}</th>`).join('')}</tr>${body}</table></div>`+mem;
 }
 
 /* ---------- views ---------- */
