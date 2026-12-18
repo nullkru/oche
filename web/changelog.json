@@ -1,4 +1,5 @@
 [
+{"d": "2026-12-18", "t": "Helle Themes besser lesbar", "x": ["Party und Weiss: Die Single-Tasten bei den grossen Tasten haben jetzt dunkle, gut lesbare Zahlen."]},
 {"d": "2026-12-18", "t": "Spieler vergleichen", "x": ["In der Statistik gibt es neu «Vergleichen»: bis zu 3 Spieler nebeneinander mit Übersicht, direkten Duellen, Werten pro Spiel und allen Bestwerten. Der beste Wert jeder Zeile ist grün.", "«Anpassen» in der Statistik sehen nur noch Admins."]},
 {"d": "2026-12-18", "t": "Mehr Jubel, mehr Sprüche", "x": ["Gute Würfe werden abwechslungsreich gefeiert: Konfetti, Feuerwerk, Blasen, Emoji-Regen oder Schockwelle, dazu wechselnde Texte.", "Viel mehr Sprüche bei Fehlwürfen, teils unter der Gürtellinie. Ein Spruch kommt erst wieder, wenn alle anderen dran waren."]},
 {"d": "2026-12-18", "t": "Jedes Spiel wird komplett aufgezeichnet", "x": ["Ab jetzt wird bei jedem Spiel jeder Wurf mit Zeitpunkt gespeichert, auch Korrekturen mit Zurück. Damit können die Statistiken später noch feiner werden.", "Spieldauer, Variante und die Detailwerte für die Nerd-Statistik werden jetzt auch auf dem Server gespeichert (vorher nur auf dem Gerät)."]},

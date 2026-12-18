@@ -35,7 +35,8 @@ if(location.protocol==='http:'&&!/^(localhost|127\.0\.0\.1)$/.test(location.host
 :root[data-theme=wald] body{background-image:repeating-linear-gradient(92deg,rgba(255,220,170,.025) 0 2px,transparent 2px 9px,rgba(0,0,0,.05) 9px 11px,transparent 11px 23px)}
 /* Weiss: wirklich hell */
 :root[data-theme=weiss]{color-scheme:light;--bg:#f3f2ee;--panel:#ffffff;--panel2:#e8e7e1;--line:#cfccc2;--fg:#1c201e;--mute:#5d6660;--accent:#178a50;--gold:#a26f05;--red:#c4372f;--ink:#ffffff}
-:is([data-theme=weiss],[data-theme=party]) .prow .m1,:is([data-theme=weiss],[data-theme=party]) .muls .m1{color:var(--fg)}
+:is([data-theme=weiss],[data-theme=party]) :is(.prow,.muls,.big1) .m1{color:var(--fg)}
+:is([data-theme=weiss],[data-theme=party]) :is(.prow,.big1) .m1 small{color:var(--mute);opacity:1}
 :is([data-theme=weiss],[data-theme=party]) .cheer span{color:#fff}
 :root[data-theme=weiss] .tile.hot{background:linear-gradient(140deg,#d3efdf,var(--panel))}:root[data-theme=weiss] .tile.train{background:linear-gradient(140deg,#f5ead0,var(--panel))}
 :root[data-theme=garage] .tile.hot{background:linear-gradient(140deg,#4a3a10,var(--panel))}
