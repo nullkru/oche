@@ -189,7 +189,9 @@ button.undo:disabled svg{color:inherit}
 .prbox{border:1px solid var(--gold);border-radius:14px;padding:10px 14px;display:flex;flex-direction:column;gap:4px;background:rgba(242,184,64,.08)}.prbox>b{color:var(--gold);font:700 20px var(--disp);letter-spacing:.04em}.prbox span{font-weight:600}.prbox small{color:var(--mute)}
 .nerd{border:1px solid var(--line);border-radius:12px;padding:8px 12px}.nerd summary{cursor:pointer;font-size:18px;list-style:none}.nerd summary::-webkit-details-marker{display:none}.nerd summary::before{content:'▸ ';color:var(--accent)}.nerd[open] summary::before{content:'▾ '}
 .ngrp h4{margin:12px 0 4px;font:700 16px var(--disp);letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}.ngrp td{text-align:left;white-space:normal}.ngrp td:first-child{color:var(--mute);width:42%}
-.spark{vertical-align:middle;margin-left:6px}.bygame .spark{width:60px;height:20px;margin-left:2px}.bygame td,.bygame th{padding:6px 5px}.up{color:var(--accent);font-weight:700}.down{color:var(--red);font-weight:700}
+.spark{vertical-align:middle;margin-left:6px}
+.trendbtn{min-height:0;padding:2px 8px;display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);margin-top:4px}.trendbtn span{white-space:nowrap}
+.trendbox{width:min(720px,96vw)}.trendsvg{width:100%;height:auto}.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute)}.legend i{display:inline-block;width:12px;height:4px;border-radius:2px;margin-right:5px;vertical-align:middle}.bygame .spark{width:60px;height:20px;margin-left:2px}.bygame td,.bygame th{padding:6px 5px}.up{color:var(--accent);font-weight:700}.down{color:var(--red);font-weight:700}
 .dur{margin:0;text-align:center;color:var(--mute);font-size:17px}.dur b{color:var(--gold);font:700 22px var(--disp)}
 .winbtns{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px;position:sticky;bottom:-18px;background:var(--panel);padding:10px 0}
 .winbtns button{padding:6px}
@@ -733,7 +735,24 @@ function gameRow(p,S,t){const l=S.ms.filter(m=>t==null||m.game===t),D=l.map(m=>m
       if(vals.length>=6){const av=vals.reduce((a,b)=>a+b,0)/vals.length,l5=vals.slice(-5).reduce((a,b)=>a+b,0)/5;if(Math.abs(l5-av)>1e-9)out.tr=(low?l5<av:l5>av)?'<span class="up">↑</span>':'<span class="down">↓</span>'}
       out.tr+=spark(vals.slice(-15),low)}}
   return out}
-function nerdStats(p,S){
+let trendData=[];
+// Grosser Verlauf über die ganze Zeit: Punkte, gleitender Schnitt (5), Trendlinie (lineare Regression)
+function trendChart(d){const P=d.pts,W=640,H=260,L=44,B=28,T=14,Rr=12,t0=P[0].t,t1=P[P.length-1].t||t0+1,vs=P.map(x=>x.v),mn=Math.min(...vs),mx=Math.max(...vs),r=(mx-mn)||1;
+  const X=t=>L+(t1>t0?(t-t0)/(t1-t0):0.5)*(W-L-Rr),Y=v=>T+(1-(v-mn)/r)*(H-T-B);
+  const ma=P.map((x,i)=>{const a=P.slice(Math.max(0,i-4),i+1);return a.reduce((s,y)=>s+y.v,0)/a.length});
+  const n=P.length,xs=P.map(x=>(x.t-t0)/864e5),mxs=xs.reduce((a,b)=>a+b,0)/n,mys=vs.reduce((a,b)=>a+b,0)/n,sxx=xs.reduce((a,x)=>a+(x-mxs)**2,0),slope=sxx?xs.reduce((a,x,i)=>a+(x-mxs)*(vs[i]-mys),0)/sxx:0;
+  const yAt=x=>mys+slope*(x-mxs),dt=(t1-t0)/864e5;
+  const ticks=[mn,(mn+mx)/2,mx].map(v=>`<line x1="${L}" x2="${W-Rr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-dasharray="3 4"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${+v.toFixed(1)}</text>`).join('');
+  const dl=t=>new Date(t).toLocaleDateString('de-CH',{day:'numeric',month:'numeric',year:'2-digit'});
+  const better=d.low?slope<0:slope>0,per=Math.abs(slope*30);
+  return `<svg viewBox="0 0 ${W} ${H}" class="trendsvg" role="img" aria-label="Verlauf">${ticks}
+    <text x="${L}" y="${H-8}" font-size="11" fill="var(--mute)">${dl(t0)}</text><text x="${W-Rr}" y="${H-8}" font-size="11" fill="var(--mute)" text-anchor="end">${dl(t1)}</text>
+    ${dt>0?`<line x1="${X(t0)}" y1="${Y(yAt(0))}" x2="${X(t1)}" y2="${Y(yAt(dt))}" stroke="var(--gold)" stroke-width="2" stroke-dasharray="6 5"/>`:''}
+    <polyline points="${P.map((x,i)=>X(x.t)+','+Y(ma[i])).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+    ${P.map(x=>`<circle cx="${X(x.t)}" cy="${Y(x.v)}" r="3.5" fill="var(--fg)" opacity=".75"><title>${dl(x.t)}: ${x.v}</title></circle>`).join('')}</svg>
+    <div class="legend"><span><i style="background:var(--fg)"></i>einzelne Spiele</span><span><i style="background:var(--accent)"></i>Schnitt der letzten 5</span><span><i style="background:var(--gold)"></i>Trendlinie</span></div>
+    <p style="margin:0">${n} Spiele seit ${dl(t0)}. Erstes Spiel <b>${P[0].v}</b>, letztes <b>${P[n-1].v}</b>, Ø <b>${mys.toFixed(1)}</b>.${dt>=1?` Trend: <b class="${better?'up':'down'}">${better?'besser':'schlechter'}</b> um etwa ${per.toFixed(1)} pro 30 Tage.`:''}${d.low?' (Hier ist weniger besser.)':''}</p>`}
+function nerdStats(p,S){trendData=[];
   const f=v=>v==null||isNaN(v)?'–':Number.isInteger(v)?String(v):v.toFixed(1),avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
   const types=[...TYPES,...TRAIN].filter(t=>S.ms.some(m=>m.game===t));
   if(!types.length)return '';
@@ -741,14 +760,15 @@ function nerdStats(p,S){
   ${types.map(t=>{const all=S.ms.filter(m=>m.game===t),groups={};all.forEach(m=>(groups[mGroup(m,p.id)]||(groups[mGroup(m,p.id)]=[])).push(m));
     return `<details class="nerd"><summary><b>${GAMES[t].name}</b> <small class="muted">${all.length} Spiele</small></summary>${Object.entries(groups).sort((a,b)=>b[1].length-a[1].length).map(([g,l])=>{
       const chron=[...l].sort((a,b)=>a.t-b.t),w=l.filter(m=>m.win?.includes(p.id)).length,X=chron.map(m=>m.st?.[p.id]).filter(x=>x&&x.k!=null);
-      const k=X.length?X[X.length-1].k:null,vals=k?chron.map(m=>m.st?.[p.id]).filter(x=>x&&x.k===k).map(x=>x.v):[],low=k&&lowBest(k);
+      const k=X.length?X[X.length-1].k:null,KT=k?chron.filter(m=>m.st?.[p.id]?.k===k).map(m=>({t:m.t,v:m.st[p.id].v})):[],vals=KT.map(x=>x.v),low=k&&lowBest(k);
+      const ti=KT.length>=2?trendData.push({title:GAMES[t].name+' · '+g,label:bestLabel(k),pts:KT,low,name:p.name})-1:-1;
       const best=vals.length?(low?Math.min(...vals):Math.max(...vals)):null,av=avg(vals),l5=avg(vals.slice(-5));
       const tr=vals.length>=6&&l5!=null&&av!=null&&Math.abs(l5-av)>1e-9?((low?l5<av:l5>av)?'<span class="up">↑</span>':'<span class="down">↓</span>'):'';
       const D=chron.map(m=>m.pd?.[p.id]).filter(Boolean),nd=D.reduce((a,x)=>a+x.nd,0),sm=k2=>D.reduce((a,x)=>a+(x[k2]||0),0);
       const durs=chron.map(m=>m.dur).filter(Boolean),row=(a,b)=>`<tr><td>${a}</td><td>${b}</td></tr>`;
       return `<div class="ngrp"><h4>${esc(g)}</h4><div class="tablewrap"><table>
         ${row('Spiele / Siege',`${l.length} / ${w} (${pct(w,l.length)})`)}
-        ${k?row(esc(bestLabel(k)),`Bester <b>${f(best)}</b> · Ø ${f(av)} · letzte 5 Ø ${f(l5)} ${tr} ${spark(vals.slice(-30),low)}`):''}
+        ${k?row(esc(bestLabel(k)),`Bester <b>${f(best)}</b> · Ø ${f(av)} · letzte 5 Ø ${f(l5)} ${tr} ${ti>=0?`<button class="trendbtn" data-a="trend" data-v="${ti}" title="Ganzer Verlauf">${spark(vals.slice(-30),low)}<span>Ganzer Verlauf ›</span></button>`:''}`):''}
         ${D.length?row('Ø Darts pro Spiel',f(nd/D.length)):''}
         ${D.length&&nd?row('Ø Punkte / 3 Darts',f(sm('pts')/nd*3)):''}
         ${D.length&&nd&&!NOMPR.includes(t)?row('Ø MPR',(sm('mk')/nd*3).toFixed(2)):''}
@@ -1678,6 +1698,7 @@ function renderModal(){
   if(confirmQ?.re&&G){const g=GAMES[G.type],O=confirmQ.re.o;
     modal.innerHTML=`<div class="modal"><div class="box"><h3>Revanche: ${esc(g.name)}</h3>${g.reOpts.map(k=>{const op=g.opts.find(x=>x[0]===k);return `<div class="opt"><label>${op[1]}</label><div class="chips">${op[2].map((v,i)=>`<button class="${O[k]===v?'on':''}" data-a="reopt" data-v="${k}|${i}">${v}</button>`).join('')}</div></div>`}).join('')}
     <div class="row" style="justify-content:flex-end"><button data-a="recancel">Zurück</button><button class="primary" data-a="rematch">Revanche starten</button></div></div></div>`;return}
+  if(confirmQ?.trend!=null){const d=trendData[confirmQ.trend];if(d){modal.innerHTML=`<div class="modal"><div class="box trendbox"><h3>${esc(d.name)} · ${esc(d.title)}</h3><small class="muted">${esc(d.label)} · ganzer Verlauf</small>${trendChart(d)}<div class="row" style="justify-content:flex-end"><button class="primary" data-a="no">Schliessen</button></div></div></div>`;return}}
   if(confirmQ?.set){const S=SET(),ch=(k,v,l)=>`<button class="${(k==='auto'?(S.auto?'1':'0'):S[k])===v?'on':''}" data-a="setopt" data-v="${k},${v}">${l}</button>`;
     modal.innerHTML=`<div class="modal"><div class="box"><h3>Einstellungen</h3>
     <div class="opt"><label>Auto weiter</label><div class="chips">${ch('auto','0','Aus')}${ch('auto','1','Ein')}</div><small class="muted">Ein: nach dem dritten Dart geht es automatisch zum nächsten Spieler.</small></div>
@@ -1784,6 +1805,7 @@ document.addEventListener('click',e=>{
     case'recancel':confirmQ=null;renderModal();break;
     case'finish':saveMatch();dropRun(G.id);G=null;hist=[];view='home';render();break;
     case'no':confirmQ=null;renderModal();break;
+    case'trend':confirmQ={trend:+v};renderModal();break;
     case'settings':confirmQ={set:1};renderModal();break;
     case'setopt':{const [k,x]=v.split(','),S=SET();S[k]=k==='auto'?x==='1':x;LS.set('oche.set',S);applyTheme();renderModal();break}
     case'caminfo':confirmQ={cam:1};renderModal();break;
