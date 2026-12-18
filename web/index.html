@@ -33,11 +33,23 @@
 :root[data-theme=wald] body{background-image:repeating-linear-gradient(92deg,rgba(255,220,170,.025) 0 2px,transparent 2px 9px,rgba(0,0,0,.05) 9px 11px,transparent 11px 23px)}
 /* Weiss: wirklich hell */
 :root[data-theme=weiss]{color-scheme:light;--bg:#f3f2ee;--panel:#ffffff;--panel2:#e8e7e1;--line:#cfccc2;--fg:#1c201e;--mute:#5d6660;--accent:#178a50;--gold:#a26f05;--red:#c4372f;--ink:#ffffff}
-:root[data-theme=weiss] .prow .m1,:root[data-theme=weiss] .muls .m1{color:var(--fg)}
-:root[data-theme=weiss] .cheer span{color:#fff}
+:is([data-theme=weiss],[data-theme=party]) .prow .m1,:is([data-theme=weiss],[data-theme=party]) .muls .m1{color:var(--fg)}
+:is([data-theme=weiss],[data-theme=party]) .cheer span{color:#fff}
 :root[data-theme=weiss] .tile.hot{background:linear-gradient(140deg,#d3efdf,var(--panel))}:root[data-theme=weiss] .tile.train{background:linear-gradient(140deg,#f5ead0,var(--panel))}
 :root[data-theme=garage] .tile.hot{background:linear-gradient(140deg,#4a3a10,var(--panel))}
-:root[data-theme=weiss] .modal{background:rgba(30,30,30,.45)}
+:is([data-theme=weiss],[data-theme=party]) .modal{background:rgba(30,30,30,.45)}
+/* Party: hell und farbig */
+:root[data-theme=party]{color-scheme:light;--bg:#fff3fa;--panel:#ffffff;--panel2:#f4eaff;--line:#e3c8f3;--fg:#2a1036;--mute:#7a5a88;--accent:#e4007c;--gold:#7a2ff0;--red:#ff3b3b;--ink:#ffffff}
+:root[data-theme=party] body{background:radial-gradient(circle at 8% 12%,rgba(255,214,0,.28),transparent 28%),radial-gradient(circle at 92% 20%,rgba(0,200,255,.25),transparent 30%),radial-gradient(circle at 20% 88%,rgba(140,80,255,.22),transparent 32%),radial-gradient(circle at 85% 85%,rgba(255,60,160,.25),transparent 30%),var(--bg) fixed}
+:root[data-theme=party] .tile{border-width:2px}
+:root[data-theme=party] .tile:nth-child(5n+1){border-color:#ff4fa3}:root[data-theme=party] .tile:nth-child(5n+2){border-color:#ffb800}:root[data-theme=party] .tile:nth-child(5n+3){border-color:#20c7f0}:root[data-theme=party] .tile:nth-child(5n+4){border-color:#8b5cf6}:root[data-theme=party] .tile:nth-child(5n){border-color:#2fd37a}
+:root[data-theme=party] .tile.hot{background:linear-gradient(140deg,#ffd6ec,var(--panel))}:root[data-theme=party] .tile.train{background:linear-gradient(140deg,#fff0c2,var(--panel))}
+/* 80/90er: Neon, Synthwave */
+:root[data-theme=retro]{--bg:#140a26;--panel:#21113d;--panel2:#2f1857;--line:#5c2f91;--fg:#fdf4ff;--mute:#b99bd8;--accent:#00e1ff;--gold:#ffe23f;--red:#ff3d7f;--ink:#0b0618}
+:root[data-theme=retro] body{background:linear-gradient(transparent 62%,rgba(255,61,200,.10)),repeating-linear-gradient(0deg,rgba(0,225,255,.07) 0 1px,transparent 1px 42px),repeating-linear-gradient(90deg,rgba(255,61,200,.07) 0 1px,transparent 1px 42px),linear-gradient(180deg,#140a26,#2a0b3d 70%,#3d0b45) fixed}
+:root[data-theme=retro] .top h1,:root[data-theme=retro] .tile b{text-shadow:0 0 8px rgba(255,61,200,.7),0 0 18px rgba(0,225,255,.35)}
+:root[data-theme=retro] .tile{box-shadow:0 0 0 1px rgba(0,225,255,.15),0 0 14px rgba(255,61,200,.12)}
+:root[data-theme=retro] .tile.hot{background:linear-gradient(140deg,#3a0f5c,var(--panel));border-color:#ff3dc8}
 /* Garage: Beton, Werkstatt-Gelb */
 :root[data-theme=garage]{--bg:#1d1e20;--panel:#2a2c2f;--panel2:#37393d;--line:#4d5056;--fg:#ececea;--mute:#a5a8ad;--accent:#f0a30a;--gold:#ffd23f;--red:#e5432f;--ink:#151515}
 :root[data-theme=garage] body{background-image:radial-gradient(rgba(255,255,255,.035) 1px,transparent 1px),radial-gradient(rgba(0,0,0,.25) 1px,transparent 1px);background-size:7px 7px,11px 11px;background-position:0 0,3px 5px}
@@ -1211,7 +1223,7 @@ function submitSum(x,nd){
 const GEAR='<button class="gear" data-a="settings" title="Einstellungen" aria-label="Einstellungen"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>';
 // Einstellungen pro Gerät (Zahnrad neben der Eingabe-Auswahl)
 const SET=()=>Object.assign({auto:false,theme:'dunkel',diss:'moderat'},LS.get('oche.set',{}));
-const THEMES=[['dunkel','Dunkel','#0e1210'],['hell','Heller','#2b3430'],['wald','Wald/Holz','#1c150f'],['weiss','Weiss','#f3f2ee'],['garage','Garage','#1d1e20']];
+const THEMES=[['dunkel','Dunkel','#0e1210'],['hell','Heller','#2b3430'],['wald','Wald/Holz','#1c150f'],['weiss','Weiss','#f3f2ee'],['garage','Garage','#1d1e20'],['party','Party','#fff3fa'],['retro','80/90er','#140a26']];
 function applyTheme(){const t=THEMES.find(x=>x[0]===SET().theme)||THEMES[0];document.documentElement.dataset.theme=t[0]==='dunkel'?'':t[0];document.querySelector('meta[name=theme-color]')?.setAttribute('content',t[2])}
 applyTheme();
 // Auto weiter: nach dem dritten Dart kurz warten, dann zum nächsten Spieler (wenn nichts anderes passiert ist)
