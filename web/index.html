@@ -189,7 +189,7 @@ button.undo:disabled svg{color:inherit}
 .prbox{border:1px solid var(--gold);border-radius:14px;padding:10px 14px;display:flex;flex-direction:column;gap:4px;background:rgba(242,184,64,.08)}.prbox>b{color:var(--gold);font:700 20px var(--disp);letter-spacing:.04em}.prbox span{font-weight:600}.prbox small{color:var(--mute)}
 .nerd{border:1px solid var(--line);border-radius:12px;padding:8px 12px}.nerd summary{cursor:pointer;font-size:18px;list-style:none}.nerd summary::-webkit-details-marker{display:none}.nerd summary::before{content:'▸ ';color:var(--accent)}.nerd[open] summary::before{content:'▾ '}
 .ngrp h4{margin:12px 0 4px;font:700 16px var(--disp);letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}.ngrp td{text-align:left;white-space:normal}.ngrp td:first-child{color:var(--mute);width:42%}
-.spark{vertical-align:middle;margin-left:6px}.up{color:var(--accent);font-weight:700}.down{color:var(--red);font-weight:700}
+.spark{vertical-align:middle;margin-left:6px}.bygame .spark{width:60px;height:20px;margin-left:2px}.bygame td,.bygame th{padding:6px 5px}.up{color:var(--accent);font-weight:700}.down{color:var(--red);font-weight:700}
 .dur{margin:0;text-align:center;color:var(--mute);font-size:17px}.dur b{color:var(--gold);font:700 22px var(--disp)}
 .winbtns{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px;position:sticky;bottom:-18px;background:var(--panel);padding:10px 0}
 .winbtns button{padding:6px}
@@ -723,6 +723,16 @@ function myStats(pid){
 const spark=(vals,low)=>{if(vals.length<2)return '';const w=120,h=28,mn=Math.min(...vals),mx=Math.max(...vals),r=mx-mn||1;
   const pts=vals.map((v,i)=>`${(i/(vals.length-1)*w).toFixed(1)},${(low?(v-mn)/r*(h-4)+2:h-2-(v-mn)/r*(h-4)).toFixed(1)}`).join(' ');
   return `<svg class="spark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2"/><circle cx="${w}" cy="${pts.split(' ').pop().split(',')[1]}" r="3" fill="var(--gold)"/></svg>`};
+// Eine Zeile der Tabelle «Nach Spiel» (t=null: alle Spiele zusammen)
+function gameRow(p,S,t){const l=S.ms.filter(m=>t==null||m.game===t),D=l.map(m=>m.pd?.[p.id]).filter(Boolean),nd=D.reduce((a,x)=>a+x.nd,0),sm=k=>D.reduce((a,x)=>a+(x[k]||0),0);
+  const mk=D.length&&l.some(m=>!NOMPR.includes(m.game)&&m.pd?.[p.id]);const ndM=l.filter(m=>!NOMPR.includes(m.game)).map(m=>m.pd?.[p.id]).filter(Boolean),ndm=ndM.reduce((a,x)=>a+x.nd,0);
+  const out={nd:nd||'–',avg:nd?(sm('pts')/nd*3).toFixed(1):'–',mpr:ndm&&(t==null||!NOMPR.includes(t))?(ndM.reduce((a,x)=>a+x.mk,0)/ndm*3).toFixed(2):'–',best:'–',tr:'',last:l.length?new Date(Math.max(...l.map(m=>m.t))).toLocaleDateString('de-CH',{day:'numeric',month:'numeric'}):'–'};
+  if(t!=null){const chron=[...l].sort((a,b)=>a.t-b.t),X=chron.map(m=>m.st?.[p.id]).filter(x=>x&&x.k!=null);
+    if(X.length){const cnt={};X.forEach(x=>cnt[x.k]=(cnt[x.k]||0)+1);const k=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0],vals=X.filter(x=>x.k===k).map(x=>x.v),low=lowBest(k);
+      const allK=X.map(x=>x.v),bestAll=S.best[k];out.best=`<span title="${esc(bestLabel(k))}">${bestAll??(low?Math.min(...vals):Math.max(...vals))}</span>`;
+      if(vals.length>=6){const av=vals.reduce((a,b)=>a+b,0)/vals.length,l5=vals.slice(-5).reduce((a,b)=>a+b,0)/5;if(Math.abs(l5-av)>1e-9)out.tr=(low?l5<av:l5>av)?'<span class="up">↑</span>':'<span class="down">↓</span>'}
+      out.tr+=spark(vals.slice(-15),low)}}
+  return out}
 function nerdStats(p,S){
   const f=v=>v==null||isNaN(v)?'–':Number.isInteger(v)?String(v):v.toFixed(1),avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
   const types=[...TYPES,...TRAIN].filter(t=>S.ms.some(m=>m.game===t));
@@ -753,9 +763,11 @@ function statView(){
   const S=pstats(p),E=editing,A=isAdm();
   const step=(t,f)=>`<span class="step"><button data-a="step" data-v="${t},${f},-1" aria-label="weniger">−</button><b>${E[t][f]}</b><button data-a="step" data-v="${t},${f},1" aria-label="mehr">+</button></span>`;
   app.innerHTML=`<div class="top"><button data-a="stats">← Zurück</button>${av(p)}<h2>${esc(p.name)}</h2>${E?'<button data-a="editcancel">Abbrechen</button><button class="primary" data-a="editsave">Speichern</button>':'<button data-a="edit">✎ Anpassen</button>'}</div>
-  <div class="box tablewrap"><h3>Nach Spiel</h3><table><tr><th>Spiel</th><th>Spiele</th><th>Siege</th><th>Quote</th></tr>
-  ${TYPES.map(t=>{const r=E?E[t]:S.by[t];return `<tr><td>${GAMES[t].name}</td><td>${E&&A?step(t,'n'):r.n}</td><td>${E&&A?step(t,'w'):r.w}</td><td>${pct(r.w,r.n)}</td></tr>`}).join('')}
-  ${E?'':`<tr><td><b>Total</b></td><td><b>${S.N}</b></td><td><b>${S.W}</b></td><td><b>${pct(S.W,S.N)}</b></td></tr>`}</table></div>
+  <div class="box tablewrap"><h3>Nach Spiel</h3><table class="bygame"><tr><th>Spiel</th><th>Spiele</th><th>Siege</th><th>Quote</th>${E?'':'<th>Darts</th><th>Ø / 3</th><th>MPR</th><th>Bestwert</th><th>Trend</th><th>Zuletzt</th>'}</tr>
+  ${(E?TYPES:[...TYPES,...TRAIN.filter(t=>S.ms.some(m=>m.game===t))]).map(t=>{const r=E?E[t]:S.by[t]||{n:S.ms.filter(m=>m.game===t).length,w:S.ms.filter(m=>m.game===t&&m.win?.includes(p.id)).length};const X=E?null:gameRow(p,S,t);
+    return `<tr><td>${GAMES[t].name}</td><td>${E&&A?step(t,'n'):r.n}</td><td>${E&&A?step(t,'w'):r.w}</td><td>${pct(r.w,r.n)}</td>${X?`<td>${X.nd}</td><td>${X.avg}</td><td>${X.mpr}</td><td>${X.best}</td><td>${X.tr}</td><td>${X.last}</td>`:''}</tr>`}).join('')}
+  ${E?'':(()=>{const T=gameRow(p,S,null);return `<tr><td><b>Total</b></td><td><b>${S.N}</b></td><td><b>${S.W}</b></td><td><b>${pct(S.W,S.N)}</b></td><td><b>${T.nd}</b></td><td><b>${T.avg}</b></td><td><b>${T.mpr}</b></td><td></td><td></td><td>${T.last}</td></tr>`})()}</table>
+  ${E?'':'<small class="muted">Darts, Ø und MPR zählen ab dem 18.12. Bestwert und Trend = Hauptwert der meistgespielten Variante (alle Varianten siehe Nerd-Statistik). Trend: letzte 5 gegen Schnitt.</small>'}</div>
   ${E?`<div class="box"><h3>Name</h3><div class="row"><input type="text" id="editname" maxlength="30" value="${esc(E.name)}"></div>
     <h3>Foto</h3><div class="row">${av({name:E.name,color:E.color,photo:E.photo},'xl')}<button data-a="pphoto">Foto wählen</button>${E.photo?'<button class="danger" data-a="pphotodel">Entfernen</button>':''}</div>
     <h3>Farbe</h3><div class="chips">${COLORS.map(c=>`<button class="swatch${E.color===c?' sel':''}" data-a="color" data-v="${c}" style="background:${c}" aria-label="Farbe ${c}"></button>`).join('')}</div>
