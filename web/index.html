@@ -484,6 +484,9 @@ function buildSt(G){const st={};
     else if(G.type==='jdc'){v=p.s;k='jdc'}
     else if(G.type==='rco'){if(p.att){v=Math.round(p.chk/p.att*100);k='rcq'}}
     else if(G.type==='sc'){if(p.nd){v=+(p.s/p.nd*3).toFixed(1);k='sc'}}
+    else if(G.type==='hare'){if(won&&p.nd){v=p.nd;k='hare'}}
+    // MPR bei allen Zielspielen als zusätzlicher Bestwert (Mirko 18.12.: Rekorde bei allen Spielen)
+    if(p.nd&&!NOMPR.includes(G.type)&&G.type!=='cricket'){more=more||{};more['m:'+G.type]=+((p.mk||0)/p.nd*3).toFixed(2)}
     if(v!==null)st[p.id]=more&&Object.keys(more).length?{k,v,more}:{k,v};else if(more)st[p.id]={more}});
   return st}
 async function saveMatch(){
@@ -647,8 +650,8 @@ function pstats(p){
   const sorted=Object.fromEntries(Object.entries(best).sort((a,b)=>ord(a[0])-ord(b[0])));
   return {ms,by,N,W,best:sorted};
 }
-const lowBest=k=>String(k).startsWith('drg')||String(k).startsWith('gn')||k==='fbd'||String(k).startsWith('golf')||String(k).startsWith('leg')||String(k).startsWith('cld')||k==='crd'||k==='zehn'||k==='dbl'||String(k).startsWith('acr');
-const bestLabel=k=>k==='scram'?'Scram meiste Punkte als Punkter':k.startsWith('drg')?'Chase the Dragon wenigste Darts'+(k==='drg3'?' (3 Köpfe)':''):k.startsWith('gn')?'Grand National wenigste Darts'+(k==='gnp'?' (Profi)':''):k==='fbd'?'Football Sieg mit wenigsten Darts':k==='jdc'?'JDC Challenge Punkte':k==='rcq'?'Random Checkout beste Quote %':k.startsWith('acr')?'Across the Clock wenigste Darts'+(k==='acrl'?' (Light)':k==='acro'?' (ohne Bull)':''):k==='mpr'?'Cricket bester Ø Marks/Runde':k==='crd'?'Cricket Sieg mit wenigsten Darts':k==='bm'?'Cricket meiste Marks in einer Aufnahme':k==='clq'?'Around the Clock beste Trefferquote %':k.startsWith('cld')?'Around the Clock wenigste Darts'+(k==='cldb'?' (mit Bull)':''):k==='kq'?'Killer beste Double-Quote %':k==='hio'?'Golf meiste Hole in ones':k==='hiht'?'High Score höchste Aufnahme':k==='zq'?'10erlä beste Trefferquote %':k==='avg'?'X01 höchster Ø (Spiel)':k==='co'?'X01 höchster Checkout':k==='ht'?'X01 höchste Aufnahme':k.startsWith('leg')?'X01 bestes Leg '+k.slice(3)+' (Darts)':k==='b27'?"Bob's 27 Punkte":k==='dbl'?'Doubles-Jagd wenigste Darts':k==='c121'?'Checkout höchstes Finish':k==='sc'?'Scoring Ø pro Aufnahme':k==='zehn'?'10erlä wenigste Darts':k==='halve'?'Halve-It Punkte':k.startsWith('golf')?'Golf '+(+k.slice(4))+' Löcher':k.startsWith('high')?'High Score '+(+k.slice(4))+' Runden':'Shanghai '+(+k.slice(2))+' Runden';
+const lowBest=k=>k==='hare'||String(k).startsWith('drg')||String(k).startsWith('gn')||k==='fbd'||String(k).startsWith('golf')||String(k).startsWith('leg')||String(k).startsWith('cld')||k==='crd'||k==='zehn'||k==='dbl'||String(k).startsWith('acr');
+const bestLabel=k=>k.startsWith('m:')?(GAMES[k.slice(2)]?.name||k.slice(2))+' bester MPR':k==='hare'?'Hare & Hounds Sieg mit wenigsten Darts':k==='scram'?'Scram meiste Punkte als Punkter':k.startsWith('drg')?'Chase the Dragon wenigste Darts'+(k==='drg3'?' (3 Köpfe)':''):k.startsWith('gn')?'Grand National wenigste Darts'+(k==='gnp'?' (Profi)':''):k==='fbd'?'Football Sieg mit wenigsten Darts':k==='jdc'?'JDC Challenge Punkte':k==='rcq'?'Random Checkout beste Quote %':k.startsWith('acr')?'Across the Clock wenigste Darts'+(k==='acrl'?' (Light)':k==='acro'?' (ohne Bull)':''):k==='mpr'?'Cricket bester Ø Marks/Runde':k==='crd'?'Cricket Sieg mit wenigsten Darts':k==='bm'?'Cricket meiste Marks in einer Aufnahme':k==='clq'?'Around the Clock beste Trefferquote %':k.startsWith('cld')?'Around the Clock wenigste Darts'+(k==='cldb'?' (mit Bull)':''):k==='kq'?'Killer beste Double-Quote %':k==='hio'?'Golf meiste Hole in ones':k==='hiht'?'High Score höchste Aufnahme':k==='zq'?'10erlä beste Trefferquote %':k==='avg'?'X01 höchster Ø (Spiel)':k==='co'?'X01 höchster Checkout':k==='ht'?'X01 höchste Aufnahme':k.startsWith('leg')?'X01 bestes Leg '+k.slice(3)+' (Darts)':k==='b27'?"Bob's 27 Punkte":k==='dbl'?'Doubles-Jagd wenigste Darts':k==='c121'?'Checkout höchstes Finish':k==='sc'?'Scoring Ø pro Aufnahme':k==='zehn'?'10erlä wenigste Darts':k==='halve'?'Halve-It Punkte':k.startsWith('golf')?'Golf '+(+k.slice(4))+' Löcher':k.startsWith('high')?'High Score '+(+k.slice(4))+' Runden':'Shanghai '+(+k.slice(2))+' Runden';
 const isAdm=()=>!db||!!meInfo?.admin; // Statistik anpassen / Spiele löschen nur für Admins
 // Spiele mit einer festen Feld-Reihenfolge (G.path): Treffer = ein Feld weiter
 function pathDart(G,p,d){if(p.done)return;const t=G.path[p.i];if(!GAMES.across.hit(t,d))return;p.i++;
@@ -1062,12 +1065,12 @@ function throwDart(d){
   if(G.pick!=null){if(d.n>=1&&d.n<=20||d.n===25)pickNum(d.n);return}
   if(G.over||G.winners||G.darts.length>=3)return;
   hist.push(clone(G));G.msg='';G.bad=false;G.darts.push(d);
-  {const p=G.ps[G.cur],i0=p.i,pts0=p.pts||0,tg0=mprTg(G);GAMES[G.type].dart(G,p,d);
+  {const p=G.ps[G.cur],i0=p.i,a0=p.a,pts0=p.pts||0,tg0=mprTg(G);GAMES[G.type].dart(G,p,d);
    const mb=curMem(p);if(mb){mb.nd=(mb.nd||0)+1;mb.sc=(mb.sc||0)+(G.type==='x01'?(p.pts||0)-pts0:val(d))}
    if(G.type!=='x01'){p.nd=(p.nd||0)+1;p.tp=(p.tp||0)+val(d);
      const ok=G.type==='cricket'?(d.n in p.k?d.m:0):G.type==='clock'||G.type==='across'||G.type==='dragon'||G.type==='gn'?+(p.i>i0):G.type==='killer'?+(d.m===2):G.type==='zehn'?+(d.n===G.num&&d.m>0):G.type==='halve'?+GAMES.halve.ok(G,d):0;
      p.ok=(p.ok||0)+ok;
-     const mk=G.type==='cricket'?ok:PROG.includes(G.type)?(p.i>i0?d.m:0):tg0==='ok'?(ok?d.m:0):tg0&&tg0.includes(d.n)?d.m:0;
+     const mk=G.type==='cricket'?ok:PROG.includes(G.type)?((p.i>i0||p.a>a0)?d.m:0):tg0==='ok'?(ok?d.m:0):tg0&&tg0.includes(d.n)?d.m:0;
      p.mk=(p.mk||0)+mk;if(mb)mb.mk=(mb.mk||0)+mk}}
   if(G.darts.length>=3)G.over=true;
   track(d);mul=1;cheer();
