@@ -116,9 +116,12 @@ async function verifyGoogle(env, jwt) {
   return p;
 }
 
+const LOG_MAX = 400000;
 function clean(table, d) {
   const bad = () => new Err(400, 'invalid', 'Ungültige Daten.');
-  if (!d || typeof d !== 'object' || JSON.stringify(d).length > 8000 + PHOTO_MAX) throw bad();
+  if (!d || typeof d !== 'object') throw bad();
+  if (table === 'matches' && 'log' in d) { d = { ...d }; delete d.log; }
+  if (JSON.stringify(d).length > 8000 + PHOTO_MAX) throw bad();
   if (table === 'players') {
     if (typeof d.name !== 'string' || !d.name.trim() || d.name.length > 30) throw bad();
     const p = { name: d.name, color: String(d.color || ''), adj: d.adj || {}, since: +d.since || 0 };
@@ -129,6 +132,12 @@ function clean(table, d) {
   if (JSON.stringify(d).length > 8000) throw bad();
   if (typeof d.game !== 'string' || !Array.isArray(d.ps) || !Array.isArray(d.win) || !(+d.t > 0)) throw bad();
   const m = { t: +d.t, game: d.game, ps: d.ps.map(String), win: d.win.map(String), st: d.st || {} };
+  // Zusatzfelder für Statistik: Dauer, Variante, Varianten-Schlüssel, Optionen, Detailwerte pro Spieler
+  if (+d.dur > 0) m.dur = Math.round(+d.dur);
+  if (typeof d.v === 'string') m.v = d.v.slice(0, 80);
+  if (typeof d.vk === 'string') m.vk = d.vk.slice(0, 120);
+  if (d.o && typeof d.o === 'object' && !Array.isArray(d.o)) m.o = d.o;
+  if (d.pd && typeof d.pd === 'object' && !Array.isArray(d.pd)) m.pd = d.pd;
   if (Array.isArray(d.teams)) m.teams = d.teams.slice(0, 20).map(t => ({ n: String(t.n || '').slice(0, 30), ps: (Array.isArray(t.ps) ? t.ps : []).map(String) }));
   return m;
 }
@@ -356,7 +365,14 @@ async function route(req, env) {
   }
   const x = path.match(/^\/api\/(players|matches)\/([a-z0-9]{1,40})$/);
   if (x && m === 'PUT') {
-    const d = clean(x[1], await body());
+    const raw = await body();
+    const d = clean(x[1], raw);
+    // Spielprotokoll (alle Eingaben) separat speichern, nicht im Sync
+    let lg = null;
+    if (x[1] === 'matches' && raw && raw.log && typeof raw.log === 'object') {
+      lg = JSON.stringify(raw.log);
+      if (lg.length > LOG_MAX) lg = null;
+    }
     let upsert = `INSERT INTO ${x[1]} (id,data,club) VALUES (?1,?2,?3) ON CONFLICT(id) DO UPDATE SET data=?2`;
     const old = await env.DB.prepare(`SELECT data, club FROM ${x[1]} WHERE id=?`).bind(x[2]).first();
     if (old && old.club !== club) throw new Err(403, 'forbidden', 'Gehört zu einem anderen Verein.');
@@ -368,6 +384,7 @@ async function route(req, env) {
     }
     await env.DB.batch([
       env.DB.prepare(upsert).bind(x[2], JSON.stringify(d), club),
+      ...(lg ? [env.DB.prepare('INSERT INTO match_logs (id,data,club) VALUES (?1,?2,?3) ON CONFLICT(id) DO NOTHING').bind(x[2], lg, club)] : []),
       ...(x[1] === 'players' ? [env.DB.prepare('UPDATE users SET photo=? WHERE player_id=? AND club=?').bind(d.photo || null, x[2], club)] : []),
     ]);
     if (x[1] === 'players') {
@@ -394,7 +411,15 @@ async function route(req, env) {
       await N(x[1] === 'players' ? `hat den Spieler ${o.name} gelöscht` : `hat ein gespeichertes Spiel gelöscht: «game:${o.game}» vom ${new Date(o.t).toLocaleDateString('de-CH')}`, x[2]);
     }
     await env.DB.prepare(`DELETE FROM ${x[1]} WHERE id=? AND club=?`).bind(x[2], club).run();
+    if (x[1] === 'matches') await env.DB.prepare('DELETE FROM match_logs WHERE id=? AND club=?').bind(x[2], club).run();
     return { ok: true };
+  }
+  // Spielprotokoll eines Spiels lesen (für spätere, feinere Statistiken)
+  const lx = path.match(/^\/api\/matches\/([a-z0-9]{1,40})\/log$/);
+  if (lx && m === 'GET') {
+    const r = await env.DB.prepare('SELECT data FROM match_logs WHERE id=? AND club=?').bind(lx[1], club).first();
+    if (!r) throw new Err(404, 'not_found', 'Kein Protokoll.');
+    return JSON.parse(r.data);
   }
   // Vereine verwalten: nur der Besitzer
   if (path === '/api/clubs' && m === 'GET') {

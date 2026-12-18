@@ -332,6 +332,18 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
 @keyframes pop{from{transform:scale(.3);opacity:0}}
 @keyframes fall{to{transform:translateY(105vh) rotate(var(--r))}}
 @keyframes cheerout{to{opacity:0}}
+/* Verschiedene Jubel-Effekte (zufällig): Konfetti fällt, Feuerwerk, Blasen steigen, Emoji-Regen, Schockwelle */
+.cheer.burst i{top:50%;left:50%;width:9px;height:9px;border-radius:50%;animation:burst 1.3s var(--d) cubic-bezier(.1,.8,.3,1) forwards}
+@keyframes burst{from{transform:translate(-50%,-50%) scale(.3);opacity:1}80%{opacity:1}to{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1);opacity:0}}
+.cheer.rise i{top:auto;bottom:-30px;width:16px;height:16px;border-radius:50%;opacity:.85;animation:rise 2s var(--d) ease-out forwards}
+@keyframes rise{to{transform:translate(var(--w),-110vh) scale(1.4);opacity:0}}
+.cheer.emoji i{background:none!important;width:auto;height:auto;font-size:34px;font-style:normal;line-height:1}
+.cheer.ring i{top:50%;left:50%;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;background:none!important;border:5px solid var(--c);animation:ring 1.5s calc(var(--n)*.18s) ease-out forwards;opacity:0}
+@keyframes ring{from{width:20px;height:20px;margin:-10px 0 0 -10px;opacity:1}to{width:150vmax;height:150vmax;margin:-75vmax 0 0 -75vmax;opacity:0}}
+.cheer.slam b{animation:slam .45s cubic-bezier(.3,1.4,.5,1) both}
+@keyframes slam{from{transform:scale(3);opacity:0}}
+.cheer.wob b{animation:wob .7s ease-out both}
+@keyframes wob{0%{transform:scale(.3) rotate(-12deg);opacity:0}50%{transform:scale(1.15) rotate(6deg);opacity:1}75%{transform:rotate(-3deg)}100%{transform:none}}
 @media (prefers-reduced-motion:reduce){.cheer i{display:none}.cheer b,#board .aim{animation:none}}
 @media (prefers-reduced-motion:reduce){button:active{transform:none}button,button:active:not(:disabled){transition:none;transform:none}}
 
@@ -460,7 +472,14 @@ function persist(){
   if(G){G.tu=Date.now();const e={G,hist:hist.slice(-60)},i=runs.findIndex(r=>r.G.id===G.id);if(i<0)runs.push(e);else runs[i]=e}
   LS.set('oche.games',runs);
 }
-function dropRun(id){runs=runs.filter(r=>r.G.id!==id);LS.set('oche.games',runs)}
+function dropRun(id){runs=runs.filter(r=>r.G.id!==id);LS.set('oche.games',runs);try{localStorage.removeItem('oche.glog.'+id)}catch(e){}delete GL[id]}
+// Spielprotokoll: jede Aufnahme mit allen Darts und Zeitpunkten, Undos, Startzustand.
+// Liegt ausserhalb von G (kein Ballast im Undo-Verlauf) und wird beim Speichern mitgeschickt.
+const GL={};
+function glog(){if(!G)return null;return GL[G.id]||(GL[G.id]=LS.get('oche.glog.'+G.id,null)||{v:1,s0:null,t:[],u:[]})}
+function glSave(){if(G&&GL[G.id])LS.set('oche.glog.'+G.id,GL[G.id])}
+const gms=()=>G&&G.t0?Date.now()-G.t0:null;
+const enc=d=>d.t!=null?'='+d.t:d.m===0?(d.r==='miss'?'-':'M'):['','S','D','T'][d.m]+d.n;
 function openRun(id){const r=runs.find(x=>x.G.id===id);if(!r)return;G=r.G;hist=r.hist||[];sumStr='';mul=1;view='game';render();Oche.emit('game:resume',{game:G.id,gameType:G.type})}
 function leaveGame(){if(G){persist();G=null;hist=[]}}
 async function addPlayer(name){
@@ -516,21 +535,26 @@ function buildSt(G){const st={};
     if(p.nd&&!NOMPR.includes(G.type)&&G.type!=='cricket'){more=more||{};more['m:'+G.type]=+((p.mk||0)/p.nd*3).toFixed(2)}
     if(v!==null)st[p.id]=more&&Object.keys(more).length?{k,v,more}:{k,v};else if(more)st[p.id]={more}});
   return st}
+// Vollständiges Protokoll zum Spiel (nur mit Server; lokal würde es den Speicher füllen)
+function fullLog(){const l=clone(glog()||{v:1,t:[],u:[]});
+  if(G.darts.length&&!G.lg){const mb=curMem(G.ps[G.cur]);G.tn=(G.tn||0);l.t.push({n:G.tn+1,p:G.cur,...(mb?{m:mb.id}:{}),r:G.round,d:G.darts.map(enc),ms:G.darts.map(d=>d.ms??null),...(G.darts[0]?.nd?{nd:G.darts[0].nd}:{}),...(G.bad?{b:1}:{}),last:1})}
+  l.end={t1:G.t1||Date.now(),round:G.round,winners:G.winners,ps:clone(G.ps).map(p=>{delete p.photo;return p})};l.ua=navigator.userAgent.slice(0,160);l.in=view;return l}
 async function saveMatch(){
-  const id=G.id||newId();
+  const id=G.id||newId(),LOGD=db?{o:clone(G.o),log:fullLog()}:{};
   if(G.ps.some(p=>p.team)){
     // Team-Spiel: Statistik pro Spieler. Bestwerte nur, wo sie zu einem einzelnen Spieler gehören (Schnitt)
-    const m={t:Date.now(),...(gDur(G)?{dur:Math.round(gDur(G)/1000)}:{}),game:G.type,...(varOf(G.type,G.o)?{v:varOf(G.type,G.o)}:{}),ps:G.ps.flatMap(p=>p.mem.map(x=>x.id)),win:G.winners.flatMap(i=>G.ps[i].mem.map(x=>x.id)),st:{},teams:G.ps.map(p=>({n:p.name,ps:p.mem.map(x=>x.id)}))};
+    const m={t:Date.now(),...(gDur(G)?{dur:Math.round(gDur(G)/1000)}:{}),game:G.type,...(varOf(G.type,G.o)?{v:varOf(G.type,G.o)}:{}),ps:G.ps.flatMap(p=>p.mem.map(x=>x.id)),win:G.winners.flatMap(i=>G.ps[i].mem.map(x=>x.id)),st:{},teams:G.ps.map(p=>({n:p.name,ps:p.mem.map(x=>x.id)})),...LOGD};
     m.st=buildSt(G);
     if(db){try{await db.doc('matches/'+id).set(m)}catch(e){}}else{matches.push({id,...m});LS.set('oche.matches',matches)}
     Oche.emit('match:saved',{game:id,match:m});return;
   }
-  const m={t:Date.now(),...(gDur(G)?{dur:Math.round(gDur(G)/1000)}:{}),game:G.type,...(varOf(G.type,G.o)?{v:varOf(G.type,G.o)}:{}),vk:vkey(G.type,G.o),ps:G.ps.map(p=>p.id),win:G.winners.map(i=>G.ps[i].id),st:{}};
+  const m={t:Date.now(),...(gDur(G)?{dur:Math.round(gDur(G)/1000)}:{}),game:G.type,...(varOf(G.type,G.o)?{v:varOf(G.type,G.o)}:{}),vk:vkey(G.type,G.o),ps:G.ps.map(p=>p.id),win:G.winners.map(i=>G.ps[i].id),st:{},...LOGD};
   m.st=buildSt(G);
   // Detailwerte pro Spieler für die Nerd-Statistik (nd Darts, pts Punkte, mk Marks, T/D/miss, bt beste Aufnahme)
   m.pd={};G.ps.forEach(p=>{const x=p.x||{};m.pd[p.id]={nd:p.nd||0,pts:G.type==='x01'?p.pts||0:p.tp||0,mk:p.mk||0,T:x.T||0,D:x.D||0,miss:x.miss||0,bt:x.best||0}});
   if(db){try{await db.doc('matches/'+id).set(m)}catch(e){}}
   else{matches.push({id,...m});LS.set('oche.matches',matches)}
+  delete m.log;
   Oche.emit('match:saved',{game:id,match:m});
 }
 /* ---------- login + zentrale DB ---------- */
@@ -1133,7 +1157,9 @@ function startGame(type,o,ps,teams=null){
   const sides=teams?teams.map((t,i)=>({id:'team'+i,name:String(t.name||'Team '+(i+1)).slice(0,30),color:COLORS[(i+4)%COLORS.length],team:1,mi:0,mem:t.ps.map(p=>({id:p.id,name:p.name,color:p.color}))}))
     :ps.map(p=>({id:p.id,name:p.name,color:p.color}));
   G={id:newId(),type,o:clone(o),ps:sides,cur:0,round:1,darts:[],over:false,msg:'',bad:false,winners:null,legEnd:false,hs:7,t0:Date.now()};
-  GAMES[type].init(G);G.ts=clone(G.ps[0]);hist=[];view='game';persist();render();
+  GAMES[type].init(G);G.ts=clone(G.ps[0]);hist=[];
+  {const l=glog();l.s0=clone(G);l.st=Date.now();glSave()}
+  view='game';persist();render();
   Oche.emit('game:start',{game:G.id,gameType:type,options:clone(G.o),players:clone(G.ps)});
 }
 // Killer «Selbst wählen»: jeder Spieler bekommt nach dem Start seine Zahl
@@ -1152,7 +1178,7 @@ function mprTg(G){if(NOMPR.includes(G.type)||G.pick!=null)return null;if(G.type=
 function throwDart(d){
   if(G.pick!=null){if(d.n>=1&&d.n<=20||d.n===25)pickNum(d.n);return}
   if(G.over||G.winners||G.darts.length>=3)return;
-  hist.push(clone(G));G.msg='';G.bad=false;G.darts.push(d);
+  hist.push(clone(G));G.msg='';G.bad=false;d={...d,ms:gms()};G.darts.push(d);
   {const p=G.ps[G.cur],i0=p.i,a0=p.a,pts0=p.pts||0,tg0=mprTg(G);GAMES[G.type].dart(G,p,d);
    const mb=curMem(p);if(mb){mb.nd=(mb.nd||0)+1;mb.sc=(mb.sc||0)+(G.type==='x01'?(p.pts||0)-pts0:val(d))}
    if(G.type!=='x01'){p.nd=(p.nd||0)+1;p.tp=(p.tp||0)+val(d);
@@ -1187,19 +1213,26 @@ function nextTurn(){
   hist.push(clone(G));
   const who=G.ps[G.cur].id,darts=clone(G.darts);
   {const p=G.ps[G.cur],mb=curMem(p);(p.turns||(p.turns=[])).push({r:G.round,d:darts.map(lab),s:sum(darts.map(d=>d.t!=null?d.t:val(d))),b:G.bad||undefined,mb:mb?.name});
-   if(mb)p.mi=(p.mi+1)%p.mem.length}
+   if(mb)p.mi=(p.mi+1)%p.mem.length;
+   logTurn(G.cur,mb,darts);G.lg=1}
   judge();
   const g=GAMES[G.type],jump=g.next&&g.next(G);
   if(!G.winners&&!jump){
     let i=G.cur;do{i=(i+1)%G.ps.length;if(i===0)G.round++}while(g.alive&&!g.alive(G.ps[i]));
     G.cur=i;
   }
-  if(!G.winners){G.darts=[];G.over=false;G.msg='';G.bad=false;G.ts=clone(G.ps[G.cur])}
+  if(!G.winners){G.darts=[];G.over=false;G.msg='';G.bad=false;G.lg=0;G.ts=clone(G.ps[G.cur])}
   persist();render();
   Oche.emit('turn',{game:G.id,player:who,darts,next:G.winners?null:G.ps[G.cur].id,round:G.round});
   endCheck();
 }
-function undo(){if(!hist.length)return;sumStr='';mul=1;document.querySelector('.cheer')?.remove();G=hist.pop();persist();render();Oche.emit('undo',{game:G.id,state:clone(G)})}
+// Eine Aufnahme ins Protokoll: Spieler-Index, Mitglied (Team), Runde, Darts (S20/D20/T20/S25/D25, M = Fehlwurf, - = per Daneben/Weiter aufgefüllt, =x Summe), Zeit ab Start in ms, Bust
+function logTurn(i,mb,darts){const l=glog();if(!l)return;G.tn=(G.tn||0)+1;
+  l.t.push({n:G.tn,p:i,...(mb?{m:mb.id}:{}),r:G.round,d:darts.map(enc),ms:darts.map(d=>d.ms??null),...(darts[0]?.nd?{nd:darts[0].nd}:{}),...(G.bad?{b:1}:{})});glSave()}
+function undo(){if(!hist.length)return;sumStr='';mul=1;document.querySelector('.cheer')?.remove();
+  {const l=glog(),last=G.darts.at(-1);if(l){l.u.push({ms:gms(),r:G.round,p:G.cur,d:last?enc(last):null})}}
+  G=hist.pop();
+  {const l=glog();if(l){l.t=l.t.filter(x=>x.n<=(G.tn||0));glSave()}}persist();render();Oche.emit('undo',{game:G.id,state:clone(G)})}
 
 /* ---------- board ---------- */
 const ORDER=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
@@ -1319,7 +1352,7 @@ function submitSum(x,nd){
   if(r===0&&o==='Double'&&!checkout(x,3)){sumStr='';alertBox(x+' kann man nicht auf Double ausmachen.');return}
   if(r===0&&!nd){confirmQ={t:'Check! Mit wie vielen Darts?',darts:x};renderModal();return}
   nd=nd||3;sumStr='';
-  hist.push(clone(G));G.msg='';G.bad=false;G.darts.push({t:x});p.nd+=nd;G.over=true;
+  hist.push(clone(G));G.msg='';G.bad=false;G.darts.push({t:x,nd,ms:gms()});p.nd+=nd;G.over=true;
   const mb=curMem(p);if(mb){mb.nd=(mb.nd||0)+nd;if(!(r<0||(r===1&&o!=='Straight')))mb.sc=(mb.sc||0)+x}
   if(r<0||(r===1&&o!=='Straight')){G.msg='Bust!';G.bad=true}
   else{p.s=r;p.pts+=x;
@@ -1369,10 +1402,20 @@ function avgOf(q){
 let toastT=null;function toast(t,who){document.querySelector('.toast')?.remove();clearTimeout(toastT);const e=document.createElement('div');e.className='toast';e.setAttribute('role','status');
   e.innerHTML=(who?'<small></small>':'')+'<b></b>';if(who)e.querySelector('small').textContent=who;e.querySelector('b').textContent=t;document.body.appendChild(e);toastT=setTimeout(()=>e.remove(),1800)}
 let cheerT=null;
+const rnd=a=>a[Math.random()*a.length|0];
+// Jubel-Effekte abwechseln: gleicher Effekt erst wieder, wenn alle anderen dran waren
+let fxBag=[];
+function fxPick(){if(!fxBag.length){fxBag=['fall','burst','rise','emoji','ring'];for(let i=fxBag.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[fxBag[i],fxBag[j]]=[fxBag[j],fxBag[i]]}}return fxBag.pop()}
+const EMO=['🎯','🔥','🍺','💥','⭐','🏆','🚀','🙌'];
 function party(big,small,diss){
   document.querySelector('.cheer')?.remove();clearTimeout(cheerT);
-  const e=document.createElement('div');e.className=diss?'cheer diss':'cheer';e.setAttribute('role','status');
-  e.innerHTML='<b></b><span></span>'+Array.from({length:28},()=>`<i style="--x:${(Math.random()*100).toFixed(0)}%;--d:${(Math.random()*.5).toFixed(2)}s;--r:${(Math.random()*720-360)|0}deg;background:${COLORS[Math.random()*COLORS.length|0]}"></i>`).join('');
+  const fx=diss?'':fxPick(),e=document.createElement('div');e.className=diss?'cheer diss':'cheer '+fx+' '+rnd(['','slam','wob']);e.setAttribute('role','status');
+  const C=()=>COLORS[Math.random()*COLORS.length|0],R=(a,b)=>(Math.random()*(b-a)+a);
+  const parts=fx==='ring'?Array.from({length:5},(_,n)=>`<i style="--n:${n};--c:${C()}"></i>`)
+    :fx==='burst'?Array.from({length:40},()=>{const a=R(0,6.283),d=R(18,46);return `<i style="--dx:${(Math.cos(a)*d).toFixed(1)}vw;--dy:${(Math.sin(a)*d).toFixed(1)}vh;--d:${R(0,.35).toFixed(2)}s;background:${C()}"></i>`})
+    :fx==='rise'?Array.from({length:26},()=>`<i style="--x:${R(0,100)|0}%;--w:${R(-60,60)|0}px;--d:${R(0,.6).toFixed(2)}s;background:${C()}"></i>`)
+    :Array.from({length:fx==='emoji'?22:28},()=>`<i style="--x:${(Math.random()*100).toFixed(0)}%;--d:${(Math.random()*.5).toFixed(2)}s;--r:${(Math.random()*720-360)|0}deg;background:${C()}">${fx==='emoji'?rnd(EMO):''}</i>`);
+  e.innerHTML='<b></b><span></span>'+parts.join('');
   e.querySelector('b').textContent=big;e.querySelector('span').textContent=small;
   document.body.appendChild(e);cheerT=setTimeout(()=>e.remove(),diss?3200:2400);
 }
@@ -1381,23 +1424,27 @@ function cheer(){
   const p=G.ps[G.cur],D=G.darts,done=G.over||D.length>=3,t=G.type,n=p.name;
   let c=null;
   if(t==='x01'){const pts=G.ts.s-p.s;
-    if(p.s===0)c=G.ts.s>=100?['High Finish!',G.ts.s+' ausgemacht von '+n]:['Game Shot!',n+' macht '+G.ts.s+' aus'];
-    else if(done){if(pts===180)c=['180!','One hundred and eighty!'];else if(pts>=140)c=[pts+'!','Monster-Aufnahme von '+n];else if(pts>=100)c=['Ton! '+pts,'Stark, '+n]}
+    if(p.s===0)c=G.ts.s>=100?[rnd(['High Finish!','Big Fish!','Checkout!']),rnd([G.ts.s+' ausgemacht von '+n,n+' räumt '+G.ts.s+' ab','Eiskalt: '+n+' checkt '+G.ts.s])]:[rnd(['Game Shot!','Check!','Ausgemacht!']),rnd([n+' macht '+G.ts.s+' aus','Sauber zugemacht, '+n,n+' bringt es nach Hause'])];
+    else if(done){if(pts===180)c=['180!',rnd(['One hundred and eighty!','Maximum für '+n+'!','Das Board brennt!',n+' lässt es krachen'])];else if(pts>=140)c=[pts+'!',rnd(['Monster-Aufnahme von '+n,n+' ist im Tunnel','Was für ein Brett, '+n])];else if(pts>=100)c=[rnd(['Ton!','Tonne!','Hundert plus!'])+' '+pts,rnd(['Stark, '+n,'Sauber, '+n,n+' zeigt, wie es geht','Gut gezielt, '+n])]}
   }else if(t==='cricket'&&done){const m=(p.ok||0)-(G.ts.ok||0);
-    if(m>=9)c=['9 Marks!','Perfekte Aufnahme von '+n];else if(m>=6)c=[m+' Marks!','Stark, '+n];
+    if(m>=9)c=['9 Marks!',rnd(['Perfekte Aufnahme von '+n,'Mehr geht nicht, '+n,n+' ist nicht zu stoppen'])];else if(m>=6)c=[m+' Marks!',rnd(['Stark, '+n,n+' räumt auf','Da wackelt die Scheibe, '+n])];
   }else if(t==='golf'){if(G.hs===1&&D.length&&GAMES.golf.strokes(G,D[D.length-1])===1)c=['Hole in one!',n+' an Loch '+G.round];
-  }else if(t==='clock'&&done){if((p.ok||0)-(G.ts.ok||0)===3)c=['3 von 3!',n+' ist on fire'];
+  }else if(t==='clock'&&done){if((p.ok||0)-(G.ts.ok||0)===3)c=['3 von 3!',rnd([n+' ist on fire',n+' trifft alles','Makellos, '+n])];
   }else if(t==='shanghai'&&G.winners&&G.msg==='Shanghai!')c=['Shanghai!',n+' beendet es sofort'];
   else if(t==='killer'){if(p.kill&&!G.ts.kill&&G.msg.endsWith('Killer!'))c=['Killer!',n+' geht auf die Jagd'];else if(G.msg.endsWith('raus!'))c=['Ausgeschaltet!',G.msg]}
-  else if((t==='high'||t==='sc')&&done){const x=sum(D.map(val));if(x===180)c=['180!','One hundred and eighty!'];else if(x>=100)c=['Ton! '+x,'Stark, '+n]}
+  else if((t==='high'||t==='sc')&&done){const x=sum(D.map(val));if(x===180)c=['180!',rnd(['One hundred and eighty!','Maximum für '+n+'!','Das Board brennt!'])];else if(x>=100)c=[rnd(['Ton!','Tonne!','Hundert plus!'])+' '+x,rnd(['Stark, '+n,'Sauber, '+n,'Gut gezielt, '+n])]}
   if(!c&&done&&D.length===3&&D.every(d=>d.n===25&&d.m))c=['Bull-Hattrick!','Drei Bulls von '+n];
   if(c)party(c[0],c[1]);
 }
 
 const DISS={
-  2:['Die Scheibe ist übrigens das runde Ding da vorne.','Zweimal nichts. Das nennt man Konstanz.','Aufwärmen war vor dem Spiel, {n}.','{n}, soll jemand das Licht anmachen?'],
-  3:['{n}, die Wand hat angerufen. Sie will Schmerzensgeld.','Drei am Stück. Schon mal Curling probiert?','Luke Littler war mit 16 besser. Mit 6 auch.','{n} spielt heute offensichtlich für die Gegner.'],
-  4:['{n}, wir holen dir Stützräder.','Ab jetzt zählt auch das Haus als Treffer.','Die Darts haben einen Anwalt eingeschaltet.','{n}, die nächste Runde Bier geht auf dich. Das triffst du wenigstens.']};
+  2:["Die Scheibe ist übrigens das runde Ding da vorne.", "Zweimal nichts. Das nennt man Konstanz.", "Aufwärmen war vor dem Spiel, {n}.", "{n}, soll jemand das Licht anmachen?", "{n}, zielen ist wie pinkeln: nicht nur ungefähr in die Richtung.", "So wenig Treffer hatte {n} zuletzt beim Online-Dating.", "{n}, war das ein Wurf oder ein Krampf?", "Kurz und daneben. Kennt {n} wohl auch aus dem Schlafzimmer.", "{n} wirft wie nach dem sechsten Bier. Nach dem zweiten.", "Die Scheibe hat {n} gerade auf lautlos gestellt.", "{n}, du darfst die Augen beim Werfen auch offen lassen.", "Das war knapp. Also knapp am ganzen Board vorbei.", "{n} trifft so selten, sogar die Ex ist beeindruckt.", "Hat jemand {n} gesagt, dass es keine Punkte für Stil gibt?", "{n}, der Dart soll in die Scheibe, nicht in die Tapete.", "Zwei Aufnahmen, null Würde.", "{n} spielt heute Verstecken mit den Punkten.", "{n}, auch blinde Hühner finden mal ein Korn. Du offenbar nicht.", "{n} zielt wohl so, wie {n} einparkt.", "{n}, Vorspiel ist vorbei. Jetzt bitte treffen.", "Gut, dass Darts nicht nach Treffern bezahlt wird, {n}.", "{n}, mit der Hand wars wohl auch schon mal besser.", "Der Kühlschrank wär näher gewesen, {n}.", "{n}, das war mutig. Dumm, aber mutig."],
+  3:["{n}, die Wand hat angerufen. Sie will Schmerzensgeld.", "Drei am Stück. Schon mal Curling probiert?", "Luke Littler war mit 16 besser. Mit 6 auch.", "{n} spielt heute offensichtlich für die Gegner.", "{n} hat heute schon öfter danebengeschossen als ein Teenager im Dunkeln.", "Dreimal nix. {n}, bist du sicher, dass das dein Hobby ist?", "Selbst der Staubsauger trifft öfter, {n}.", "{n}, bei dir ist nicht nur der Dart schlaff.", "{n} wirft wie ein Pinguin mit Liebeskummer.", "Das Board hat {n} blockiert.", "{n}, hast du deine Brille im Klo vergessen? Oder den Kopf?", "Drei Fehlwürfe. Deine Mutter wäre stolz. Auf jemand anderen.", "{n}, die Treffer sind wie deine Haare: werden immer weniger.", "{n} zielt auf die 20 und trifft das Selbstwertgefühl.", "Wer {n} beim Werfen zuschaut, braucht danach Therapie.", "{n}, so viel Luft wie du hat nur ein Furz.", "Hier riecht es nach Niederlage. Oder hat {n} gefurzt?", "{n}, bitte nur noch mit Helm in der Nähe der Scheibe.", "{n} wirft so schlecht, sogar die Pfeile schämen sich.", "Drei Darts, drei Ausreden. Leg los, {n}.", "{n}, Grösse ist nicht alles. Treffen aber schon.", "Die Fliegen an der Wand haben mehr Treffer als {n}.", "{n} trifft heute nur das Bier. Und das auch nur knapp.", "Gratuliere {n}, du hast die Scheibe erfolgreich umgangen."],
+  4:["{n}, wir holen dir Stützräder.", "Ab jetzt zählt auch das Haus als Treffer.", "Die Darts haben einen Anwalt eingeschaltet.", "{n}, die nächste Runde Bier geht auf dich. Das triffst du wenigstens.", "{n}, bei dieser Quote wärst du sogar im Puff abgewiesen worden.", "Wir sammeln für {n}: Brille, Nachhilfe und ein neues Hobby.", "{n} ist der Grund, warum es Gebrauchsanweisungen gibt.", "Langsam glaube ich, {n} trifft absichtlich nicht. Aus Mitleid.", "{n}, das ist kein Darts mehr. Das ist Körperverletzung an der Wand.", "So oft daneben. {n}, ist das bei dir auch sonst so?", "{n} sollte Kondome verkaufen. Die gehen auch nie rein.", "Die Nachbarn fragen, wer hier dauernd gegen die Wand hämmert. Es ist {n}.", "{n}, ich hab schon besoffene Tauben gesehen, die besser zielen.", "Nach dieser Serie sollte {n} eigentlich eine Runde ausgeben. Oder zwei.", "Selbst ein Furz hat mehr Richtung als {n}s Darts.", "{n}, deine Darts haben die Kündigung eingereicht.", "Wenn {n} so weiterspielt, adoptiert die Wand {n}.", "{n}, Darts ist kein Mannschaftssport. Hör auf, für die anderen zu spielen.", "Neuer Rekord: {n} hat die Scheibe noch nie gesehen.", "{n}, dein letztes Date hat angerufen. Es kennt das Problem.", "Der Pfeil sucht den Weg. Wie {n} nach dem fünften Bier zum Klo.", "{n}, wenn Versagen eine Disziplin wär, hättest du Gold.", "Die Scheibe hat {n} angezeigt. Wegen Belästigung von Wänden.", "{n} – die menschliche Fehlwurfmaschine."]};
+// Sprüche-Beutel: jeder Spruch kommt erst wieder, wenn alle seiner Stufe dran waren (pro Gerät gemerkt)
+function dissPick(k){const L=DISS[k],B=LS.get('oche.dissbag',{});let b=(B[k]||[]).filter(i=>i<L.length);
+  if(!b.length){b=L.map((_,i)=>i);for(let i=b.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[b[i],b[j]]=[b[j],b[i]]}}
+  const i=b.pop();B[k]=b;LS.set('oche.dissbag',B);return L[i]}
 function isBad(p){
   const t=G.type,ok=(p.ok||0)-(G.ts.ok||0);
   if(G.darts.length<3&&!G.over&&t!=='golf')return null;
@@ -1416,8 +1463,7 @@ function judge(){
   const p=G.ps[G.cur],b=isBad(p);if(b===null)return;
   p.streak=b?(p.streak||0)+1:0;
   if(p.streak<2||SET().diss==='aus')return;
-  const L=DISS[Math.min(p.streak,4)];
-  party(p.streak+'× daneben',L[Math.random()*L.length|0].replace('{n}',p.name),true);
+  party(p.streak+'× daneben',dissPick(Math.min(p.streak,4)).replace(/\{n\}/g,p.name),true);
 }
 
 function leader(){
@@ -1689,7 +1735,7 @@ function render(){
       <div class="mid"><div class="scores">${G.ps.map((q,i)=>`<div class="sc${i===G.cur?' act':''}${g.alive&&!g.alive(q)?' out':''}" style="--c:${col(q.color)}" data-a="pinfo" data-v="${i}">${av(curMem(q)||q)}<div class="who"><b>${esc(q.name)}${i===leader()?CROWN:''}</b>${q.team?`<small class="tm">${q.mem.map((m,k)=>k===q.mi%q.mem.length?'<b>▶ '+esc(m.name)+'</b>':esc(m.name)).join(' · ')}</small>`:''}<span class="avg">${avgOf(q)}</span><small>${G.type==='cricket'?'':g.sub(G,q)}</small>${G.type==='cricket'?g.sub(G,q):''}</div><span class="big">${g.big(q,G)}</span></div>`).join('')}</div>
       ${g.extra&&G.type!=='x01'?g.extra(G):''}${panels.map(f=>{try{return f(clone(G))||''}catch(e){return ''}}).join('')}</div>
       ${G.type==='x01'?g.extra(G):''}
-      <div class="darts">${[0,1,2].map(i=>G.darts[i]?`<div class="slot f">${lab(G.darts[i])}</div>`:`<div class="slot"><svg class="dicon" viewBox="0 0 34 12" aria-hidden="true"><path d="M9 6L5.5 1.4Q5 .8 4.2 .8L.6 .8Q0 .8 .3 1.4L2.4 6L.3 10.6Q0 11.2 .6 11.2L4.2 11.2Q5 11.2 5.5 10.6Z" fill="currentColor"/><rect x="8" y="5.3" width="8" height="1.4" rx=".7" fill="currentColor"/><path d="M16 4.6Q16 3.6 17 3.6L24 3.8Q25 3.9 25 4.8L25 7.2Q25 8.1 24 8.2L17 8.4Q16 8.4 16 7.4Z" fill="currentColor"/><path d="M25 5.4L34 6L25 6.6Z" fill="currentColor"/></svg>${i+1}</div>`).join('')}</div>
+      <div class="darts">${[0,1,2].map(i=>G.darts[i]?`<div class="slot f">${lab(G.darts[i])}</div>`:`<div class="slot"><svg class="dicon" viewBox="0 0 34 12" aria-hidden="true"><g fill="currentColor"><path d="M.9 .6L7 .6Q7.5 .6 7.8 1L11.4 5.3L11.4 6.7L7.8 11Q7.5 11.4 7 11.4L.9 11.4Q.1 11.4 .1 10.6L.1 1.4Q.1 .6 .9 .6Z"/><rect x="11.4" y="5.2" width="6.4" height="1.6" rx=".3" opacity=".6"/><rect x="18.2" y="5" width="5.6" height="2"/><rect x="17.8" y="4.3" width=".6" height="3.4" rx=".2"/><rect x="18.40" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="19.15" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="19.90" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="20.65" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="21.40" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="22.15" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="22.90" y="4.4" width=".5" height="3.2" rx=".1"/><path d="M23.6 4.4L26.3 4.5L27.6 5.3L27.6 6.7L26.3 7.5L23.6 7.6Z"/><path d="M27.6 5.45L34 5.9L34 6.1L27.6 6.55Z"/></g></svg>${i+1}</div>`).join('')}</div>
       <div class="msg${G.bad?' bad':''}" aria-live="polite">${esc(G.msg)}</div>
       <div class="act-row"><button class="undo" data-a="undo" ${hist.length?'':'disabled'}>${UNDO}Zurück</button><button data-a="miss" ${G.over?'disabled':''} title="Restliche Darts daneben, nächster Spieler">Daneben →</button><button class="primary" data-a="next" ${G.darts.length?'':'disabled'}>${G.legEnd?'Nächstes Leg':'Weiter →'}</button></div>
     </div><div class="boardbox">${inputArea(g)}</div></div>`;
