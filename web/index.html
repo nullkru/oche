@@ -28,6 +28,20 @@
   --disp:'Barlow Condensed','Arial Narrow',sans-serif; --body:'Barlow',system-ui,sans-serif;
 }
 :root[data-theme=hell]{--bg:#2b3430;--panel:#36413b;--panel2:#435048;--line:#5a6a61;--fg:#fbf7ec;--mute:#bcc8c0}
+/* Wald/Holz: dunkles Holz, Moos-Grün */
+:root[data-theme=wald]{--bg:#1c150f;--panel:#2b2118;--panel2:#3b2d20;--line:#5a4430;--fg:#f4ead6;--mute:#bba98f;--accent:#5a9e3e;--gold:#e3ac4c;--red:#c9543b;--ink:#120d08}
+:root[data-theme=wald] body{background-image:repeating-linear-gradient(92deg,rgba(255,220,170,.025) 0 2px,transparent 2px 9px,rgba(0,0,0,.05) 9px 11px,transparent 11px 23px)}
+/* Weiss: wirklich hell */
+:root[data-theme=weiss]{color-scheme:light;--bg:#f3f2ee;--panel:#ffffff;--panel2:#e8e7e1;--line:#cfccc2;--fg:#1c201e;--mute:#5d6660;--accent:#178a50;--gold:#a26f05;--red:#c4372f;--ink:#ffffff}
+:root[data-theme=weiss] .prow .m1,:root[data-theme=weiss] .muls .m1{color:var(--fg)}
+:root[data-theme=weiss] .cheer span{color:#fff}
+:root[data-theme=weiss] .tile.hot{background:linear-gradient(140deg,#d3efdf,var(--panel))}:root[data-theme=weiss] .tile.train{background:linear-gradient(140deg,#f5ead0,var(--panel))}
+:root[data-theme=garage] .tile.hot{background:linear-gradient(140deg,#4a3a10,var(--panel))}
+:root[data-theme=weiss] .modal{background:rgba(30,30,30,.45)}
+/* Garage: Beton, Werkstatt-Gelb */
+:root[data-theme=garage]{--bg:#1d1e20;--panel:#2a2c2f;--panel2:#37393d;--line:#4d5056;--fg:#ececea;--mute:#a5a8ad;--accent:#f0a30a;--gold:#ffd23f;--red:#e5432f;--ink:#151515}
+:root[data-theme=garage] body{background-image:radial-gradient(rgba(255,255,255,.035) 1px,transparent 1px),radial-gradient(rgba(0,0,0,.25) 1px,transparent 1px);background-size:7px 7px,11px 11px;background-position:0 0,3px 5px}
+:root[data-theme=garage] body::before{content:'';position:fixed;left:0;right:0;top:0;height:6px;z-index:30;background:repeating-linear-gradient(-45deg,#f0b400 0 12px,#151515 12px 24px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{background:var(--bg);color:var(--fg);font:17px/1.45 var(--body);
   padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));padding-block:14px}
@@ -1195,7 +1209,8 @@ function submitSum(x,nd){
 const GEAR='<button class="gear" data-a="settings" title="Einstellungen" aria-label="Einstellungen"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>';
 // Einstellungen pro Gerät (Zahnrad neben der Eingabe-Auswahl)
 const SET=()=>Object.assign({auto:false,theme:'dunkel'},LS.get('oche.set',{}));
-function applyTheme(){const t=SET().theme;document.documentElement.dataset.theme=t==='hell'?'hell':'';document.querySelector('meta[name=theme-color]')?.setAttribute('content',t==='hell'?'#2b3430':'#0e1210')}
+const THEMES=[['dunkel','Dunkel','#0e1210'],['hell','Heller','#2b3430'],['wald','Wald/Holz','#1c150f'],['weiss','Weiss','#f3f2ee'],['garage','Garage','#1d1e20']];
+function applyTheme(){const t=THEMES.find(x=>x[0]===SET().theme)||THEMES[0];document.documentElement.dataset.theme=t[0]==='dunkel'?'':t[0];document.querySelector('meta[name=theme-color]')?.setAttribute('content',t[2])}
 applyTheme();
 // Auto weiter: nach dem dritten Dart kurz warten, dann zum nächsten Spieler (wenn nichts anderes passiert ist)
 function autoNext(){if(!SET().auto||!G||G.winners||G.legEnd||G.pick!=null||!G.over)return;const h=hist.length,g0=G;
@@ -1537,7 +1552,7 @@ function renderModal(){
   if(confirmQ?.set){const S=SET(),ch=(k,v,l)=>`<button class="${(k==='auto'?(S.auto?'1':'0'):S[k])===v?'on':''}" data-a="setopt" data-v="${k},${v}">${l}</button>`;
     modal.innerHTML=`<div class="modal"><div class="box"><h3>Einstellungen</h3>
     <div class="opt"><label>Auto weiter</label><div class="chips">${ch('auto','0','Aus')}${ch('auto','1','Ein')}</div><small class="muted">Ein: nach dem dritten Dart geht es automatisch zum nächsten Spieler.</small></div>
-    <div class="opt"><label>Farben</label><div class="chips">${ch('theme','dunkel','Dunkel')}${ch('theme','hell','Heller')}</div></div>
+    <div class="opt"><label>Farben</label><div class="chips">${THEMES.map(([k,l])=>ch('theme',k,l)).join('')}</div></div>
     <small class="muted">Gilt nur auf diesem Gerät.</small>
     <div class="row" style="justify-content:flex-end"><button class="primary" data-a="no">Fertig</button></div></div></div>`;return}
   if(confirmQ?.cam){modal.innerHTML=`<div class="modal"><div class="box"><h3>Video-System (in Vorbereitung)</h3>
