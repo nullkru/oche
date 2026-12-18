@@ -13,7 +13,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Oche">
-<script>if(location.protocol==='http:'&&!/^(localhost|127\.0\.0\.1)$/.test(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)</script>
+<script>
+document.addEventListener('touchstart',()=>{},{passive:true}); // iOS: :active-Effekt bei Tasten
+if(location.protocol==='http:'&&!/^(localhost|127\.0\.0\.1)$/.test(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)</script>
 <script>if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))</script>
 <meta name="claude:search" content="A tablet-friendly darts scoring app in German with player management and statistics. Tap a dartboard to enter throws for X01 (301/501/701), Golf, Cricket, Around the Clock, Shanghai, Killer and High Score, each with rule options. Dark pub look with green and red accents. Also a Dart Zähler or Scoreboard.">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -146,7 +148,9 @@ th.now,td.now{background:var(--panel2)}
 .toast{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:40;background:var(--panel2);border:2px solid var(--gold);border-radius:16px;padding:10px 20px;display:flex;flex-direction:column;align-items:center;box-shadow:0 8px 30px rgba(0,0,0,.5);animation:toastin .25s ease-out,toastout .3s ease-in 1.5s forwards;pointer-events:none;max-width:92vw;text-align:center}
 .toast b{font:700 22px var(--disp);color:var(--fg)}.toast small{color:var(--mute);font-size:13px}
 @keyframes toastin{from{opacity:0;transform:translate(-50%,16px)}}@keyframes toastout{to{opacity:0;transform:translate(-50%,10px)}}
-button:active:not(:disabled){transform:scale(.96)}
+button{transition:filter .3s ease-out,transform .12s ease-out}
+button:active:not(:disabled){transform:scale(.96);filter:brightness(var(--tap,1.2));transition:none}
+:root[data-theme=weiss],:root[data-theme=party]{--tap:.9}
 .slot .dicon{width:1.6em;height:.56em;margin-right:.25em;opacity:.85}
 .slot{grid-auto-flow:column;align-items:center;justify-content:center;background:var(--panel);border:1px dashed var(--line);border-radius:14px;min-height:64px;display:grid;place-items:center;font:700 32px var(--disp);color:var(--mute)}
 .slot.f{border-style:solid;color:var(--fg);background:var(--panel2)}
@@ -329,7 +333,7 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
 @keyframes fall{to{transform:translateY(105vh) rotate(var(--r))}}
 @keyframes cheerout{to{opacity:0}}
 @media (prefers-reduced-motion:reduce){.cheer i{display:none}.cheer b,#board .aim{animation:none}}
-@media (prefers-reduced-motion:reduce){button:active{transform:none}}
+@media (prefers-reduced-motion:reduce){button:active{transform:none}button,button:active:not(:disabled){transition:none;transform:none}}
 
 /* Cricket auf Tablet: Zahlen-Kacheln links in der Eingabe grösser (Handy unverändert) */
 @media (min-width:600px) and (min-height:501px){
