@@ -186,6 +186,7 @@ button.undo:disabled svg{color:inherit}
 .uileg li::marker{color:#ff2fa0;font-weight:700}
 .clubtag{display:inline-block;vertical-align:middle;margin-left:10px;padding:2px 9px;border:1px solid var(--line);border-radius:999px;font:600 13px var(--disp);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:599px){.clubtag{display:none}}
+.prbox{border:1px solid var(--gold);border-radius:14px;padding:10px 14px;display:flex;flex-direction:column;gap:4px;background:rgba(242,184,64,.08)}.prbox>b{color:var(--gold);font:700 20px var(--disp);letter-spacing:.04em}.prbox span{font-weight:600}.prbox small{color:var(--mute)}
 .dur{margin:0;text-align:center;color:var(--mute);font-size:17px}.dur b{color:var(--gold);font:700 22px var(--disp)}
 .winbtns{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px;position:sticky;bottom:-18px;background:var(--panel);padding:10px 0}
 .winbtns button{padding:6px}
@@ -458,16 +459,9 @@ async function delPlayer(id){
   if(db){try{await db.doc('players/'+id).delete()}catch(e){alertBox('Löschen hat nicht geklappt.');return}}
   players=players.filter(p=>p.id!==id); if(!db)LS.set('oche.players',players); render();
 }
-async function saveMatch(){
-  const id=G.id||newId();
-  if(G.ps.some(p=>p.team)){
-    // Team-Spiel: Statistik pro Spieler. Bestwerte nur, wo sie zu einem einzelnen Spieler gehören (Schnitt)
-    const m={t:Date.now(),...(gDur(G)?{dur:Math.round(gDur(G)/1000)}:{}),game:G.type,...(varOf(G.type,G.o)?{v:varOf(G.type,G.o)}:{}),ps:G.ps.flatMap(p=>p.mem.map(x=>x.id)),win:G.winners.flatMap(i=>G.ps[i].mem.map(x=>x.id)),st:{},teams:G.ps.map(p=>({n:p.name,ps:p.mem.map(x=>x.id)}))};
-    G.ps.forEach(p=>p.mem.forEach(x=>{if((G.type==='x01'||G.type==='sc')&&x.nd)m.st[x.id]={k:G.type==='x01'?'avg':'sc',v:+(x.sc/x.nd*3).toFixed(1)}}));
-    if(db){try{await db.doc('matches/'+id).set(m)}catch(e){}}else{matches.push({id,...m});LS.set('oche.matches',matches)}
-    Oche.emit('match:saved',{game:id,match:m});return;
-  }
-  const m={t:Date.now(),...(gDur(G)?{dur:Math.round(gDur(G)/1000)}:{}),game:G.type,...(varOf(G.type,G.o)?{v:varOf(G.type,G.o)}:{}),ps:G.ps.map(p=>p.id),win:G.winners.map(i=>G.ps[i].id),st:{}};
+// Statistik-Werte eines Spiels pro Spieler (für Bestwerte). Auch für die PR-Anzeige am Spielende.
+function buildSt(G){const st={};
+  if(G.ps.some(p=>p.team)){G.ps.forEach(p=>p.mem.forEach(x=>{if((G.type==='x01'||G.type==='sc')&&x.nd)st[x.id]={k:G.type==='x01'?'avg':'sc',v:+(x.sc/x.nd*3).toFixed(1)}}));return st}
   G.ps.forEach((p,pi)=>{let v=null,k='';
     let more=null;const won=G.winners.includes(pi);
     if(G.type==='x01'){if(p.nd){v=+(p.pts/p.nd*3).toFixed(1);k='avg';more={};if(p.bl)more['leg'+G.o.start]=p.bl;if(p.bc)more.co=p.bc;if(p.x?.best)more.ht=p.x.best}}
@@ -490,7 +484,19 @@ async function saveMatch(){
     else if(G.type==='jdc'){v=p.s;k='jdc'}
     else if(G.type==='rco'){if(p.att){v=Math.round(p.chk/p.att*100);k='rcq'}}
     else if(G.type==='sc'){if(p.nd){v=+(p.s/p.nd*3).toFixed(1);k='sc'}}
-    if(v!==null)m.st[p.id]=more&&Object.keys(more).length?{k,v,more}:{k,v};else if(more)m.st[p.id]={more}});
+    if(v!==null)st[p.id]=more&&Object.keys(more).length?{k,v,more}:{k,v};else if(more)st[p.id]={more}});
+  return st}
+async function saveMatch(){
+  const id=G.id||newId();
+  if(G.ps.some(p=>p.team)){
+    // Team-Spiel: Statistik pro Spieler. Bestwerte nur, wo sie zu einem einzelnen Spieler gehören (Schnitt)
+    const m={t:Date.now(),...(gDur(G)?{dur:Math.round(gDur(G)/1000)}:{}),game:G.type,...(varOf(G.type,G.o)?{v:varOf(G.type,G.o)}:{}),ps:G.ps.flatMap(p=>p.mem.map(x=>x.id)),win:G.winners.flatMap(i=>G.ps[i].mem.map(x=>x.id)),st:{},teams:G.ps.map(p=>({n:p.name,ps:p.mem.map(x=>x.id)}))};
+    m.st=buildSt(G);
+    if(db){try{await db.doc('matches/'+id).set(m)}catch(e){}}else{matches.push({id,...m});LS.set('oche.matches',matches)}
+    Oche.emit('match:saved',{game:id,match:m});return;
+  }
+  const m={t:Date.now(),...(gDur(G)?{dur:Math.round(gDur(G)/1000)}:{}),game:G.type,...(varOf(G.type,G.o)?{v:varOf(G.type,G.o)}:{}),ps:G.ps.map(p=>p.id),win:G.winners.map(i=>G.ps[i].id),st:{}};
+  m.st=buildSt(G);
   if(db){try{await db.doc('matches/'+id).set(m)}catch(e){}}
   else{matches.push({id,...m});LS.set('oche.matches',matches)}
   Oche.emit('match:saved',{game:id,match:m});
@@ -1350,7 +1356,14 @@ function track(d,total){
 // Spieldauer in ms (alte Spiele ohne t0: Startzeit steckt in der Spiel-Id)
 const gDur=G=>{const a=G.t0||parseInt(G.id.slice(0,-5),36),b=G.t1||G.tu||Date.now();return a&&b>a?b-a:null};
 const fDur=ms=>{const m=Math.round(ms/60000);return m<1?'unter 1 Min':m<60?m+' Min':Math.floor(m/60)+' Std '+String(m%60).padStart(2,'0')+' Min'};
+// Persönliche Rekorde in diesem Spiel: besser als alle bisherigen gespeicherten Spiele (Mirko 18.12.)
+function prsOf(G){const st=buildSt(G),out={};
+  for(const [pid,x] of Object.entries(st)){const pl=players.find(q=>q.id===pid);if(!pl)continue;const old=pstats(pl).best,l=[];
+    const chk=(k,v)=>{if(typeof v!=='number'||!(k in old))return;if(lowBest(k)?v<old[k]:v>old[k])l.push({k,v,o:old[k]})};
+    if(x.k)chk(x.k,x.v);Object.entries(x.more||{}).forEach(([k,v])=>chk(k,v));if(l.length)out[pid]=l}
+  return out}
 function summary(){
+  const PR=prsOf(G),nm=id=>esc(players.find(q=>q.id===id)?.name||''),fv=v=>Number.isInteger(v)?v:v.toFixed(1);
   const t=G.type,P=G.ps,f=v=>v==null?'–':Number.isInteger(v)?String(v):v.toFixed(1);
   const rows=[],add=(l,get,dir)=>rows.push({l,dir,v:P.map(get)});
   const X=p=>p.x||{},per=(a,p)=>p.nd?a/p.nd*3:null;
@@ -1379,10 +1392,11 @@ function summary(){
   const body=rows.map(r=>{const ok=r.v.filter(v=>v!=null);let b=null;
     if(r.dir&&P.length>1&&new Set(ok).size>1)b=r.dir>0?Math.max(...ok):Math.min(...ok);
     return `<tr><td>${r.l}</td>${r.v.map((v,i)=>{const hi=b!==null&&v===b;if(hi)stars[i].push(r.l);return `<td class="${hi?'top1':''}">${hi?'★ ':''}${f(v)}</td>`}).join('')}</tr>`}).join('');
-  const cards=P.length>1?`<div class="shine">${P.map((p,i)=>`<div style="--c:${col(p.color)}">${av(p)}<b>${esc(p.name)}${G.winners.includes(i)?CROWN:''}</b><small>${stars[i].length?'Brillierte bei: '+stars[i].join(', '):'War auch dabei.'}</small></div>`).join('')}</div>`:'';
+  const cards=P.length>1?`<div class="shine">${P.map((p,i)=>`<div style="--c:${col(p.color)}">${av(p)}<b>${esc(p.name)}${G.winners.includes(i)?CROWN:''}${PR[p.id]?' <span title="Persönlicher Rekord">🏆</span>':''}</b><small>${stars[i].length?'Brillierte bei: '+stars[i].join(', '):'War auch dabei.'}</small></div>`).join('')}</div>`:'';
   const mem=P.some(p=>p.team)?`<div class="tablewrap sumtable"><table><tr><th>Spieler</th><th>Team</th><th>Darts</th><th>Ø / 3 Darts</th></tr>${P.flatMap(p=>p.mem.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(p.name)}</td><td>${x.nd||0}</td><td>${x.nd?(x.sc/x.nd*3).toFixed(1):'–'}</td></tr>`)).join('')}</table></div>`:'';
   const d=gDur(G),dur=d?`<p class="dur">⏱ Spieldauer: <b>${fDur(d)}</b></p>`:'';
-  return dur+cards+`<div class="tablewrap sumtable"><table><tr><th></th>${P.map(p=>`<th>${esc(p.name)}</th>`).join('')}</tr>${body}</table></div>`+mem;
+  const prs=Object.keys(PR).length?`<div class="prbox"><b>🏆 Persönlicher Rekord!</b>${Object.entries(PR).map(([id,l])=>l.map(r=>`<div><span>${nm(id)}</span> ${esc(bestLabel(r.k))}: <b>${fv(r.v)}</b> <small>(bisher ${fv(r.o)})</small></div>`).join('')).join('')}</div>`:'';
+  return dur+prs+cards+`<div class="tablewrap sumtable"><table><tr><th></th>${P.map(p=>`<th>${esc(p.name)}</th>`).join('')}</tr>${body}</table></div>`+mem;
 }
 
 /* ---------- views ---------- */
