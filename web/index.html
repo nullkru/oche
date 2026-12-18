@@ -143,7 +143,12 @@ th.now,td.now{background:var(--panel2)}
 .marks span i{display:block;font-style:normal;font-size:22px;line-height:1;color:var(--fg);min-height:22px}
 .marks span.cl{background:var(--accent);color:var(--ink)} .marks span.cl i{color:var(--ink)}
 .darts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.slot{background:var(--panel);border:1px dashed var(--line);border-radius:14px;min-height:64px;display:grid;place-items:center;font:700 32px var(--disp);color:var(--mute)}
+.toast{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:40;background:var(--panel2);border:2px solid var(--gold);border-radius:16px;padding:10px 20px;display:flex;flex-direction:column;align-items:center;box-shadow:0 8px 30px rgba(0,0,0,.5);animation:toastin .25s ease-out,toastout .3s ease-in 1.5s forwards;pointer-events:none;max-width:92vw;text-align:center}
+.toast b{font:700 22px var(--disp);color:var(--fg)}.toast small{color:var(--mute);font-size:13px}
+@keyframes toastin{from{opacity:0;transform:translate(-50%,16px)}}@keyframes toastout{to{opacity:0;transform:translate(-50%,10px)}}
+button:active:not(:disabled){transform:scale(.96)}
+.slot .dicon{width:1.6em;height:.56em;margin-right:.25em;opacity:.85}
+.slot{grid-auto-flow:column;align-items:center;justify-content:center;background:var(--panel);border:1px dashed var(--line);border-radius:14px;min-height:64px;display:grid;place-items:center;font:700 32px var(--disp);color:var(--mute)}
 .slot.f{border-style:solid;color:var(--fg);background:var(--panel2)}
 .msg{min-height:28px;text-align:center;font:600 22px var(--disp);letter-spacing:.04em;color:var(--gold)}
 .msg.bad{color:var(--red)}
@@ -1321,13 +1326,13 @@ function submitSum(x,nd){
 }
 const GEAR='<button class="gear" data-a="settings" title="Einstellungen" aria-label="Einstellungen"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>';
 // Einstellungen pro Gerät (Zahnrad neben der Eingabe-Auswahl)
-const SET=()=>Object.assign({auto:false,theme:'dunkel',diss:'moderat'},LS.get('oche.set',{}));
+const SET=()=>Object.assign({auto:false,ad:'1500',theme:'dunkel',diss:'moderat'},LS.get('oche.set',{}));
 const THEMES=[['dunkel','Dunkel','#0e1210'],['hell','Heller','#2b3430'],['wald','Wald/Holz','#1c150f'],['weiss','Weiss','#f3f2ee'],['garage','Garage','#1d1e20'],['party','Party','#fff3fa'],['retro','80/90er','#140a26'],['weed','Weed 🌿','#0e180c']];
 function applyTheme(){const t=THEMES.find(x=>x[0]===SET().theme)||THEMES[0];document.documentElement.dataset.theme=t[0]==='dunkel'?'':t[0];document.querySelector('meta[name=theme-color]')?.setAttribute('content',t[2])}
 applyTheme();
 // Auto weiter: nach dem dritten Dart kurz warten, dann zum nächsten Spieler (wenn nichts anderes passiert ist)
 function autoNext(){if(!SET().auto||!G||G.winners||G.legEnd||G.pick!=null||!G.over)return;const h=hist.length,g0=G;
-  setTimeout(()=>{if(G===g0&&hist.length===h&&G.over&&!G.winners&&!G.legEnd&&!confirmQ)nextTurn()},1500)}
+  setTimeout(()=>{if(G===g0&&hist.length===h&&G.over&&!G.winners&&!G.legEnd&&!confirmQ)nextTurn()},+SET().ad||1500)}
 function inputArea(g){
   if(G.pick!=null)return pickPad();
   const t=G.type,o=IN[t]||IN._,mo=inMode(t),tg=g.targets?g.targets(G):null;
@@ -1356,6 +1361,9 @@ function avgOf(q){
   return out.map(x=>'<i>'+x+'</i>').join('');
 }
 
+// Kurze Rückmeldung unten (z.B. nach «Daneben»), blockiert nichts
+let toastT=null;function toast(t,who){document.querySelector('.toast')?.remove();clearTimeout(toastT);const e=document.createElement('div');e.className='toast';e.setAttribute('role','status');
+  e.innerHTML=(who?'<small></small>':'')+'<b></b>';if(who)e.querySelector('small').textContent=who;e.querySelector('b').textContent=t;document.body.appendChild(e);toastT=setTimeout(()=>e.remove(),1800)}
 let cheerT=null;
 function party(big,small,diss){
   document.querySelector('.cheer')?.remove();clearTimeout(cheerT);
@@ -1677,7 +1685,7 @@ function render(){
       <div class="mid"><div class="scores">${G.ps.map((q,i)=>`<div class="sc${i===G.cur?' act':''}${g.alive&&!g.alive(q)?' out':''}" style="--c:${col(q.color)}" data-a="pinfo" data-v="${i}">${av(curMem(q)||q)}<div class="who"><b>${esc(q.name)}${i===leader()?CROWN:''}</b>${q.team?`<small class="tm">${q.mem.map((m,k)=>k===q.mi%q.mem.length?'<b>▶ '+esc(m.name)+'</b>':esc(m.name)).join(' · ')}</small>`:''}<span class="avg">${avgOf(q)}</span><small>${G.type==='cricket'?'':g.sub(G,q)}</small>${G.type==='cricket'?g.sub(G,q):''}</div><span class="big">${g.big(q,G)}</span></div>`).join('')}</div>
       ${g.extra&&G.type!=='x01'?g.extra(G):''}${panels.map(f=>{try{return f(clone(G))||''}catch(e){return ''}}).join('')}</div>
       ${G.type==='x01'?g.extra(G):''}
-      <div class="darts">${[0,1,2].map(i=>G.darts[i]?`<div class="slot f">${lab(G.darts[i])}</div>`:`<div class="slot">${i+1}</div>`).join('')}</div>
+      <div class="darts">${[0,1,2].map(i=>G.darts[i]?`<div class="slot f">${lab(G.darts[i])}</div>`:`<div class="slot"><svg class="dicon" viewBox="0 0 34 12" aria-hidden="true"><path d="M0 1L8 6L0 11L3 6Z" fill="currentColor"/><rect x="7" y="5.2" width="9" height="1.6" fill="currentColor"/><rect x="16" y="3.5" width="9" height="5" rx="1.5" fill="currentColor"/><path d="M25 5.2L34 6L25 6.8Z" fill="currentColor"/></svg>${i+1}</div>`).join('')}</div>
       <div class="msg${G.bad?' bad':''}" aria-live="polite">${esc(G.msg)}</div>
       <div class="act-row"><button class="undo" data-a="undo" ${hist.length?'':'disabled'}>${UNDO}Zurück</button><button data-a="miss" ${G.over?'disabled':''} title="Restliche Darts daneben, nächster Spieler">Daneben →</button><button class="primary" data-a="next" ${G.darts.length?'':'disabled'}>${G.legEnd?'Nächstes Leg':'Weiter →'}</button></div>
     </div><div class="boardbox">${inputArea(g)}</div></div>`;
@@ -1702,6 +1710,7 @@ function renderModal(){
   if(confirmQ?.set){const S=SET(),ch=(k,v,l)=>`<button class="${(k==='auto'?(S.auto?'1':'0'):S[k])===v?'on':''}" data-a="setopt" data-v="${k},${v}">${l}</button>`;
     modal.innerHTML=`<div class="modal"><div class="box"><h3>Einstellungen</h3>
     <div class="opt"><label>Auto weiter</label><div class="chips">${ch('auto','0','Aus')}${ch('auto','1','Ein')}</div><small class="muted">Ein: nach dem dritten Dart geht es automatisch zum nächsten Spieler.</small></div>
+    ${S.auto?`<div class="opt"><label>Wartezeit bei Auto weiter</label><div class="chips">${ch('ad','1000','1 s')}${ch('ad','1500','1,5 s')}${ch('ad','2500','2,5 s')}</div></div>`:''}
     <div class="opt"><label>Sprüche bei Fehlwürfen</label><div class="chips">${ch('diss','aus','Aus')}${ch('diss','moderat','Moderat')}${ch('diss','oft','Oft')}</div><small class="muted">Moderat: nur bei einigen Spielen. Oft: bei jedem Spiel.</small></div>
     <div class="opt"><label>Farben</label><div class="chips">${THEMES.map(([k,l])=>ch('theme',k,l)).join('')}</div></div>
     <small class="muted">Gilt nur auf diesem Gerät.</small>
@@ -1793,7 +1802,8 @@ document.addEventListener('click',e=>{
     case'quick':submitSum(+v);break;
     case'digit':if(v==='OK'){if(sumStr!=='')submitSum(+sumStr)}else{sumStr=v==='⌫'?sumStr.slice(0,-1):(sumStr+v).replace(/^0+(?=\d)/,'').slice(0,3);render()}break;
     case'sumdarts':{const x=confirmQ.darts;confirmQ=null;renderModal();submitSum(x,+v);break}
-    case'miss':missRest();break;
+    case'miss':{if(!G||G.winners||G.pick!=null)break;const p0=G.ps[G.cur],left=G.over?0:3-G.darts.length;missRest();
+      if(G&&!G.winners)toast('↷ Daneben'+(left?' · '+left+(left===1?' Dart':' Darts')+' verfehlt':'')+' · '+G.ps[G.cur].name+' ist dran',p0.name);break}
     case'next':nextTurn();break;
     case'undo':undo();break;
     case'pknum':pickNum(+v);break;
