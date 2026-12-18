@@ -27,6 +27,7 @@
   --seg-dark:#161616; --seg-light:#e8dcb8; --wire:#8d948f; --ink:#0b0e0c;
   --disp:'Barlow Condensed','Arial Narrow',sans-serif; --body:'Barlow',system-ui,sans-serif;
 }
+:root[data-theme=hell]{--bg:#2b3430;--panel:#36413b;--panel2:#435048;--line:#5a6a61;--fg:#fbf7ec;--mute:#bcc8c0}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{background:var(--bg);color:var(--fg);font:17px/1.45 var(--body);
   padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));padding-block:14px}
@@ -118,7 +119,8 @@ th.now,td.now{background:var(--panel2)}
 .act-row{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:8px}
 .act-row button{min-height:64px;font-size:19px}
 .boardbox{min-width:0;display:flex;flex-direction:column;align-items:center;gap:10px}
-.seg2{display:flex;gap:6px}
+.seg2{display:flex;gap:6px;position:relative;justify-content:center;align-self:stretch}
+.seg2 button.gear{position:absolute;right:0;top:0;padding:3px 8px;color:var(--mute);background:transparent;border-color:transparent}
 .seg2 button{min-height:32px!important;padding:3px 12px;font-size:14px;border-radius:9px}
 .undo{display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .undo svg{width:1.35em;height:1.35em;flex:none;color:var(--gold)}
@@ -876,13 +878,13 @@ hare:{name:'Hare & Hounds',one:1,min:2,k:'HASE GEGEN HUND',desc:'Der Hase rennt 
   extra(G){const at=a=>ORDER[((a%20)+20)%20];return '<div class="box"><div class="tgs">'+ORDER.map(n=>{const w=G.ps.flatMap((q,i)=>at(q.a)===n?[i?'🐕':'🐇']:[]);return `<span class="${w.length?'now':''}">${n}${w.join('')}</span>`}).join('')+'</div></div>'},
   big:(p,G)=>G.ps[0]===p&&p.a>20?'✓':GAMES.hare.pos(p.a), sub:(G,p)=>G.ps[0]===p?'🐇 Hase · noch '+Math.max(0,21-p.a):'🐕 Hund · '+(G.ps[0].a-p.a)+' dahinter'},
 fb:{name:'Football',k:'BULL, DANN DOUBLES',desc:'Erst mit Bull den Ball holen, dann mit Doubles Tore schiessen.',
-  help:["Anstoss «Bull (50)»: nur das innere Bull holt den Ball. «Bull oder 25»: auch das Single Bull reicht.","Tore zum Sieg: wer zuerst so viele Tore hat, gewinnt.","Hast du den Ball, ist jedes Double ein Tor, auch Bull (50). Die Darts nach dem Anstoss in derselben Aufnahme zählen schon."],
+  help:["Anstoss «Bull (50)»: nur das innere Bull holt den Ball. «Bull oder 25»: auch das Single Bull reicht.","Tore zum Sieg: wer zuerst so viele Tore hat, gewinnt.","Hast du den Ball, ist jedes Double ein Tor, auch Bull (50). Mit «Triple als Tor: Ja» zählen auch Triples als Tor. Die Darts nach dem Anstoss in derselben Aufnahme zählen schon."],
   rules:'Jeder muss zuerst das Bull treffen, um den Ball zu bekommen. Danach ist jedes getroffene Double ein Tor. Wer zuerst die gewählte Anzahl Tore hat, gewinnt.',
-  opts:[['ko','Anstoss',['Bull (50)','Bull oder 25'],'Bull (50)'],['goals','Tore zum Sieg',[3,5,10],10]],
+  opts:[['ko','Anstoss',['Bull (50)','Bull oder 25'],'Bull (50)'],['goals','Tore zum Sieg',[3,5,10],3],['tri','Triple als Tor',['Nein','Ja'],'Nein']],
   init(G){G.ps.forEach(p=>{p.ball=false;p.s=0})},
   dart(G,p,d){if(!p.ball){if(d.n===25&&(d.m===2||(G.o.ko!=='Bull (50)'&&d.m===1))){p.ball=true;G.msg='Ball erobert!'}return}
-    if(d.m===2){p.s++;G.msg='Tor!';if(p.s>=+G.o.goals){G.winners=[G.cur];G.over=true}}},
-  info(G){const p=G.ps[G.cur];return [p.ball?'Ballbesitz':'Ball holen',p.ball?'Jedes Double ist ein Tor':'Triff das Bull'+(G.o.ko==='Bull (50)'?' (50)':'')]},
+    if(d.m===2||(d.m===3&&G.o.tri==='Ja')){p.s++;G.msg='Tor!';if(p.s>=+G.o.goals){G.winners=[G.cur];G.over=true}}},
+  info(G){const p=G.ps[G.cur];return [p.ball?'Ballbesitz':'Ball holen',p.ball?(G.o.tri==='Ja'?'Jedes Double und Triple ist ein Tor':'Jedes Double ist ein Tor'):'Triff das Bull'+(G.o.ko==='Bull (50)'?' (50)':'')]},
   targets:G=>G.ps[G.cur].ball?null:[25],
   big:p=>p.s, sub:(G,p)=>p.ball?'⚽ hat den Ball':'braucht Bull'},
 /* ---------- Training ---------- */
@@ -1027,15 +1029,16 @@ function throwDart(d){
   if(navigator.vibrate)try{navigator.vibrate(15)}catch(e){}
   persist();render();
   Oche.emit('dart',{game:G.id,player:G.ps[G.cur].id,dart:{n:d.n,m:d.m,r:d.r,src:d.src||'ui'},index:G.darts.length-1,msg:G.msg});
-  endCheck();
+  endCheck();if(!inMiss)autoNext();
 }
 // Ereignis "Spiel vorbei" genau einmal pro Sieg melden
 function endCheck(){if(G?.winners&&!G.ended){G.ended=true;persist();Oche.emit('game:end',{game:G.id,gameType:G.type,winners:G.winners.map(i=>G.ps[i].id),state:clone(G)})}}
 // «Daneben»: restliche Darts der Aufnahme als Fehlwürfe zählen und weitergeben (ein Schritt zum Rückgängigmachen)
+let inMiss=false;
 function missRest(){
   if(G?.pick!=null)return;
   if(!G||G.winners)return;const h0=hist.length;
-  while(!G.over&&!G.winners&&G.darts.length<3)throwDart({n:0,m:0,r:'miss'});
+  inMiss=true;try{while(!G.over&&!G.winners&&G.darts.length<3)throwDart({n:0,m:0,r:'miss'})}finally{inMiss=false}
   if(!G.winners)nextTurn();
   hist.splice(h0+1);persist();
 }
@@ -1137,6 +1140,7 @@ if(!LS.get('oche.mig.defaults4',false)){
   const k=LS.get('oche.opts.killer',null);if(k){k.become='Eigene Zahl';LS.set('oche.opts.killer',k)}
   const c=LS.get('oche.opts.clock',null);if(c&&String(c.nl).startsWith('Nine')){c.nl='Nine Lives';c.lv=3;LS.set('oche.opts.clock',c)}
   LS.set('oche.mig.defaults4',true)}
+if(!LS.get('oche.mig.defaults5',false)){const f=LS.get('oche.opts.fb',null);if(f){f.goals=3;LS.set('oche.opts.fb',f)}LS.set('oche.mig.defaults5',true)}
 if(!LS.get('oche.mig.nosave1',false)){
   for(const [t,ks] of [['zehn',['num']],['across',['a','b']]]){const o=LS.get('oche.opts.'+t,null);if(o){ks.forEach(k=>delete o[k]);LS.set('oche.opts.'+t,o)}}
   LS.set('oche.mig.nosave1',true)}
@@ -1184,14 +1188,22 @@ function submitSum(x,nd){
   if(r<0||(r===1&&o!=='Straight')){G.msg='Bust!';G.bad=true}
   else{p.s=r;p.pts+=x;
     if(r===0){legWon(G,p);p.legs++;if(p.legs>=G.o.legs)G.winners=[G.cur];else{G.legEnd=true;G.msg='Leg für '+p.name+'!'}}}
-  track(null,x);cheer();persist();render();
+  track(null,x);cheer();persist();render();setTimeout(autoNext);
   Oche.emit('dart',{game:G.id,player:p.id,total:x,darts:nd,src:'sum',msg:G.msg});
   endCheck();
 }
+const GEAR='<button class="gear" data-a="settings" title="Einstellungen" aria-label="Einstellungen"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>';
+// Einstellungen pro Gerät (Zahnrad neben der Eingabe-Auswahl)
+const SET=()=>Object.assign({auto:false,theme:'dunkel'},LS.get('oche.set',{}));
+function applyTheme(){const t=SET().theme;document.documentElement.dataset.theme=t==='hell'?'hell':'';document.querySelector('meta[name=theme-color]')?.setAttribute('content',t==='hell'?'#2b3430':'#0e1210')}
+applyTheme();
+// Auto weiter: nach dem dritten Dart kurz warten, dann zum nächsten Spieler (wenn nichts anderes passiert ist)
+function autoNext(){if(!SET().auto||!G||G.winners||G.legEnd||G.pick!=null||!G.over)return;const h=hist.length,g0=G;
+  setTimeout(()=>{if(G===g0&&hist.length===h&&G.over&&!G.winners&&!G.legEnd&&!confirmQ)nextTurn()},900)}
 function inputArea(g){
   if(G.pick!=null)return pickPad();
   const t=G.type,o=IN[t]||IN._,mo=inMode(t),tg=g.targets?g.targets(G):null;
-  const sw='<div class="seg2">'+o.map(([k,l])=>`<button data-a="inm" data-v="${k}" class="${mo===k?'on':''}">${l}</button>`).join('')+'</div>';
+  const sw='<div class="seg2">'+o.map(([k,l])=>`<button data-a="inm" data-v="${k}" class="${mo===k?'on':''}">${l}</button>`).join('')+GEAR+'</div>';
   if(mo==='board')return sw+boardSVG(t==='x01'?null:tg);
   if(mo==='keys')return sw+keysPad();
   if(mo==='sum')return sw+sumPad();
@@ -1522,6 +1534,12 @@ function renderModal(){
   if(confirmQ?.re&&G){const g=GAMES[G.type],O=confirmQ.re.o;
     modal.innerHTML=`<div class="modal"><div class="box"><h3>Revanche: ${esc(g.name)}</h3>${g.reOpts.map(k=>{const op=g.opts.find(x=>x[0]===k);return `<div class="opt"><label>${op[1]}</label><div class="chips">${op[2].map((v,i)=>`<button class="${O[k]===v?'on':''}" data-a="reopt" data-v="${k}|${i}">${v}</button>`).join('')}</div></div>`}).join('')}
     <div class="row" style="justify-content:flex-end"><button data-a="recancel">Zurück</button><button class="primary" data-a="rematch">Revanche starten</button></div></div></div>`;return}
+  if(confirmQ?.set){const S=SET(),ch=(k,v,l)=>`<button class="${(k==='auto'?(S.auto?'1':'0'):S[k])===v?'on':''}" data-a="setopt" data-v="${k},${v}">${l}</button>`;
+    modal.innerHTML=`<div class="modal"><div class="box"><h3>Einstellungen</h3>
+    <div class="opt"><label>Auto weiter</label><div class="chips">${ch('auto','0','Aus')}${ch('auto','1','Ein')}</div><small class="muted">Ein: nach dem dritten Dart geht es automatisch zum nächsten Spieler.</small></div>
+    <div class="opt"><label>Farben</label><div class="chips">${ch('theme','dunkel','Dunkel')}${ch('theme','hell','Heller')}</div></div>
+    <small class="muted">Gilt nur auf diesem Gerät.</small>
+    <div class="row" style="justify-content:flex-end"><button class="primary" data-a="no">Fertig</button></div></div></div>`;return}
   if(confirmQ?.cam){modal.innerHTML=`<div class="modal"><div class="box"><h3>Video-System (in Vorbereitung)</h3>
     <p style="margin:0">Später kann hier eine Kamera mit automatischer Treffererkennung angebunden werden. Erkannte Darts werden dann direkt ins laufende Spiel eingetragen, mit der gleichen Spiellogik und Statistik wie beim Tippen. Highlights wie 180 oder hohe Checkouts lassen sich später als Clip dem Spiel zuordnen.</p>
     <p style="margin:0">Noch ist keine Kamera angebunden. Die Schnittstelle ist vorbereitet und beschrieben, auch mit einer Anleitung für Entwickler und AI-Agenten.</p>
@@ -1612,6 +1630,8 @@ document.addEventListener('click',e=>{
     case'recancel':confirmQ=null;renderModal();break;
     case'finish':saveMatch();dropRun(G.id);G=null;hist=[];view='home';render();break;
     case'no':confirmQ=null;renderModal();break;
+    case'settings':confirmQ={set:1};renderModal();break;
+    case'setopt':{const [k,x]=v.split(','),S=SET();S[k]=k==='auto'?x==='1':x;LS.set('oche.set',S);applyTheme();renderModal();break}
     case'caminfo':confirmQ={cam:1};renderModal();break;
     case'fact':{let i;do{i=Math.random()*FACTS.length|0}while(i===lastFact&&FACTS.length>1);lastFact=i;alertBox('🎯 Dart-Fakt\n\n'+FACTS[i]);break}
     case'appupdate':appUpdate();break;
