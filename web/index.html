@@ -1327,7 +1327,7 @@ function applyTheme(){const t=THEMES.find(x=>x[0]===SET().theme)||THEMES[0];docu
 applyTheme();
 // Auto weiter: nach dem dritten Dart kurz warten, dann zum nächsten Spieler (wenn nichts anderes passiert ist)
 function autoNext(){if(!SET().auto||!G||G.winners||G.legEnd||G.pick!=null||!G.over)return;const h=hist.length,g0=G;
-  setTimeout(()=>{if(G===g0&&hist.length===h&&G.over&&!G.winners&&!G.legEnd&&!confirmQ)nextTurn()},900)}
+  setTimeout(()=>{if(G===g0&&hist.length===h&&G.over&&!G.winners&&!G.legEnd&&!confirmQ)nextTurn()},1500)}
 function inputArea(g){
   if(G.pick!=null)return pickPad();
   const t=G.type,o=IN[t]||IN._,mo=inMode(t),tg=g.targets?g.targets(G):null;
