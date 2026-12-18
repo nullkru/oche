@@ -182,6 +182,8 @@ button.undo:disabled svg{color:inherit}
 .shine small{color:var(--gold);font-size:14px;line-height:1.3}
 .sumtable td.top1{background:rgba(242,184,64,.16);color:var(--gold);font-weight:600}
 .sumtable td,.sumtable th{padding:6px}
+.helpimg{display:block;width:100%;max-width:760px;margin:0 auto;border-radius:12px;border:1px solid var(--line)}
+.uileg li::marker{color:#ff2fa0;font-weight:700}
 .dur{margin:0;text-align:center;color:var(--mute);font-size:17px}.dur b{color:var(--gold);font:700 22px var(--disp)}
 .winbtns{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px;position:sticky;bottom:-18px;background:var(--panel);padding:10px 0}
 .winbtns button{padding:6px}
@@ -1468,6 +1470,26 @@ function helpView(){
   <li>Licht von vorne oder von oben, so dass die Darts keine Schatten aufs Board werfen. Ein Ring-Licht ums Board ist ideal.</li>
   <li>Softdart-Automaten haben oft eigene Vorgaben vom Hersteller oder der Liga. Im Zweifel dort nachschauen.</li></ul>
   <small class="muted">Quellen: Regeln der Dart-Verbände (WDF/PDC) für Steeldart, übliche Liga-Vorgaben für Softdart.</small></div>
+  <div class="box"><h3>So bedienst du ein Spiel</h3>
+  <p style="margin:0">Der Spiel-Bildschirm ist bei allen Spielen gleich aufgebaut. Die Zahlen im Bild zeigen, wo du tippst.</p>
+  <picture><source media="(max-width:599px)" srcset="help/ui-phone.jpg"><img class="helpimg" src="help/ui-tablet.jpg" alt="Spiel-Bildschirm mit nummerierten Bedienelementen" loading="lazy"></picture>
+  <ol class="steps uileg">
+    <li><b>Menü:</b> zurück zur Übersicht. Das Spiel läuft weiter und steht unter «Laufende Spiele».</li>
+    <li><b>Spielname:</b> Ein gelbes Schild zeigt eine besondere Variante, zum Beispiel Tactics oder Nine Lives.</li>
+    <li><b>?</b> erklärt die Regeln und alle Optionen dieses Spiels.</li>
+    <li><b>Infozeile:</b> Runde, aktuelles Ziel und gewählte Optionen.</li>
+    <li><b>Spielerkarte:</b> Der gelbe Rahmen zeigt, wer am Wurf ist, die Krone zeigt, wer führt. Darüber stehen Darts, Ø Punkte und MPR. <b>Antippen</b> zeigt alle Würfe dieses Spielers im laufenden Spiel.</li>
+    <li><b>Die 3 Darts</b> der aktuellen Aufnahme. Hier siehst du sofort, was eingetragen ist.</li>
+    <li><b>Zurück:</b> nimmt den letzten Dart zurück, auch über den Spielerwechsel hinaus.</li>
+    <li><b>Daneben:</b> Die restlichen Darts der Aufnahme sind Fehlwürfe, dann ist der nächste Spieler dran.</li>
+    <li><b>Weiter:</b> zum nächsten Spieler. Fehlen noch Darts, zählen sie als Fehlwürfe.</li>
+    <li><b>Eingabe wählen:</b> Grosse Tasten, Scheibe oder Tasten. Die Wahl merkt sich das Gerät pro Spiel.</li>
+    <li><b>Zahnrad:</b> Einstellungen wie Auto weiter, Sprüche und Farben. Das Zahnrad gibt es auch auf der Startseite.</li>
+    <li><b>Eingabefeld:</b> Tippe das Feld, in dem der Dart steckt. Auf der Scheibe tippst du genau dorthin.</li></ol>
+  <img class="helpimg" src="help/ui-wuerfe.jpg" alt="Fenster mit allen Würfen eines Spielers" loading="lazy">
+  <ul class="steps"><li>Nach dem Antippen einer Spielerkarte (5) siehst du jede Aufnahme mit Darts und Punkten.</li>
+    <li>Am Spielende gibt es die Schlussstatistik mit Spieldauer. «Vertippt?» holt das Spiel zurück, «Revanche» startet es neu.</li>
+    <li>Tipp aufs Oche-Logo auf der Startseite: ein zufälliger Dart-Fakt.</li></ul></div>
   <div class="box"><h3>Changelog: was ist neu?</h3>${clogHtml()}</div>
   ${footer()}`;
 }
