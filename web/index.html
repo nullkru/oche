@@ -1210,7 +1210,7 @@ function submitSum(x,nd){
 }
 const GEAR='<button class="gear" data-a="settings" title="Einstellungen" aria-label="Einstellungen"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>';
 // Einstellungen pro Gerät (Zahnrad neben der Eingabe-Auswahl)
-const SET=()=>Object.assign({auto:false,theme:'dunkel'},LS.get('oche.set',{}));
+const SET=()=>Object.assign({auto:false,theme:'dunkel',diss:'moderat'},LS.get('oche.set',{}));
 const THEMES=[['dunkel','Dunkel','#0e1210'],['hell','Heller','#2b3430'],['wald','Wald/Holz','#1c150f'],['weiss','Weiss','#f3f2ee'],['garage','Garage','#1d1e20']];
 function applyTheme(){const t=THEMES.find(x=>x[0]===SET().theme)||THEMES[0];document.documentElement.dataset.theme=t[0]==='dunkel'?'':t[0];document.querySelector('meta[name=theme-color]')?.setAttribute('content',t[2])}
 applyTheme();
@@ -1285,12 +1285,14 @@ function isBad(p){
     case'shanghai':return p.s===(G.ts.s||0);
     case'high':case'sc':return p.s-(G.ts.s||0)<30;
   }
+  // «Oft»: auch alle anderen Spiele, Aufnahme ohne Mark aufs Ziel = daneben
+  if(SET().diss==='oft'&&!NOMPR.includes(t))return (p.mk||0)-(G.ts.mk||0)===0;
   return null;
 }
 function judge(){
   const p=G.ps[G.cur],b=isBad(p);if(b===null)return;
   p.streak=b?(p.streak||0)+1:0;
-  if(p.streak<2)return;
+  if(p.streak<2||SET().diss==='aus')return;
   const L=DISS[Math.min(p.streak,4)];
   party(p.streak+'× daneben',L[Math.random()*L.length|0].replace('{n}',p.name),true);
 }
@@ -1559,6 +1561,7 @@ function renderModal(){
   if(confirmQ?.set){const S=SET(),ch=(k,v,l)=>`<button class="${(k==='auto'?(S.auto?'1':'0'):S[k])===v?'on':''}" data-a="setopt" data-v="${k},${v}">${l}</button>`;
     modal.innerHTML=`<div class="modal"><div class="box"><h3>Einstellungen</h3>
     <div class="opt"><label>Auto weiter</label><div class="chips">${ch('auto','0','Aus')}${ch('auto','1','Ein')}</div><small class="muted">Ein: nach dem dritten Dart geht es automatisch zum nächsten Spieler.</small></div>
+    <div class="opt"><label>Sprüche bei Fehlwürfen</label><div class="chips">${ch('diss','aus','Aus')}${ch('diss','moderat','Moderat')}${ch('diss','oft','Oft')}</div><small class="muted">Moderat: nur bei einigen Spielen. Oft: bei jedem Spiel.</small></div>
     <div class="opt"><label>Farben</label><div class="chips">${THEMES.map(([k,l])=>ch('theme',k,l)).join('')}</div></div>
     <small class="muted">Gilt nur auf diesem Gerät.</small>
     <div class="row" style="justify-content:flex-end"><button class="primary" data-a="no">Fertig</button></div></div></div>`;return}
