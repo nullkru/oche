@@ -310,12 +310,13 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
 @media (max-width:599px){
   body{padding-left:max(10px, env(safe-area-inset-left, 0px));padding-right:max(10px, env(safe-area-inset-right, 0px));padding-block:10px;font-size:16px}
   .wrap{gap:14px}
-  .top{gap:5px}
+  .top{gap:4px}
   .top h1{font-size:28px}
+  .top h1 svg{max-height:26px}
   .top h2{font-size:24px}
-  .top button{min-height:40px;padding:5px 7px;font-size:14px}
-  .top button.cam{width:30px;padding:0 3px}
-  .top button.pick{padding:3px 6px}
+  .top button{min-height:40px;padding:5px 6px;font-size:14px}
+  .top button.cam{width:28px;padding:0 2px}
+  .top button.pick{padding:2px 3px}
   .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .tile{padding:12px;min-height:0;border-radius:14px;gap:3px}
   .tile b{font-size:22px}
@@ -1454,7 +1455,7 @@ function render(){
   if(!token&&view!=='help'){modal.innerHTML='';return authView()}
   if(view==='help'){app.innerHTML=helpView();return}
   if(view==='home'){
-    app.innerHTML=`<div class="top"><h1 data-a="fact" title="Dart-Fakt" style="cursor:pointer">${LOGO}</h1><button class="icon cam" data-a="caminfo" title="Video-System" aria-label="Video-System"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10.5l6-3.5v10l-6-3.5z"/></svg></button><button data-a="players">Spieler</button><button data-a="stats">Statistik</button>${meInfo?.admin?'<button data-a="admin">Admin</button>':''}<button class="pick" data-a="profile" title="Mein Profil" aria-label="Mein Profil">${meInfo?av(meInfo):'Profil'}</button></div>${clubBar()}
+    app.innerHTML=`<div class="top"><h1 data-a="fact" title="Dart-Fakt" style="cursor:pointer">${LOGO}</h1><button class="icon cam" data-a="caminfo" title="Video-System" aria-label="Video-System"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10.5l6-3.5v10l-6-3.5z"/></svg></button><button data-a="players">Spieler</button><button data-a="stats">Statistik</button>${meInfo?.admin?'<button data-a="admin">Admin</button>':''}${GEAR.replace('class="gear"','class="icon cam"')}<button class="pick" data-a="profile" title="Mein Profil" aria-label="Mein Profil">${meInfo?av(meInfo):'Profil'}</button></div>${clubBar()}
     <div class="tiles">${TYPES.map(k=>{const g=GAMES[k];return `<button class="tile${k==='x01'?' hot':''}" data-a="setup" data-v="${k}"><span class="k">${g.k}</span><b>${g.name}</b><small>${g.desc}</small></button>`}).join('')}</div>
     <h3 class="sect">Training</h3>
     <div class="tiles">${TRAIN.map(k=>{const g=GAMES[k];return `<button class="tile train" data-a="setup" data-v="${k}"><span class="k">${g.k}</span><b>${g.name}</b><small>${g.desc}</small></button>`}).join('')}</div>
