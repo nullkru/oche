@@ -207,6 +207,8 @@ button.undo:disabled svg{color:inherit}
 .big1 .m1{background:var(--panel2)} .big1 .m2{background:#157a49} .big1 .m3{background:#b8332c}
 img.av{object-fit:cover;background:var(--panel2)}
 .av.xl{width:96px;height:96px;font-size:48px}
+.badge.red{background:var(--red);color:#fff}
+.urow.club .row{flex-wrap:wrap}.urow.club .row input{flex:1 1 160px;min-width:0}.urow.club select{flex:1 1 140px;min-width:0;max-width:100%}
 .badge{font:600 13px var(--disp);letter-spacing:.08em;text-transform:uppercase;background:var(--gold);color:var(--ink);border-radius:999px;padding:2px 9px}
 .tgs{display:flex;flex-wrap:wrap;gap:5px}
 .tgs span{min-width:34px;text-align:center;padding:3px 7px;border-radius:9px;background:var(--bg);font:600 16px var(--disp);color:var(--mute)}
@@ -1612,6 +1614,15 @@ document.addEventListener('click',e=>{
     case'pphotodel':editing.name=document.getElementById('editname').value;editing.photo='';render();break;
     case'admin':view='admin';users=[];logMax=50;render();loadUsers();loadChangelog();loadLog();loadClubs();break;
     case'clubview':switchClub(v==='own'?null:v);break;
+    case'clubname':{const n=document.getElementById('cn-'+v)?.value.trim()||'';if(n.length<2){alertBox('Der Name braucht mindestens 2 Zeichen.');break}
+      api('clubs/'+v,'PUT',{name:n}).then(()=>{alertBox('Neuer Name: '+n+'. Kennung, Einladungscode, Vereinskonto und alle Benutzer und Spieler bleiben gleich.');loadClubs();loadMe()}).catch(e=>alertBox(e.message));break}
+    case'clubopen':{const c=clubs.find(x=>x.id===v);api('clubs/'+v,'PUT',{closed:!c.closed}).then(()=>{alertBox(c.closed?'Einladungen für '+c.name+' sind wieder offen.':'Einladungen für '+c.name+' sind gesperrt. Neue Registrierungen mit dem Code gehen nicht mehr. Bestehende Benutzer können sich weiter einloggen.');loadClubs()}).catch(e=>alertBox(e.message));break}
+    case'clubmove':{const sel=document.getElementById('cm-'+v),to=document.getElementById('ct-'+v)?.value,[k,id]=(sel?.value||'').split(':'),c=clubs.find(x=>x.id===v),t=clubs.find(x=>x.id===to);if(!id||!t)break;
+      const nm=sel.options[sel.selectedIndex].text.replace(/ \(.*\)$/,'');
+      askCode(`${nm} von ${c.name} nach ${t.name} verschieben?\n\nAchtung, das betrifft bestehende Daten:\n• ${k==='u'?'Der Benutzer und sein Spieler wechseln den Verein. Ein Admin-Recht im alten Verein fällt weg.':'Der Spieler wechselt den Verein.'}\n• Bisherige Spiele bleiben im alten Verein und zählen dort weiter. Im neuen Verein startet die Statistik leer.\n• Rückgängig: einfach zurück verschieben.`,
+        ()=>api('clubs/'+to+'/move','POST',k==='u'?{user:id}:{player:id}).then(()=>{alertBox(nm+' ist jetzt im Verein '+t.name+'.');loadClubs();refresh()}).catch(e=>alertBox(e.message)));break}
+    case'clubdel':{const c=clubs.find(x=>x.id===v);askCode(`Den leeren Verein ${c.name} löschen? Sein Vereinskonto ${c.shared||''} wird mit gelöscht. Benutzer, Spieler und Spiele hat er keine.`,
+        ()=>api('clubs/'+v,'DELETE').then(()=>{if(LS.get('oche.club',null)===v)switchClub(null);alertBox('Verein '+c.name+' ist gelöscht.');loadClubs()}).catch(e=>alertBox(e.message)));break}
     case'clubcode':{const i=document.getElementById('cc-'+v),c=i?.value.trim()||'';if(c.length<6){alertBox('Der Einladungscode braucht mindestens 6 Zeichen.');break}
       api('clubs/'+v,'PUT',{code:c}).then(()=>{alertBox('Neuer Einladungscode: '+c);loadClubs()}).catch(e=>alertBox(e.message));break}
     case'logmore':logMax+=100;render();break;
@@ -1738,9 +1749,14 @@ function clubsView(){
   if(!meInfo?.owner)return '';
   const cur=viewClub();
   return `<div class="box"><h3>Vereine</h3><p class="muted" style="margin:0">Jeder Verein sieht nur seine eigenen Benutzer, Spieler und Spiele. Wer sich mit dem Einladungscode registriert, kommt in diesen Verein. Der Erste wird dort Admin. Nur du siehst alle Vereine.</p>
-    ${clubs?clubs.map(c=>`<div class="urow"><span class="who"><b>${esc(c.name)}</b> ${c.id===cur?'<span class="badge">angezeigt</span>':''}<br><small>${c.users} Benutzer · ${c.players} Spieler · ${c.matches} Spiele · Vereinskonto: ${esc(c.shared||'–')}<br>Einladungscode: ${c.code?`<code>${esc(c.code)}</code>`:c.envCode?'wie bisher (fest hinterlegt)':'–'}</small>
-      <span class="row" style="margin-top:6px"><input type="text" id="cc-${esc(c.id)}" placeholder="Neuer Einladungscode" autocomplete="off" style="max-width:240px"><button data-a="clubcode" data-v="${esc(c.id)}">Code ändern</button></span></span>
-      ${c.id===cur?'':`<button data-a="clubview" data-v="${esc(c.id)}">Ansehen</button>`}</div>`).join(''):'<p class="muted" style="margin:0">Lade …</p>'}
+    ${clubs?clubs.map(c=>{const id=esc(c.id),others=clubs.filter(o=>o.id!==c.id),empty=!c.users&&!c.players&&!c.matches;
+      const opts=[...(c.members||[]).filter(u=>!u.owner).map(u=>`<option value="u:${esc(u.id)}">${esc(u.name)} (Benutzer mit Spieler)</option>`),...(c.free||[]).map(q=>`<option value="p:${esc(q.id)}">${esc(q.name)} (Spieler ohne Benutzer)</option>`)].join('');
+      return `<div class="urow club"><span class="who"><b>${esc(c.name)}</b> <span class="badge">Kennung ${id}</span> ${c.id===cur?'<span class="badge">angezeigt</span>':''} ${c.closed?'<span class="badge red">Einladungen gesperrt</span>':''}<br><small>${c.users} Benutzer · ${c.players} Spieler · ${c.matches} Spiele · Vereinskonto: ${esc(c.shared||'–')}<br>Einladungscode: ${c.code?`<code>${esc(c.code)}</code>`:c.envCode?'wie bisher (fest hinterlegt)':'–'}</small>
+      <span class="row" style="margin-top:6px"><input type="text" id="cn-${id}" placeholder="Neuer Anzeigename" maxlength="30" autocomplete="off" style="max-width:240px"><button data-a="clubname" data-v="${id}">Umbenennen</button></span>
+      <span class="row" style="margin-top:6px"><input type="text" id="cc-${id}" placeholder="Neuer Einladungscode" autocomplete="off" style="max-width:240px"><button data-a="clubcode" data-v="${id}">Code ändern</button><button data-a="clubopen" data-v="${id}">${c.closed?'Einladungen öffnen':'Einladungen sperren'}</button></span>
+      ${opts&&others.length?`<span class="row" style="margin-top:6px"><select id="cm-${id}">${opts}</select><span class="muted">nach</span><select id="ct-${id}">${others.map(o=>`<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('')}</select><button data-a="clubmove" data-v="${id}">Verschieben</button></span>`:''}
+      ${empty&&c.id!=='420'?`<span class="row" style="margin-top:6px"><button class="danger" data-a="clubdel" data-v="${id}">Leeren Verein löschen</button></span>`:''}</span>
+      ${c.id===cur?'':`<button data-a="clubview" data-v="${id}">Ansehen</button>`}</div>`}).join(''):'<p class="muted" style="margin:0">Lade …</p>'}
     <form id="clubform" class="box" style="margin-top:10px"><h3>Neuer Verein</h3>
       <input type="text" id="clname" maxlength="20" placeholder="Name, z.B. Garage" autocomplete="off">
       <input type="text" id="clcode" maxlength="40" placeholder="Einladungscode, z.B. garage-180" autocomplete="off">

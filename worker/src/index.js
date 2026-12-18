@@ -33,9 +33,13 @@ const codeHash = (env, c) => hmac(env.PEPPER, 'club:' + c);
 async function clubFor(req, env, code) {
   code = String(code || '').trim();
   if (!code) throw new Err(403, 'invite_required', 'Einladungscode fehlt.');
-  const c = await env.DB.prepare('SELECT id FROM clubs WHERE code_hash=?').bind(await codeHash(env, code)).first();
-  if (c) return c.id;
-  if (env.INVITE_CODE && same(await sha(code), await sha(env.INVITE_CODE))) return '420';
+  const shut = () => { throw new Err(403, 'invite_closed', 'Einladungen für diesen Verein sind gerade gesperrt.'); };
+  const c = await env.DB.prepare('SELECT id, closed FROM clubs WHERE code_hash=?').bind(await codeHash(env, code)).first();
+  if (c) return c.closed ? shut() : c.id;
+  if (env.INVITE_CODE && same(await sha(code), await sha(env.INVITE_CODE))) {
+    if ((await env.DB.prepare("SELECT closed FROM clubs WHERE id='420'").first())?.closed) shut();
+    return '420';
+  }
   await fail(req, env, 403, 'invite_wrong', 'Einladungscode ist falsch.');
 }
 const slugOk = v => { const s = String(v || '').trim().toLowerCase().normalize('NFC').replace(/\s+/g, '-');
@@ -394,7 +398,12 @@ async function route(req, env) {
     ownerOnly();
     const r = (await env.DB.prepare(`SELECT c.*, (SELECT COUNT(*) FROM users WHERE club=c.id AND shared=0) nu, (SELECT COUNT(*) FROM players WHERE club=c.id) np,
       (SELECT COUNT(*) FROM matches WHERE club=c.id) nm, (SELECT name FROM users WHERE club=c.id AND shared=1 ORDER BY created LIMIT 1) sn FROM clubs c ORDER BY c.created`).all()).results;
-    return Promise.all(r.map(async c => ({ id: c.id, name: c.name, users: c.nu, players: c.np, matches: c.nm, shared: c.sn || '',
+    const us = (await env.DB.prepare('SELECT id, name, club, login, player_id FROM users WHERE shared=0 ORDER BY lower(name)').all()).results;
+    const linked = new Set(us.map(u => u.player_id).filter(Boolean));
+    const ps = (await env.DB.prepare("SELECT id, club, json_extract(data,'$.name') name FROM players ORDER BY lower(json_extract(data,'$.name'))").all()).results.filter(p => !linked.has(p.id));
+    return Promise.all(r.map(async c => ({ id: c.id, name: c.name, users: c.nu, players: c.np, matches: c.nm, shared: c.sn || '', closed: !!c.closed,
+      members: us.filter(u => u.club === c.id).map(u => ({ id: u.id, name: u.name, owner: u.login === OWNER })),
+      free: ps.filter(p => p.club === c.id).map(p => ({ id: p.id, name: p.name })),
       code: c.code_enc ? await openPw(env, c.code_enc).catch(() => '') : '', envCode: !c.code_enc && c.id === '420' })));
   }
   if (path === '/api/clubs' && m === 'POST') {
@@ -422,12 +431,73 @@ async function route(req, env) {
     ownerOnly();
     const c = await env.DB.prepare('SELECT * FROM clubs WHERE id=?').bind(cx[1]).first();
     if (!c) throw new Err(404, 'not_found', 'Diesen Verein gibt es nicht.');
-    const code = codeOk((await body()).code), ch = await codeHash(env, code);
-    const other = await env.DB.prepare('SELECT id FROM clubs WHERE code_hash=?').bind(ch).first();
-    if ((other && other.id !== c.id) || (env.INVITE_CODE && code === env.INVITE_CODE && c.id !== '420'))
-      throw new Err(409, 'taken', 'Diesen Einladungscode hat schon ein anderer Verein.');
-    await env.DB.prepare('UPDATE clubs SET code_hash=?, code_enc=? WHERE id=?').bind(ch, await sealPw(env, code), c.id).run();
-    await note(env, me, `hat den Einladungscode des Vereins ${c.name} geändert`, c.id, c.id, req);
+    // Nur das Angegebene ändert sich. Die Kennung (id), das Vereinskonto und alle Benutzer/Spieler bleiben.
+    const b = await body();
+    if (b.name !== undefined) {
+      const name = String(b.name).trim();
+      if (name.length < 2 || name.length > 30) throw new Err(400, 'invalid', 'Name: 2 bis 30 Zeichen.');
+      await env.DB.prepare('UPDATE clubs SET name=? WHERE id=?').bind(name, c.id).run();
+      await note(env, me, `hat den Verein ${c.name} umbenannt in ${name}`, c.id, c.id, req);
+    }
+    if (b.closed !== undefined) {
+      await env.DB.prepare('UPDATE clubs SET closed=? WHERE id=?').bind(b.closed ? 1 : 0, c.id).run();
+      await note(env, me, `hat die Einladungen für ${c.name} ${b.closed ? 'gesperrt' : 'geöffnet'}`, c.id, c.id, req);
+    }
+    if (b.code !== undefined) {
+      const code = codeOk(b.code), ch = await codeHash(env, code);
+      const other = await env.DB.prepare('SELECT id FROM clubs WHERE code_hash=?').bind(ch).first();
+      if ((other && other.id !== c.id) || (env.INVITE_CODE && code === env.INVITE_CODE && c.id !== '420'))
+        throw new Err(409, 'taken', 'Diesen Einladungscode hat schon ein anderer Verein.');
+      await env.DB.prepare('UPDATE clubs SET code_hash=?, code_enc=? WHERE id=?').bind(ch, await sealPw(env, code), c.id).run();
+      await note(env, me, `hat den Einladungscode des Vereins ${c.name} geändert`, c.id, c.id, req);
+    }
+    return { ok: true };
+  }
+  // Benutzer (mit seinem Spieler) oder freien Spieler in einen anderen Verein verschieben. Spiele bleiben, wo sie gespielt wurden.
+  const mv = path.match(/^\/api\/clubs\/([a-z0-9äöü-]{1,20})\/move$/);
+  if (mv && m === 'POST') {
+    ownerOnly();
+    const to = await env.DB.prepare('SELECT * FROM clubs WHERE id=?').bind(mv[1]).first();
+    if (!to) throw new Err(404, 'not_found', 'Diesen Verein gibt es nicht.');
+    const b = await body();
+    if (b.user) {
+      const u = await env.DB.prepare('SELECT * FROM users WHERE id=?').bind(String(b.user)).first();
+      if (!u) throw new Err(404, 'not_found', 'Diesen Benutzer gibt es nicht.');
+      if (u.login === OWNER || u.shared) throw new Err(400, 'invalid', 'Dieser Benutzer kann nicht verschoben werden.');
+      if (u.club === to.id) return { ok: true };
+      await env.DB.batch([
+        env.DB.prepare('UPDATE users SET club=?, admin=0 WHERE id=?').bind(to.id, u.id),
+        ...(u.player_id ? [env.DB.prepare('UPDATE players SET club=? WHERE id=?').bind(to.id, u.player_id)] : []),
+      ]);
+      await note(env, me, `hat ${u.name} in den Verein ${to.name} verschoben`, u.id, u.club, req);
+      await note(env, me, `hat ${u.name} in diesen Verein geholt`, u.id, to.id, req);
+      return { ok: true };
+    }
+    if (b.player) {
+      const p = await env.DB.prepare("SELECT id, club, json_extract(data,'$.name') name FROM players WHERE id=?").bind(String(b.player)).first();
+      if (!p) throw new Err(404, 'not_found', 'Diesen Spieler gibt es nicht.');
+      if (await env.DB.prepare('SELECT 1 FROM users WHERE player_id=?').bind(p.id).first()) throw new Err(400, 'invalid', 'Dieser Spieler gehört zu einem Benutzer. Bitte den Benutzer verschieben.');
+      await env.DB.prepare('UPDATE players SET club=? WHERE id=?').bind(to.id, p.id).run();
+      await note(env, me, `hat den Spieler ${p.name} in den Verein ${to.name} verschoben`, p.id, p.club, req);
+      await note(env, me, `hat den Spieler ${p.name} in diesen Verein geholt`, p.id, to.id, req);
+      return { ok: true };
+    }
+    throw new Err(400, 'invalid', 'Wen verschieben?');
+  }
+  // Leeren Verein löschen (keine Benutzer, Spieler, Spiele). 420 nie.
+  if (cx && m === 'DELETE') {
+    ownerOnly();
+    const c = await env.DB.prepare('SELECT * FROM clubs WHERE id=?').bind(cx[1]).first();
+    if (!c) throw new Err(404, 'not_found', 'Diesen Verein gibt es nicht.');
+    if (c.id === '420') throw new Err(400, 'invalid', 'Der Verein 420 kann nicht gelöscht werden.');
+    const n = await env.DB.prepare(`SELECT (SELECT COUNT(*) FROM users WHERE club=?1 AND shared=0) u, (SELECT COUNT(*) FROM players WHERE club=?1) p, (SELECT COUNT(*) FROM matches WHERE club=?1) g`).bind(c.id).first();
+    if (n.u || n.p || n.g) throw new Err(409, 'not_empty', 'Nur leere Vereine können gelöscht werden (keine Benutzer, Spieler und Spiele).');
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE club=? AND shared=1)').bind(c.id),
+      env.DB.prepare('DELETE FROM users WHERE club=? AND shared=1').bind(c.id),
+      env.DB.prepare('DELETE FROM clubs WHERE id=?').bind(c.id),
+    ]);
+    await note(env, me, `hat den leeren Verein ${c.name} gelöscht`, c.id, '420', req);
     return { ok: true };
   }
   throw new Err(404, 'not_found', 'Nicht gefunden.');
