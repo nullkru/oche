@@ -187,6 +187,9 @@ button.undo:disabled svg{color:inherit}
 .clubtag{display:inline-block;vertical-align:middle;margin-left:10px;padding:2px 9px;border:1px solid var(--line);border-radius:999px;font:600 13px var(--disp);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:599px){.clubtag{display:none}}
 .prbox{border:1px solid var(--gold);border-radius:14px;padding:10px 14px;display:flex;flex-direction:column;gap:4px;background:rgba(242,184,64,.08)}.prbox>b{color:var(--gold);font:700 20px var(--disp);letter-spacing:.04em}.prbox span{font-weight:600}.prbox small{color:var(--mute)}
+.nerd{border:1px solid var(--line);border-radius:12px;padding:8px 12px}.nerd summary{cursor:pointer;font-size:18px;list-style:none}.nerd summary::-webkit-details-marker{display:none}.nerd summary::before{content:'▸ ';color:var(--accent)}.nerd[open] summary::before{content:'▾ '}
+.ngrp h4{margin:12px 0 4px;font:700 16px var(--disp);letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}.ngrp td{text-align:left;white-space:normal}.ngrp td:first-child{color:var(--mute);width:42%}
+.spark{vertical-align:middle;margin-left:6px}.up{color:var(--accent);font-weight:700}.down{color:var(--red);font-weight:700}
 .dur{margin:0;text-align:center;color:var(--mute);font-size:17px}.dur b{color:var(--gold);font:700 22px var(--disp)}
 .winbtns{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px;position:sticky;bottom:-18px;background:var(--panel);padding:10px 0}
 .winbtns button{padding:6px}
@@ -460,6 +463,19 @@ async function delPlayer(id){
   players=players.filter(p=>p.id!==id); if(!db)LS.set('oche.players',players); render();
 }
 // Statistik-Werte eines Spiels pro Spieler (für Bestwerte). Auch für die PR-Anzeige am Spielende.
+// Feine Variante eines Spiels für die Statistik, z.B. «501 · Double Out» oder «Bull Light»
+function vkey(t,o){o=o||{};const g=GAMES[t];if(!g)return '';
+  if(t==='x01')return [o.start,o.in==='Double'?'Double In':'',o.out+' Out',o.legs>1?o.legs+' Legs':''].filter(Boolean).join(' · ');
+  const skip=['a','b','num','end',...(g.noSave||[])];
+  // Zahlen immer (Löcher 9, Runden 20 …), sonst nur, was vom Standard abweicht
+  return g.opts.filter(([k,,,d,sh])=>!skip.includes(k)&&(!sh||sh(o))&&o[k]!=null&&(typeof o[k]==='number'||o[k]!==d||(t==='across'&&k==='bull')))
+    .map(([k,l])=>typeof o[k]==='number'?l+' '+o[k]:['Ja','Nein'].includes(o[k])?l+': '+o[k]:k==='bull'&&t==='across'?'Bull '+o[k]:String(o[k])).join(' · ')||'Standard'}
+// Gruppe eines (auch alten) Spiels: neue Spiele haben vk, alte so gut es geht aus den Werten
+function mGroup(m,pid){if(m.vk)return m.vk;const x=m.st?.[pid]||{},k=String(x.k||'');
+  if(m.game==='across')return k==='acrl'?'Bull Light (älter)':k==='acro'?'Bull Ohne Bull (älter)':k==='acr'?'Bull Profi (älter)':'älter';
+  if(m.game==='x01'){const l=Object.keys(x.more||{}).find(q=>q.startsWith('leg'));return l?l.slice(3)+' (älter)':'älter'}
+  if(/^(sh|high|golf)\d+$/.test(k))return k.replace(/\D+/,'')+' (älter)';
+  return (m.v||'Standard')+' (älter)'}
 function buildSt(G){const st={};
   if(G.ps.some(p=>p.team)){G.ps.forEach(p=>p.mem.forEach(x=>{if((G.type==='x01'||G.type==='sc')&&x.nd)st[x.id]={k:G.type==='x01'?'avg':'sc',v:+(x.sc/x.nd*3).toFixed(1)}}));return st}
   G.ps.forEach((p,pi)=>{let v=null,k='';
@@ -498,8 +514,10 @@ async function saveMatch(){
     if(db){try{await db.doc('matches/'+id).set(m)}catch(e){}}else{matches.push({id,...m});LS.set('oche.matches',matches)}
     Oche.emit('match:saved',{game:id,match:m});return;
   }
-  const m={t:Date.now(),...(gDur(G)?{dur:Math.round(gDur(G)/1000)}:{}),game:G.type,...(varOf(G.type,G.o)?{v:varOf(G.type,G.o)}:{}),ps:G.ps.map(p=>p.id),win:G.winners.map(i=>G.ps[i].id),st:{}};
+  const m={t:Date.now(),...(gDur(G)?{dur:Math.round(gDur(G)/1000)}:{}),game:G.type,...(varOf(G.type,G.o)?{v:varOf(G.type,G.o)}:{}),vk:vkey(G.type,G.o),ps:G.ps.map(p=>p.id),win:G.winners.map(i=>G.ps[i].id),st:{}};
   m.st=buildSt(G);
+  // Detailwerte pro Spieler für die Nerd-Statistik (nd Darts, pts Punkte, mk Marks, T/D/miss, bt beste Aufnahme)
+  m.pd={};G.ps.forEach(p=>{const x=p.x||{};m.pd[p.id]={nd:p.nd||0,pts:G.type==='x01'?p.pts||0:p.tp||0,mk:p.mk||0,T:x.T||0,D:x.D||0,miss:x.miss||0,bt:x.best||0}});
   if(db){try{await db.doc('matches/'+id).set(m)}catch(e){}}
   else{matches.push({id,...m});LS.set('oche.matches',matches)}
   Oche.emit('match:saved',{game:id,match:m});
@@ -701,6 +719,34 @@ function myStats(pid){
   ${Object.keys(S.best).length?`<h3>Bestwerte</h3><div class="bests">${Object.entries(S.best).map(([k,v])=>`<div><b>${esc(v)}</b><small>${esc(bestLabel(k))}</small></div>`).join('')}</div>`:''}
   <button data-a="stat" data-v="${esc(p.id)}">Alle Spiele ansehen</button></div>`;
 }
+// Nerd-Statistik: pro Spiel und Variante Schnitt, Bestwert, Trend und Verlauf
+const spark=(vals,low)=>{if(vals.length<2)return '';const w=120,h=28,mn=Math.min(...vals),mx=Math.max(...vals),r=mx-mn||1;
+  const pts=vals.map((v,i)=>`${(i/(vals.length-1)*w).toFixed(1)},${(low?(v-mn)/r*(h-4)+2:h-2-(v-mn)/r*(h-4)).toFixed(1)}`).join(' ');
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2"/><circle cx="${w}" cy="${pts.split(' ').pop().split(',')[1]}" r="3" fill="var(--gold)"/></svg>`};
+function nerdStats(p,S){
+  const f=v=>v==null||isNaN(v)?'–':Number.isInteger(v)?String(v):v.toFixed(1),avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+  const types=[...TYPES,...TRAIN].filter(t=>S.ms.some(m=>m.game===t));
+  if(!types.length)return '';
+  return `<div class="box"><h3>Nerd-Statistik</h3><p class="muted" style="margin:0">Pro Spiel und Variante. Trend = letzte 5 Spiele gegen deinen Schnitt (↑ besser, ↓ schlechter). Die Linie zeigt den Hauptwert über die Zeit. Darts, Ø und Quoten gibt es für Spiele ab dem 18.12.</p>
+  ${types.map(t=>{const all=S.ms.filter(m=>m.game===t),groups={};all.forEach(m=>(groups[mGroup(m,p.id)]||(groups[mGroup(m,p.id)]=[])).push(m));
+    return `<details class="nerd"><summary><b>${GAMES[t].name}</b> <small class="muted">${all.length} Spiele</small></summary>${Object.entries(groups).sort((a,b)=>b[1].length-a[1].length).map(([g,l])=>{
+      const chron=[...l].sort((a,b)=>a.t-b.t),w=l.filter(m=>m.win?.includes(p.id)).length,X=chron.map(m=>m.st?.[p.id]).filter(x=>x&&x.k!=null);
+      const k=X.length?X[X.length-1].k:null,vals=k?chron.map(m=>m.st?.[p.id]).filter(x=>x&&x.k===k).map(x=>x.v):[],low=k&&lowBest(k);
+      const best=vals.length?(low?Math.min(...vals):Math.max(...vals)):null,av=avg(vals),l5=avg(vals.slice(-5));
+      const tr=vals.length>=6&&l5!=null&&av!=null&&Math.abs(l5-av)>1e-9?((low?l5<av:l5>av)?'<span class="up">↑</span>':'<span class="down">↓</span>'):'';
+      const D=chron.map(m=>m.pd?.[p.id]).filter(Boolean),nd=D.reduce((a,x)=>a+x.nd,0),sm=k2=>D.reduce((a,x)=>a+(x[k2]||0),0);
+      const durs=chron.map(m=>m.dur).filter(Boolean),row=(a,b)=>`<tr><td>${a}</td><td>${b}</td></tr>`;
+      return `<div class="ngrp"><h4>${esc(g)}</h4><div class="tablewrap"><table>
+        ${row('Spiele / Siege',`${l.length} / ${w} (${pct(w,l.length)})`)}
+        ${k?row(esc(bestLabel(k)),`Bester <b>${f(best)}</b> · Ø ${f(av)} · letzte 5 Ø ${f(l5)} ${tr} ${spark(vals.slice(-30),low)}`):''}
+        ${D.length?row('Ø Darts pro Spiel',f(nd/D.length)):''}
+        ${D.length&&nd?row('Ø Punkte / 3 Darts',f(sm('pts')/nd*3)):''}
+        ${D.length&&nd&&!NOMPR.includes(t)?row('Ø MPR',(sm('mk')/nd*3).toFixed(2)):''}
+        ${D.length&&nd?row('Triples / Doubles / Daneben',`${pct(sm('T'),nd)} · ${pct(sm('D'),nd)} · ${pct(sm('miss'),nd)} der Darts`):''}
+        ${D.length?row('Beste Aufnahme',f(Math.max(...D.map(x=>x.bt||0)))):''}
+        ${durs.length?row('Ø Spieldauer',fDur(avg(durs)*1000)):''}
+        ${row('Zuletzt',new Date(chron[chron.length-1].t).toLocaleDateString('de-CH'))}</table></div></div>`}).join('')}</details>`}).join('')}</div>`;
+}
 function statView(){
   const p=players.find(x=>x.id===statId);
   if(!p){view='stats';return render()}
@@ -715,6 +761,7 @@ function statView(){
     <h3>Farbe</h3><div class="chips">${COLORS.map(c=>`<button class="swatch${E.color===c?' sel':''}" data-a="color" data-v="${c}" style="background:${c}" aria-label="Farbe ${c}"></button>`).join('')}</div>
     ${A?'<div><button class="danger" data-a="reset">Statistik auf 0 setzen</button></div>':'<small class="muted">Spiele und Siege anpassen kann nur ein Admin.</small>'}</div>`
   :`<div class="box"><h3>Bestwerte</h3>${Object.keys(S.best).length?`<div class="bests">${Object.entries(S.best).map(([k,v])=>`<div><b>${esc(v)}</b><small>${esc(bestLabel(k))}</small></div>`).join('')}</div>`:'<p class="muted" style="margin:0">Erscheinen nach dem nächsten fertigen Spiel.</p>'}</div>
+  ${nerdStats(p,S)}
   <div class="box"><h3>Letzte Spiele</h3>${S.ms.length?S.ms.slice(0,30).map(m=>{const x=m.st?.[p.id];return `<div class="pl"><span style="min-width:0;margin-right:auto"><b>${GAMES[m.game]?.name||'Spiel'}</b>${m.v?' ('+esc(m.v)+')':''} · ${m.win?.includes(p.id)?'🏆 Sieg':'Niederlage'}${x&&x.v!=null?' · '+esc(x.v):''}<br><small class="muted">${new Date(m.t).toLocaleDateString('de-CH')} · ${m.ps.map(id=>esc(players.find(q=>q.id===id)?.name||'gelöscht')).join(', ')}</small></span>${A?`<button class="danger" data-a="delmatch" data-v="${esc(m.id)}">Löschen</button>`:''}</div>`}).join(''):'<p class="muted" style="margin:0">Noch keine gespeicherten Spiele.</p>'}</div>`}`;
 }
 
