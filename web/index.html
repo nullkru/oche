@@ -213,6 +213,12 @@ button.undo:disabled svg{color:inherit}
 .step b{min-width:2ch;font:700 24px var(--disp)}
 .swatch{width:48px;padding:0;border-radius:50%;border:3px solid transparent}
 .swatch.sel{border-color:var(--fg)}
+.cmpchips{margin:4px 0;flex-wrap:wrap}.cmpchips .chip{min-height:40px;padding:4px 12px 4px 6px}.cmpchips .chip{display:inline-flex;align-items:center;gap:6px}.cmpchips .chip .av{width:26px;height:26px;font-size:12px}
+table.cmp td,table.cmp th{text-align:center}table.cmp td:first-child{text-align:left;color:var(--mute)}table.cmp tr.cg td{padding-top:12px;color:var(--fg);text-align:left}
+.cph{display:inline-flex;align-items:center;gap:6px;font-weight:600}.cph .av{width:26px;height:26px;font-size:12px}
+td.cbest,b.cbest{color:var(--accent);font-weight:700}
+@media (max-width:599px){table.cmp{font-size:13px}table.cmp td,table.cmp th{padding:6px 3px}table.cmp th .cph{flex-direction:column;gap:2px;font-size:12px}table.cmp td:first-child{max-width:110px}.cmpchips .chip{min-height:36px;font-size:14px}}
+.duel{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}.duel b{font:700 26px var(--disp)}.duel small{flex-basis:100%}
 .bests{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .bests div{background:var(--panel2);border-radius:14px;padding:12px;display:flex;flex-direction:column}
 .bests b{font:700 40px/1 var(--disp);color:var(--gold)}
@@ -689,7 +695,7 @@ function boot(){
 // Reihenfolge = Reihenfolge im Menü
 const TYPES=['x01','cricket','zehn','shanghai','golf','halve','clock','across','scram','killer','dragon','gn','hare','fb','high'];
 const TRAIN=['bob27','c121','rco','dbl','jdc','sc'];
-let statId=null, editing=null;
+let statId=null, editing=null, cmpIds=[];
 function pstats(p){
   const ms=matches.filter(m=>m.ps?.includes(p.id)&&m.t>(p.since||0)).sort((a,b)=>b.t-a.t);
   const by={};let N=0,W=0;
@@ -810,12 +816,59 @@ function nerdStats(p,S){trendData=[];
         ${durs.length?row('Ø Spieldauer',fDur(avg(durs)*1000)):''}
         ${row('Zuletzt',new Date(chron[chron.length-1].t).toLocaleDateString('de-CH'))}</table></div></div>`}).join('')}</details>`}).join('')}</div>`;
 }
+// Vergleich von 2 bis 3 Spielern: Übersicht, direkte Duelle, pro Spiel, Bestwerte. Bester Wert pro Zeile ist markiert.
+function cmpView(){
+  const P=cmpIds.map(id=>players.find(x=>x.id===id)).filter(Boolean);cmpIds=P.map(p=>p.id);
+  const back=statId&&players.some(x=>x.id===statId)?'<button data-a="stat" data-v="'+esc(statId)+'">← Zurück</button>':'<button data-a="stats">← Zurück</button>';
+  const chips=`<div class="chips cmpchips">${players.map(p=>`<button class="chip${cmpIds.includes(p.id)?' on':''}" data-a="cmptog" data-v="${esc(p.id)}">${av(p)}${esc(p.name)}</button>`).join('')}</div>`;
+  let body='';
+  if(P.length<2)body='<div class="box"><p class="muted" style="margin:0">Wähle oben 2 oder 3 Spieler aus.</p></div>';
+  else{
+    const S=P.map(p=>pstats(p)),num=v=>{const x=parseFloat(String(v).replace(/<[^>]*>/g,''));return isNaN(x)?null:x};
+    // Zeile mit Markierung des besten Werts (low = weniger ist besser)
+    const row=(label,vals,low,raw)=>{const n=vals.map(v=>num(raw?raw(v):v)),ok=n.filter(x=>x!=null),b=ok.length>1?(low?Math.min(...ok):Math.max(...ok)):null;
+      return `<tr><td>${label}</td>${vals.map((v,i)=>`<td class="${b!=null&&n[i]===b&&ok.some(x=>x!==b)?'cbest':''}">${v??'–'}</td>`).join('')}</tr>`};
+    const head=`<tr><th></th>${P.map(p=>`<th><span class="cph">${av(p)}${esc(p.name)}</span></th>`).join('')}</tr>`;
+    const T=P.map((p,i)=>gameRow(p,S[i],null));
+    const prs=S.map(x=>Object.keys(x.best).length);
+    const durs=S.map(x=>x.ms.reduce((a,m)=>a+(m.dur||0),0));
+    const over=`<div class="box tablewrap"><h3>Übersicht</h3><table class="cmp">${head}
+      ${row('Spiele',S.map(x=>x.N))}${row('Siege',S.map(x=>x.W))}${row('Siegquote',S.map(x=>pct(x.W,x.N)))}
+      ${row('Darts geworfen',T.map(x=>x.nd))}${row('Ø Punkte / 3 Darts',T.map(x=>x.avg))}${row('Ø MPR',T.map(x=>x.mpr))}
+      ${row('Gespielte Zeit',durs.map(d=>d?fDur(d*1000):'–'),false,()=>null)}${row('Anzahl Bestwerte',prs)}
+      ${row('Zuletzt gespielt',T.map(x=>x.last),false,()=>null)}</table>
+      <small class="muted">Darts, Ø, MPR und Zeit zählen ab dem 18.12. Grün = bester Wert der Zeile.</small></div>`;
+    // Direkte Duelle
+    const both=(a,b)=>matches.filter(m=>m.ps?.includes(a.id)&&m.ps?.includes(b.id));
+    const pairs=[];for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++)pairs.push([P[i],P[j]]);
+    const all=P.length===3?matches.filter(m=>P.every(p=>m.ps?.includes(p.id))):[];
+    const duel=`<div class="box"><h3>Direkt gegeneinander</h3>${pairs.map(([a,b])=>{const l=both(a,b),wa=l.filter(m=>m.win?.includes(a.id)&&!m.win?.includes(b.id)).length,wb=l.filter(m=>m.win?.includes(b.id)&&!m.win?.includes(a.id)).length,ot=l.length-wa-wb;
+      return `<div class="duel"><span class="cph">${av(a)}${esc(a.name)}</span><b class="${wa>wb?'cbest':''}">${wa}</b><span class="muted">:</span><b class="${wb>wa?'cbest':''}">${wb}</b><span class="cph">${av(b)}${esc(b.name)}</span><small class="muted">${l.length} gemeinsame Spiele${ot?` · ${ot} ohne Entscheid zwischen beiden`:''}</small></div>`}).join('')}
+      ${P.length===3?`<p style="margin:6px 0 0">Alle drei zusammen: <b>${all.length}</b> Spiele${all.length?' · Siege '+P.map(p=>esc(p.name)+' '+all.filter(m=>m.win?.includes(p.id)).length).join(', '):''}</p>`:''}</div>`;
+    // Pro Spiel
+    const types=[...TYPES,...TRAIN].filter(t=>S.some(x=>x.ms.some(m=>m.game===t)));
+    const pg=types.map(t=>{const R=P.map((p,i)=>gameRow(p,S[i],t)),n=S.map(x=>x.ms.filter(m=>m.game===t).length),w=P.map((p,i)=>S[i].ms.filter(m=>m.game===t&&m.win?.includes(p.id)).length);
+      const cnt={};S.forEach((x,i)=>x.ms.filter(m=>m.game===t).forEach(m=>{const k=m.st?.[P[i].id]?.k;if(k!=null)cnt[k]=(cnt[k]||0)+1}));
+      const k=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];
+      return `<tr class="cg"><td colspan="${P.length+1}"><b>${GAMES[t].name}</b></td></tr>
+        ${row('Spiele / Siege',n.map((x,i)=>x?`${x} / ${w[i]} (${pct(w[i],x)})`:'–'),false,v=>v&&v!=='–'?parseFloat(v.split('(')[1]):null)}
+        ${k?row(esc(bestLabel(k)),S.map(x=>x.best[k]),lowBest(k)):''}
+        ${R.some(x=>x.avg!=='–')?row('Ø / 3 Darts',R.map(x=>x.avg)):''}
+        ${!NOMPR.includes(t)&&R.some(x=>x.mpr!=='–')?row('Ø MPR',R.map(x=>x.mpr)):''}`}).join('');
+    const per=types.length?`<div class="box tablewrap"><h3>Pro Spiel</h3><table class="cmp">${head}${pg}</table></div>`:'';
+    // Alle Bestwerte
+    const keys=[...new Set(S.flatMap(x=>Object.keys(x.best)))];
+    const bw=keys.length?`<details class="box nerd"><summary><b>Alle Bestwerte</b> <small class="muted">${keys.length}</small></summary><div class="tablewrap"><table class="cmp">${head}${keys.map(k=>row(esc(bestLabel(k)),S.map(x=>x.best[k]),lowBest(k))).join('')}</table></div></details>`:'';
+    body=over+duel+per+bw;
+  }
+  app.innerHTML=`<div class="top">${back}<h2>Vergleichen</h2></div><p class="muted" style="margin:0">Bis zu 3 Spieler auswählen.</p>${chips}${body}`;
+}
 function statView(){
   const p=players.find(x=>x.id===statId);
   if(!p){view='stats';return render()}
   const S=pstats(p),E=editing,A=isAdm();
   const step=(t,f)=>`<span class="step"><button data-a="step" data-v="${t},${f},-1" aria-label="weniger">−</button><b>${E[t][f]}</b><button data-a="step" data-v="${t},${f},1" aria-label="mehr">+</button></span>`;
-  app.innerHTML=`<div class="top"><button data-a="stats">← Zurück</button>${av(p)}<h2>${esc(p.name)}</h2>${E?'<button data-a="editcancel">Abbrechen</button><button class="primary" data-a="editsave">Speichern</button>':'<button data-a="edit">✎ Anpassen</button>'}</div>
+  app.innerHTML=`<div class="top"><button data-a="stats">← Zurück</button>${av(p)}<h2>${esc(p.name)}</h2>${E?'<button data-a="editcancel">Abbrechen</button><button class="primary" data-a="editsave">Speichern</button>':'<button data-a="cmp" data-v="'+esc(p.id)+'">⇄ Vergleichen</button>'+(A?'<button data-a="edit">✎ Anpassen</button>':'')}</div>
   <div class="box tablewrap"><h3>Nach Spiel</h3><table class="bygame"><tr><th>Spiel</th><th>Spiele</th><th>Siege</th><th>Quote</th>${E?'':'<th>Darts</th><th>Ø / 3</th><th>MPR</th><th>Bestwert</th><th>Trend</th><th>Zuletzt</th>'}</tr>
   ${(E?TYPES:[...TYPES,...TRAIN.filter(t=>S.ms.some(m=>m.game===t))]).map(t=>{const r=E?E[t]:S.by[t]||{n:S.ms.filter(m=>m.game===t).length,w:S.ms.filter(m=>m.game===t&&m.win?.includes(p.id)).length};const X=E?null:gameRow(p,S,t);
     return `<tr><td>${GAMES[t].name}</td><td>${E&&A?step(t,'n'):r.n}</td><td>${E&&A?step(t,'w'):r.w}</td><td>${pct(r.w,r.n)}</td>${X?`<td>${X.nd}</td><td>${X.avg}</td><td>${X.mpr}</td><td>${X.best}</td><td>${X.tr}</td><td>${X.last}</td>`:''}</tr>`}).join('')}
@@ -1673,10 +1726,12 @@ function render(){
     ${players.length?players.map(p=>`<div class="pl">${av(p)}<b style="margin-right:auto">${esc(p.name)}</b><button data-a="pedit" data-v="${esc(p.id)}">Bearbeiten</button>${isAdm()?`<button class="danger" data-a="del" data-v="${esc(p.id)}">Löschen</button>`:''}</div>`).join(''):'<p class="muted">Noch keine Spieler. Füge dich und deine Freunde oben hinzu.</p>'}</div>`;
   }else if(view==='stats'){
     const rows=players.map(p=>({p,...pstats(p)})).sort((a,b)=>b.W-a.W);
-    app.innerHTML=`<div class="top"><button data-a="home">← Zurück</button><h2>Statistik</h2></div>
-    ${rows.length?`<p class="muted" style="margin:0">Spieler antippen für Details und zum Anpassen.</p>${rows.map(r=>`<button class="pick srow" data-a="stat" data-v="${esc(r.p.id)}">${av(r.p)}<b>${esc(r.p.name)}</b><span class="nums">${r.N} Spiele · ${r.W} Siege · ${pct(r.W,r.N)}</span><span class="n">›</span></button>`).join('')}`:'<div class="box"><p class="muted" style="margin:0">Lege zuerst unter «Spieler» jemanden an.</p></div>'}`;
+    app.innerHTML=`<div class="top"><button data-a="home">← Zurück</button><h2>Statistik</h2>${players.length>1?'<button data-a="cmp" data-v="">⇄ Vergleichen</button>':''}</div>
+    ${rows.length?`<p class="muted" style="margin:0">Spieler antippen für Details${isAdm()?' und zum Anpassen':''}.</p>${rows.map(r=>`<button class="pick srow" data-a="stat" data-v="${esc(r.p.id)}">${av(r.p)}<b>${esc(r.p.name)}</b><span class="nums">${r.N} Spiele · ${r.W} Siege · ${pct(r.W,r.N)}</span><span class="n">›</span></button>`).join('')}`:'<div class="box"><p class="muted" style="margin:0">Lege zuerst unter «Spieler» jemanden an.</p></div>'}`;
   }else if(view==='player'){
     statView();
+  }else if(view==='cmp'){
+    cmpView();
   }else if(view==='admin'){
     app.innerHTML=`<div class="top"><button data-a="home">← Zurück</button><h2>Benutzer${meInfo?.owner?' · '+esc(meInfo?.viewName||''):''}</h2></div>
     ${clubBar()}
@@ -1817,7 +1872,9 @@ document.addEventListener('click',e=>{
     case'pwhide':uedit.name=document.getElementById('uename').value;uedit.pwShown='';render();break;
     case'udel':askCode(uedit.name+' wirklich löschen? Das Login verschwindet, Spieler und Statistiken bleiben.',()=>api('users/'+uedit.id,'DELETE').then(()=>{view='admin';render();loadUsers()}).catch(e=>alertBox(e.message)));break;
     case'stat':statId=v;editing=null;view='player';render();break;
-    case'edit':startEdit();render();break;
+    case'edit':if(isAdm())startEdit();render();break;
+    case'cmp':cmpIds=v?[v]:[];editing=null;view='cmp';render();break;
+    case'cmptog':if(cmpIds.includes(v))cmpIds=cmpIds.filter(x=>x!==v);else if(cmpIds.length>=3)toast('Maximal 3 Spieler','Zuerst einen abwählen');else cmpIds=[...cmpIds,v];render();break;
     case'editcancel':editing=null;render();break;
     case'step':{const [t,f,d]=v.split(','),r=editing[t];editing.name=document.getElementById('editname').value;r[f]=Math.max(0,r[f]+ +d);
       if(r.w>r.n){if(f==='w')r.n=r.w;else r.w=r.n}render();break}
