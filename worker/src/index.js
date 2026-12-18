@@ -229,7 +229,10 @@ async function route(req, env) {
   const clubName = async id => (await env.DB.prepare('SELECT name FROM clubs WHERE id=?').bind(id).first())?.name || id;
 
   // eigenes Profil
-  if (path === '/api/me' && m === 'GET') return { ...pub(me), clubName: await clubName(me.club || '420'), view: club, viewName: await clubName(club) };
+  // Einladungscode des (angezeigten) Vereins, damit Mitglieder Freunde einladen können (Mirko 18.12.)
+  const inviteOf = async id => { const c = await env.DB.prepare('SELECT code_enc FROM clubs WHERE id=?').bind(id).first();
+    return c?.code_enc ? await openPw(env, c.code_enc).catch(() => '') : id === '420' ? (env.INVITE_CODE || '') : ''; };
+  if (path === '/api/me' && m === 'GET') return { ...pub(me), clubName: await clubName(me.club || '420'), view: club, viewName: await clubName(club), invite: await inviteOf(club) };
   if (path === '/api/me' && m === 'PUT') {
     const b = await body();
     const name = b.name === undefined ? me.name : nameOk(b.name), photo = b.photo === undefined ? (me.photo || '') : photoOk(b.photo);
@@ -404,7 +407,7 @@ async function route(req, env) {
     return Promise.all(r.map(async c => ({ id: c.id, name: c.name, users: c.nu, players: c.np, matches: c.nm, shared: c.sn || '', closed: !!c.closed,
       members: us.filter(u => u.club === c.id).map(u => ({ id: u.id, name: u.name, owner: u.login === OWNER })),
       free: ps.filter(p => p.club === c.id).map(p => ({ id: p.id, name: p.name })),
-      code: c.code_enc ? await openPw(env, c.code_enc).catch(() => '') : '', envCode: !c.code_enc && c.id === '420' })));
+      code: c.code_enc ? await openPw(env, c.code_enc).catch(() => '') : c.id === '420' ? (env.INVITE_CODE || '') : '' })));
   }
   if (path === '/api/clubs' && m === 'POST') {
     ownerOnly();

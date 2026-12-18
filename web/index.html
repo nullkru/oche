@@ -557,7 +557,7 @@ function startSync(){
   refresh();loadMe();
 }
 function setMe(u){if(u&&u.player===undefined&&meInfo?.player)u.player=meInfo.player;meInfo=u;me=u?.name||'';LS.set('oche.meinfo',u);LS.set('oche.me',me)}
-function loadMe(){api('me').then(u=>{setMe(u);if(view==='home')render()}).catch(()=>{})}
+function loadMe(){api('me').then(u=>{setMe(u);if(view==='home'||view==='help')render()}).catch(()=>{})}
 function setSession(t,u){
   // Nach dem Login immer im eigenen Verein starten (Mirk: oche-420)
   LS.set('oche.club',null);
@@ -1444,6 +1444,8 @@ function helpView(){
     <li>Tippe auf <b>«App installieren»</b>, wenn Chrome das unten anbietet, oder oben auf diese Seite den Knopf <b>«App installieren»</b>.</li>
     <li>Sonst: oben rechts auf <b>⋮</b> tippen und <b>«App installieren»</b> bzw. <b>«Zum Startbildschirm hinzufügen»</b> wählen.</li>
     <li>Bestätigen. Oche erscheint bei deinen Apps und auf dem Startbildschirm.</li></ol></div></div>
+  <div class="box"><h3>Gut zu wissen</h3><ul class="steps"><li>Als App startet Oche ohne Browserleiste im Vollbild.</li><li>Neue Versionen kommen automatisch, du musst nichts neu installieren.</li><li>Laufende Spiele sind pro Gerät gespeichert.</li></ul></div>
+  ${meInfo?.invite?`<div class="box"><h3>Freunde einladen</h3><p style="margin:0">Mit diesem Einladungscode kommen neue Spieler bei der Registrierung in deinen Verein <b>${esc(meInfo.viewName||meInfo.clubName||'')}</b>:</p><p style="margin:0;font:700 28px var(--disp);color:var(--gold);letter-spacing:.04em">${esc(meInfo.invite)}</p></div>`:''}
   <div class="box"><h3>Dart-Setup: so hängt das Board richtig</h3>
   <svg class="setupsk" viewBox="0 0 360 190" role="img" aria-label="Skizze: Board an der Wand, Höhe 1,73 m, Abstand 2,37 m, Diagonale 2,93 m">
 <line x1="40" y1="170" x2="350" y2="170" stroke="currentColor" stroke-width="2"/><line x1="40" y1="10" x2="40" y2="170" stroke="currentColor" stroke-width="3"/>
@@ -1466,7 +1468,6 @@ function helpView(){
   <li>Licht von vorne oder von oben, so dass die Darts keine Schatten aufs Board werfen. Ein Ring-Licht ums Board ist ideal.</li>
   <li>Softdart-Automaten haben oft eigene Vorgaben vom Hersteller oder der Liga. Im Zweifel dort nachschauen.</li></ul>
   <small class="muted">Quellen: Regeln der Dart-Verbände (WDF/PDC) für Steeldart, übliche Liga-Vorgaben für Softdart.</small></div>
-  <div class="box"><h3>Gut zu wissen</h3><ul class="steps"><li>Als App startet Oche ohne Browserleiste im Vollbild.</li><li>Neue Versionen kommen automatisch, du musst nichts neu installieren.</li><li>Laufende Spiele sind pro Gerät gespeichert.</li></ul></div>
   <div class="box"><h3>Changelog: was ist neu?</h3>${clogHtml()}</div>
   ${footer()}`;
 }
@@ -1751,7 +1752,7 @@ function clubsView(){
   return `<div class="box"><h3>Vereine</h3><p class="muted" style="margin:0">Jeder Verein sieht nur seine eigenen Benutzer, Spieler und Spiele. Wer sich mit dem Einladungscode registriert, kommt in diesen Verein. Der Erste wird dort Admin. Nur du siehst alle Vereine.</p>
     ${clubs?clubs.map(c=>{const id=esc(c.id),others=clubs.filter(o=>o.id!==c.id),empty=!c.users&&!c.players&&!c.matches;
       const opts=[...(c.members||[]).filter(u=>!u.owner).map(u=>`<option value="u:${esc(u.id)}">${esc(u.name)} (Benutzer mit Spieler)</option>`),...(c.free||[]).map(q=>`<option value="p:${esc(q.id)}">${esc(q.name)} (Spieler ohne Benutzer)</option>`)].join('');
-      return `<div class="urow club"><span class="who"><b>${esc(c.name)}</b> <span class="badge">Kennung ${id}</span> ${c.id===cur?'<span class="badge">angezeigt</span>':''} ${c.closed?'<span class="badge red">Einladungen gesperrt</span>':''}<br><small>${c.users} Benutzer · ${c.players} Spieler · ${c.matches} Spiele · Vereinskonto: ${esc(c.shared||'–')}<br>Einladungscode: ${c.code?`<code>${esc(c.code)}</code>`:c.envCode?'wie bisher (fest hinterlegt)':'–'}</small>
+      return `<div class="urow club"><span class="who"><b>${esc(c.name)}</b> <span class="badge">Kennung ${id}</span> ${c.id===cur?'<span class="badge">angezeigt</span>':''} ${c.closed?'<span class="badge red">Einladungen gesperrt</span>':''}<br><small>${c.users} Benutzer · ${c.players} Spieler · ${c.matches} Spiele · Vereinskonto: ${esc(c.shared||'–')}<br>Einladungscode: ${c.code?`<code>${esc(c.code)}</code>`:'–'}</small>
       <span class="row" style="margin-top:6px"><input type="text" id="cn-${id}" placeholder="Neuer Anzeigename" maxlength="30" autocomplete="off" style="max-width:240px"><button data-a="clubname" data-v="${id}">Umbenennen</button></span>
       <span class="row" style="margin-top:6px"><input type="text" id="cc-${id}" placeholder="Neuer Einladungscode" autocomplete="off" style="max-width:240px"><button data-a="clubcode" data-v="${id}">Code ändern</button><button data-a="clubopen" data-v="${id}">${c.closed?'Einladungen öffnen':'Einladungen sperren'}</button></span>
       ${opts&&others.length?`<span class="row" style="margin-top:6px"><select id="cm-${id}">${opts}</select><span class="muted">nach</span><select id="ct-${id}">${others.map(o=>`<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('')}</select><button data-a="clubmove" data-v="${id}">Verschieben</button></span>`:''}
