@@ -1446,7 +1446,7 @@ function say(txt){if(SET().snd!=='ein'||!window.speechSynthesis)return;try{speec
 // Angesagt werden nur genau 100, 120, 140 und 180 (Mirko)
 // Ansagen als Audiodateien (web/audio, mit freier Sprachsynthese erzeugt), klingen auf allen Geräten gleich und sind offline im Cache.
 // Fehlt eine Datei oder klappt das Abspielen nicht, spricht die Gerätestimme.
-const SNDTXT={gameon:'Game on!','100':'100','120':'120','140':'140','180':'One hundred and eighty!'},SND={};let sndLoad=false;
+const SNDTXT={gameon:'Game on!',gameshot:'Game shot!','100':'100','120':'120','140':'140','180':'One hundred and eighty!'},SND={};let sndLoad=false;
 function loadSnd(){if(sndLoad||SET().snd!=='ein')return;sndLoad=true;const a=audio();
   Object.keys(SNDTXT).forEach(k=>fetch('/audio/'+k+'.mp3').then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>{if(a)a.decodeAudioData(b,buf=>{SND[k]=buf},()=>{})}).catch(()=>{}))}
 function play(k){if(SET().snd!=='ein')return;loadSnd();const a=audio();
@@ -1515,7 +1515,7 @@ function cheer(){
   const p=G.ps[G.cur],D=G.darts,done=G.over||D.length>=3,t=G.type,n=p.name;
   let c=null;
   if(t==='x01'){const pts=G.ts.s-p.s;
-    if(p.s===0)call(G.ts.s);
+    if(p.s===0)play('gameshot');
     if(p.s===0)c=G.ts.s>=100?[rnd(['High Finish!','Big Fish!','Checkout!']),rnd([G.ts.s+' ausgemacht von '+n,n+' räumt '+G.ts.s+' ab','Eiskalt: '+n+' checkt '+G.ts.s])]:[rnd(['Game Shot!','Check!','Ausgemacht!']),rnd([n+' macht '+G.ts.s+' aus','Sauber zugemacht, '+n,n+' bringt es nach Hause'])];
     else if(done){if(p.s)call(pts);if(pts===180)c=['180!',rnd(['One hundred and eighty!','Maximum für '+n+'!','Das Board brennt!',n+' lässt es krachen'])];else if(pts>=140)c=[pts+'!',rnd(['Monster-Aufnahme von '+n,n+' ist im Tunnel','Was für ein Brett, '+n])];else if(pts>=100)c=[rnd(['Ton!','Tonne!','Hundert plus!'])+' '+pts,rnd(['Stark, '+n,'Sauber, '+n,n+' zeigt, wie es geht','Gut gezielt, '+n])]}
   }else if(t==='cricket'&&done){const m=(p.ok||0)-(G.ts.ok||0);
