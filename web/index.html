@@ -742,7 +742,7 @@ const acShort=t=>t.n===25?(t.any?'B':t.m===2?'50':'25'):t.any?''+t.n:t.m===2?'D'
 function acPad(){const p=G.ps[G.cur],g=GAMES[G.type],T=k=>g.tgt?g.tgt(G,k):G.path[p.i+k],t=T(0),off=G.over||G.darts.length>=3||!t?'disabled':'';
   const v=t?(t.any?t.n+',1,out':t.n+','+t.m+','+(t.r||(t.m===2?'D':t.m===3?'T':'out'))):'';
   const nx=t&&T(1);
-  return `<div class="big1"><div class="bt">Ziel: <b>${acLab(t)}</b>${nx?` <small class="muted">danach ${esc(acLab(nx))}</small>`:''}</div><button class="m${t?(t.any?1:t.m):2}" data-a="hit" data-v="${v}" ${off}>${t?esc(acLab(t)):''}<small>Treffer</small></button><button class="m0" data-a="hit" data-v="0,0,miss" ${off}>Daneben<small>Dart verfehlt</small></button></div>`}
+  return `<div class="big1"><div class="bt">Ziel: <b>${acLab(t)}</b>${nx?` <small class="muted">danach ${esc(acLab(nx))}</small>`:''}</div><button class="m${t?(t.any?1:t.m):2}" data-a="hit" data-v="${v}" ${off}>${t?esc(acLab(t)):''}<small>Treffer</small></button><button class="m0" data-a="miss" ${off}>Daneben<small>Weiter zum nächsten Spieler</small></button></div>`}
 const pct=(w,n)=>n?Math.round(w/n*100)+' %':'–';
 async function savePlayer(p){
   if(db){const {id,...d}=p;try{await db.doc('players/'+id).set(d)}catch(e){alertBox('Speichern hat nicht geklappt.');return false}}
