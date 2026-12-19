@@ -1215,7 +1215,7 @@ function startGame(type,o,ps,teams=null){
   G={id:newId(),type,o:clone(o),ps:sides,cur:0,round:1,darts:[],over:false,msg:'',bad:false,winners:null,legEnd:false,hs:7,t0:Date.now()};
   GAMES[type].init(G);G.ts=clone(G.ps[0]);hist=[];
   {const l=glog();l.s0=clone(G);l.st=Date.now();glSave()}
-  say('Game on!');
+  play('gameon');
   view='game';persist();render();
   Oche.emit('game:start',{game:G.id,gameType:type,options:clone(G.o),players:clone(G.ps)});
 }
@@ -1287,7 +1287,7 @@ function nextTurn(){
 function logTurn(i,mb,darts){const l=glog();if(!l)return;G.tn=(G.tn||0)+1;
   l.t.push({n:G.tn,p:i,...(mb?{m:mb.id}:{}),r:G.round,d:darts.map(enc),ms:darts.map(d=>d.ms??null),...(darts[0]?.nd?{nd:darts[0].nd}:{}),...(G.bad?{b:1}:{})});glSave()}
 function undo(){if(!hist.length)return;sumStr='';mul=1;document.querySelector('.cheer')?.remove();
-  {const l=glog(),last=G.darts.at(-1);if(l){l.u.push({ms:gms(),r:G.round,p:G.cur,d:last?enc(last):null})}}
+  {const l=glog(),last=G.darts[G.darts.length-1];if(l){l.u.push({ms:gms(),r:G.round,p:G.cur,d:last?enc(last):null})}}
   G=hist.pop();
   {const l=glog();if(l){l.t=l.t.filter(x=>x.n<=(G.tn||0));glSave()}}persist();render();Oche.emit('undo',{game:G.id,state:clone(G)})}
 
@@ -1444,7 +1444,16 @@ function say(txt){if(SET().snd!=='ein'||!window.speechSynthesis)return;try{speec
   const V=speechSynthesis.getVoices(),v=V.find(x=>/en-GB/i.test(x.lang)&&x.localService)||V.find(x=>/^en/i.test(x.lang)&&x.localService)||V.find(x=>/^en/i.test(x.lang));
   if(v)u.voice=v;u.lang=v?.lang||'en-GB';u.rate=.92;u.pitch=.85;u.volume=1;speechSynthesis.speak(u)}catch(e){}}
 // Angesagt werden nur genau 100, 120, 140 und 180 (Mirko)
-const CALLS=[100,120,140,180],call=n=>{if(CALLS.includes(n))say(n===180?'One hundred and eighty!':String(n))};
+// Ansagen als Audiodateien (web/audio, mit freier Sprachsynthese erzeugt), klingen auf allen Geräten gleich und sind offline im Cache.
+// Fehlt eine Datei oder klappt das Abspielen nicht, spricht die Gerätestimme.
+const SNDTXT={gameon:'Game on!','100':'100','120':'120','140':'140','180':'One hundred and eighty!'},SND={};let sndLoad=false;
+function loadSnd(){if(sndLoad||SET().snd!=='ein')return;sndLoad=true;const a=audio();
+  Object.keys(SNDTXT).forEach(k=>fetch('/audio/'+k+'.mp3').then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>{if(a)a.decodeAudioData(b,buf=>{SND[k]=buf},()=>{})}).catch(()=>{}))}
+function play(k){if(SET().snd!=='ein')return;loadSnd();const a=audio();
+  try{if(a&&SND[k]){const src=a.createBufferSource();src.buffer=SND[k];const g=a.createGain();g.gain.value=1;src.connect(g).connect(a.destination);src.start();return}
+    const el=new Audio('/audio/'+k+'.mp3');const p=el.play();if(p&&p.catch)p.catch(()=>say(SNDTXT[k]))}catch(e){say(SNDTXT[k])}}
+const CALLS=[100,120,140,180],call=n=>{if(CALLS.includes(n))play(String(n))};
+setTimeout(loadSnd,1500);
 const THEMES=[['dunkel','Dunkel','#0e1210'],['hell','Heller','#2b3430'],['wald','Wald/Holz','#1c150f'],['weiss','Weiss','#f3f2ee'],['garage','Garage','#1d1e20'],['party','Party','#fff3fa'],['retro','80/90er','#140a26'],['weed','Weed 🌿','#0e180c']];
 function applyTheme(){const t=THEMES.find(x=>x[0]===SET().theme)||THEMES[0];document.documentElement.dataset.theme=t[0]==='dunkel'?'':t[0];document.querySelector('meta[name=theme-color]')?.setAttribute('content',t[2])}
 applyTheme();
@@ -1957,7 +1966,7 @@ document.addEventListener('click',e=>{
     case'no':confirmQ=null;renderModal();break;
     case'trend':confirmQ={trend:+v};renderModal();break;
     case'settings':confirmQ={set:1};renderModal();break;
-    case'setopt':{const [k,x]=v.split(','),S=SET();S[k]=k==='auto'?x==='1':x;LS.set('oche.set',S);applyTheme();renderModal();if(k==='snd'&&x==='ein'){audio();say('Game on!')}break}
+    case'setopt':{const [k,x]=v.split(','),S=SET();S[k]=k==='auto'?x==='1':x;LS.set('oche.set',S);applyTheme();renderModal();if(k==='snd'&&x==='ein'){audio();loadSnd();play('gameon')}break}
     case'caminfo':confirmQ={cam:1};renderModal();break;
     case'fact':{let i;do{i=Math.random()*FACTS.length|0}while(i===lastFact&&FACTS.length>1);lastFact=i;alertBox('🎯 Dart-Fakt\n\n'+FACTS[i]);break}
     case'appupdate':appUpdate();break;
