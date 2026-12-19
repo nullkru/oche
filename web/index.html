@@ -1442,7 +1442,8 @@ const sfxBust=()=>(Math.random()<.5?sfxGlass:sfxBoom)();
 function say(txt){if(SET().snd!=='ein'||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);
   const V=speechSynthesis.getVoices(),v=V.find(x=>/en-GB/i.test(x.lang)&&x.localService)||V.find(x=>/^en/i.test(x.lang)&&x.localService)||V.find(x=>/^en/i.test(x.lang));
   if(v)u.voice=v;u.lang=v?.lang||'en-GB';u.rate=.92;u.pitch=.85;u.volume=1;speechSynthesis.speak(u)}catch(e){}}
-const callNum=n=>n===180?'One hundred and eighty!':String(n);
+// Angesagt werden nur genau 100, 120, 140 und 180 (Mirko)
+const CALLS=[100,120,140,180],call=n=>{if(CALLS.includes(n))say(n===180?'One hundred and eighty!':String(n))};
 const THEMES=[['dunkel','Dunkel','#0e1210'],['hell','Heller','#2b3430'],['wald','Wald/Holz','#1c150f'],['weiss','Weiss','#f3f2ee'],['garage','Garage','#1d1e20'],['party','Party','#fff3fa'],['retro','80/90er','#140a26'],['weed','Weed 🌿','#0e180c']];
 function applyTheme(){const t=THEMES.find(x=>x[0]===SET().theme)||THEMES[0];document.documentElement.dataset.theme=t[0]==='dunkel'?'':t[0];document.querySelector('meta[name=theme-color]')?.setAttribute('content',t[2])}
 applyTheme();
@@ -1504,16 +1505,16 @@ function cheer(){
   const p=G.ps[G.cur],D=G.darts,done=G.over||D.length>=3,t=G.type,n=p.name;
   let c=null;
   if(t==='x01'){const pts=G.ts.s-p.s;
-    if(p.s===0&&G.ts.s>=100)say(callNum(G.ts.s));
+    if(p.s===0)call(G.ts.s);
     if(p.s===0)c=G.ts.s>=100?[rnd(['High Finish!','Big Fish!','Checkout!']),rnd([G.ts.s+' ausgemacht von '+n,n+' räumt '+G.ts.s+' ab','Eiskalt: '+n+' checkt '+G.ts.s])]:[rnd(['Game Shot!','Check!','Ausgemacht!']),rnd([n+' macht '+G.ts.s+' aus','Sauber zugemacht, '+n,n+' bringt es nach Hause'])];
-    else if(done){if(pts>=100)say(callNum(pts));if(pts===180)c=['180!',rnd(['One hundred and eighty!','Maximum für '+n+'!','Das Board brennt!',n+' lässt es krachen'])];else if(pts>=140)c=[pts+'!',rnd(['Monster-Aufnahme von '+n,n+' ist im Tunnel','Was für ein Brett, '+n])];else if(pts>=100)c=[rnd(['Ton!','Tonne!','Hundert plus!'])+' '+pts,rnd(['Stark, '+n,'Sauber, '+n,n+' zeigt, wie es geht','Gut gezielt, '+n])]}
+    else if(done){if(p.s)call(pts);if(pts===180)c=['180!',rnd(['One hundred and eighty!','Maximum für '+n+'!','Das Board brennt!',n+' lässt es krachen'])];else if(pts>=140)c=[pts+'!',rnd(['Monster-Aufnahme von '+n,n+' ist im Tunnel','Was für ein Brett, '+n])];else if(pts>=100)c=[rnd(['Ton!','Tonne!','Hundert plus!'])+' '+pts,rnd(['Stark, '+n,'Sauber, '+n,n+' zeigt, wie es geht','Gut gezielt, '+n])]}
   }else if(t==='cricket'&&done){const m=(p.ok||0)-(G.ts.ok||0);
     if(m>=9)c=['9 Marks!',rnd(['Perfekte Aufnahme von '+n,'Mehr geht nicht, '+n,n+' ist nicht zu stoppen'])];else if(m>=6)c=[m+' Marks!',rnd(['Stark, '+n,n+' räumt auf','Da wackelt die Scheibe, '+n])];
   }else if(t==='golf'){if(G.hs===1&&D.length&&GAMES.golf.strokes(G,D[D.length-1])===1)c=['Hole in one!',n+' an Loch '+G.round];
   }else if(t==='clock'&&done){if((p.ok||0)-(G.ts.ok||0)===3)c=['3 von 3!',rnd([n+' ist on fire',n+' trifft alles','Makellos, '+n])];
   }else if(t==='shanghai'&&G.winners&&G.msg==='Shanghai!')c=['Shanghai!',n+' beendet es sofort'];
   else if(t==='killer'){if(p.kill&&!G.ts.kill&&G.msg.endsWith('Killer!'))c=['Killer!',n+' geht auf die Jagd'];else if(G.msg.endsWith('raus!'))c=['Ausgeschaltet!',G.msg]}
-  else if((t==='high'||t==='sc')&&done){const x=sum(D.map(val));if(x>=100)say(callNum(x));if(x===180)c=['180!',rnd(['One hundred and eighty!','Maximum für '+n+'!','Das Board brennt!'])];else if(x>=100)c=[rnd(['Ton!','Tonne!','Hundert plus!'])+' '+x,rnd(['Stark, '+n,'Sauber, '+n,'Gut gezielt, '+n])]}
+  else if((t==='high'||t==='sc')&&done){const x=sum(D.map(val));call(x);if(x===180)c=['180!',rnd(['One hundred and eighty!','Maximum für '+n+'!','Das Board brennt!'])];else if(x>=100)c=[rnd(['Ton!','Tonne!','Hundert plus!'])+' '+x,rnd(['Stark, '+n,'Sauber, '+n,'Gut gezielt, '+n])]}
   if(!c&&done&&D.length===3&&D.every(d=>d.n===25&&d.m))c=['Bull-Hattrick!','Drei Bulls von '+n];
   // 420: wer bei irgendeinem Spiel auf genau 420 landet, wird extra gefeiert
   {const g=GAMES[t],prev=hist[hist.length-1]?.ps?.[G.cur],now=g.big?g.big(p,G):p.s,was=prev&&g.big?g.big(prev,G):null;
@@ -1846,7 +1847,7 @@ function renderModal(){
   if(confirmQ?.set){const S=SET(),ch=(k,v,l)=>`<button class="${(k==='auto'?(S.auto?'1':'0'):S[k])===v?'on':''}" data-a="setopt" data-v="${k},${v}">${l}</button>`;
     modal.innerHTML=`<div class="modal"><div class="box"><h3>Einstellungen</h3>
     <div class="opt"><label>Auto weiter</label><div class="chips">${ch('auto','0','Aus')}${ch('auto','1','Ein')}${S.auto?`<span class="chipsep" aria-hidden="true"></span>${ch('ad','1000','1 s')}${ch('ad','1500','1,5 s')}${ch('ad','2500','2,5 s')}`:''}</div><small class="muted">Ein: nach dem dritten Dart geht es automatisch zum nächsten Spieler${S.auto?', nach der gewählten Wartezeit':''}.</small></div>
-    <div class="opt"><label>Ton</label><div class="chips">${ch('snd','aus','Aus')}${ch('snd','ein','Ein')}</div><small class="muted">Ansage ab 100 Punkten und ein Knall oder Glasbruch bei Bust. Funktioniert auch offline.</small></div>
+    <div class="opt"><label>Ton</label><div class="chips">${ch('snd','aus','Aus')}${ch('snd','ein','Ein')}</div><small class="muted">Ansage bei 100, 120, 140 und 180 Punkten und ein Knall oder Glasbruch bei Bust. Funktioniert auch offline.</small></div>
     <div class="opt"><label>Sprüche bei Fehlwürfen</label><div class="chips">${ch('diss','aus','Aus')}${ch('diss','moderat','Moderat')}${ch('diss','oft','Oft')}</div><small class="muted">Moderat: nur bei einigen Spielen. Oft: bei jedem Spiel.</small></div>
     <div class="opt"><label>Farben</label><div class="chips">${THEMES.map(([k,l])=>ch('theme',k,l)).join('')}</div></div>
     <small class="muted">Gilt nur auf diesem Gerät.</small>
