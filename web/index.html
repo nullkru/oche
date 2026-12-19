@@ -1215,6 +1215,7 @@ function startGame(type,o,ps,teams=null){
   G={id:newId(),type,o:clone(o),ps:sides,cur:0,round:1,darts:[],over:false,msg:'',bad:false,winners:null,legEnd:false,hs:7,t0:Date.now()};
   GAMES[type].init(G);G.ts=clone(G.ps[0]);hist=[];
   {const l=glog();l.s0=clone(G);l.st=Date.now();glSave()}
+  say([['Game on!',.7]]);
   view='game';persist();render();
   Oche.emit('game:start',{game:G.id,gameType:type,options:clone(G.o),players:clone(G.ps)});
 }
@@ -1438,12 +1439,16 @@ function sfxBoom(){const a=audio();if(!a)return;const t=a.currentTime,n=a.create
   const o=a.createOscillator();o.frequency.setValueAtTime(120,t);o.frequency.exponentialRampToValueAtTime(30,t+.6);const og=a.createGain();og.gain.setValueAtTime(.9,t);og.gain.exponentialRampToValueAtTime(.001,t+.7);
   n.connect(lp).connect(g).connect(a.destination);o.connect(og).connect(a.destination);n.start(t);o.start(t);o.stop(t+.8)}
 const sfxBust=()=>(Math.random()<.5?sfxGlass:sfxBoom)();
-// Ansage wie ein Caller (englisch, wie im Profi-Darts). Offline mit den Stimmen des Geräts
-function say(txt){if(SET().snd!=='ein'||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);
-  const V=speechSynthesis.getVoices(),v=V.find(x=>/en-GB/i.test(x.lang)&&x.localService)||V.find(x=>/^en/i.test(x.lang)&&x.localService)||V.find(x=>/^en/i.test(x.lang));
-  if(v)u.voice=v;u.lang=v?.lang||'en-GB';u.rate=.92;u.pitch=.85;u.volume=1;speechSynthesis.speak(u)}catch(e){}}
-// Angesagt werden nur genau 100, 120, 140 und 180 (Mirko)
-const CALLS=[100,120,140,180],call=n=>{if(CALLS.includes(n))say(n===180?'One hundred and eighty!':String(n))};
+// Ansage im Stil eines klassischen Darts-Callers: britische Männerstimme, tief, langsam, langgezogen. Offline mit den Stimmen des Geräts
+const CALLER=['Daniel','Arthur','Oliver','Google UK English Male','Microsoft George','Microsoft Ryan','Malcolm','Rishi'];
+function callerVoice(){const V=speechSynthesis.getVoices(),gb=V.filter(x=>/en[-_]GB/i.test(x.lang));
+  return CALLER.map(n=>gb.find(x=>x.name.includes(n))).find(Boolean)||gb.find(x=>/male/i.test(x.name)&&!/female/i.test(x.name))||gb.find(x=>x.localService)||gb[0]||V.find(x=>/^en/i.test(x.lang))}
+// parts: [[Text, Tempo], …] – mehrere Teile mit kleiner Pause, wie «One hundred … and eighty!»
+function say(parts){if(SET().snd!=='ein'||!window.speechSynthesis)return;try{speechSynthesis.cancel();if(typeof parts==='string')parts=[[parts,.82]];const v=callerVoice();
+  parts.forEach(([t,r])=>{const u=new SpeechSynthesisUtterance(t);if(v)u.voice=v;u.lang=v?.lang||'en-GB';u.rate=r;u.pitch=.6;u.volume=1;speechSynthesis.speak(u)})}catch(e){}}
+try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
+const CALLS=[100,120,140,180],call=n=>{if(!CALLS.includes(n))return;
+  say(n===180?[['One hundred',.8],['and eighty!',.6]]:n===100?[['One hundred!',.7]]:[['One hundred',.8],['and '+(n===120?'twenty!':'forty!'),.64]])};
 const THEMES=[['dunkel','Dunkel','#0e1210'],['hell','Heller','#2b3430'],['wald','Wald/Holz','#1c150f'],['weiss','Weiss','#f3f2ee'],['garage','Garage','#1d1e20'],['party','Party','#fff3fa'],['retro','80/90er','#140a26'],['weed','Weed 🌿','#0e180c']];
 function applyTheme(){const t=THEMES.find(x=>x[0]===SET().theme)||THEMES[0];document.documentElement.dataset.theme=t[0]==='dunkel'?'':t[0];document.querySelector('meta[name=theme-color]')?.setAttribute('content',t[2])}
 applyTheme();
@@ -1956,7 +1961,7 @@ document.addEventListener('click',e=>{
     case'no':confirmQ=null;renderModal();break;
     case'trend':confirmQ={trend:+v};renderModal();break;
     case'settings':confirmQ={set:1};renderModal();break;
-    case'setopt':{const [k,x]=v.split(','),S=SET();S[k]=k==='auto'?x==='1':x;LS.set('oche.set',S);applyTheme();renderModal();if(k==='snd'&&x==='ein'){audio();say('Game on!')}break}
+    case'setopt':{const [k,x]=v.split(','),S=SET();S[k]=k==='auto'?x==='1':x;LS.set('oche.set',S);applyTheme();renderModal();if(k==='snd'&&x==='ein'){audio();say([['Game on!',.7]])}break}
     case'caminfo':confirmQ={cam:1};renderModal();break;
     case'fact':{let i;do{i=Math.random()*FACTS.length|0}while(i===lastFact&&FACTS.length>1);lastFact=i;alertBox('🎯 Dart-Fakt\n\n'+FACTS[i]);break}
     case'appupdate':appUpdate();break;
