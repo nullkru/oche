@@ -1,5 +1,5 @@
 [
-{"d": "2026-12-19", "t": "Caller-Stimme", "x": ["Die Ansage klingt jetzt mehr wie ein klassischer Darts-Caller: tiefe britische Stimme, langsam und langgezogen.", "Beim Start eines Spiels kommt «Game on!» (wenn Ton an ist)."]},
+{"d": "2026-12-19", "t": "Game on!", "x": ["Beim Start eines Spiels kommt «Game on!» (wenn Ton an ist)."]},
 {"d": "2026-12-19", "t": "Ton", "x": ["Neu in den Einstellungen: Ton (Standard aus). Bei genau 100, 120, 140 und 180 Punkten sagt ein Caller die Aufnahme an, bei 180 «One hundred and eighty!».", "Bei Bust gibt es einen Knall oder Glasbruch.", "Funktioniert auch offline."]},
 {"d": "2026-12-19", "t": "Einstellungen aufgeräumt", "x": ["Die Wartezeit für Auto weiter steht jetzt direkt hinter Aus/Ein."]},
 {"d": "2026-12-19", "t": "420!", "x": ["Wer bei einem Spiel auf genau 420 landet (zum Beispiel bei 501 Rest 420), wird mit einer eigenen Feier gefeiert."]},
