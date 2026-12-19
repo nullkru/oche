@@ -344,6 +344,7 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
 @keyframes burst{from{transform:translate(-50%,-50%) scale(.3);opacity:1}80%{opacity:1}to{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1);opacity:0}}
 .cheer.rise i{top:auto;bottom:-30px;width:16px;height:16px;border-radius:50%;opacity:.85;animation:rise 2s var(--d) ease-out forwards}
 @keyframes rise{to{transform:translate(var(--w),-110vh) scale(1.4);opacity:0}}
+.cheer.e420 i{background:none!important;width:auto;height:auto;font-size:38px;font-style:normal;line-height:1}.cheer.e420 b{color:#3fbf4f}
 .cheer.emoji i{background:none!important;width:auto;height:auto;font-size:34px;font-style:normal;line-height:1}
 .cheer.ring i{top:50%;left:50%;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;background:none!important;border:5px solid var(--c);animation:ring 1.5s calc(var(--n)*.18s) ease-out forwards;opacity:0}
 @keyframes ring{from{width:20px;height:20px;margin:-10px 0 0 -10px;opacity:1}to{width:150vmax;height:150vmax;margin:-75vmax 0 0 -75vmax;opacity:0}}
@@ -1460,15 +1461,15 @@ const rnd=a=>a[Math.random()*a.length|0];
 // Jubel-Effekte abwechseln: gleicher Effekt erst wieder, wenn alle anderen dran waren
 let fxBag=[];
 function fxPick(){if(!fxBag.length){fxBag=['fall','burst','rise','emoji','ring'];for(let i=fxBag.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[fxBag[i],fxBag[j]]=[fxBag[j],fxBag[i]]}}return fxBag.pop()}
-const EMO=['🎯','🔥','🍺','💥','⭐','🏆','🚀','🙌'];
-function party(big,small,diss){
+const EMO=['🎯','🔥','🍺','💥','⭐','🏆','🚀','🙌'],EMO420=['🌿','🍃','🔥','😎','💨','🌿'];
+function party(big,small,diss,force){
   document.querySelector('.cheer')?.remove();clearTimeout(cheerT);
-  const fx=diss?'':fxPick(),e=document.createElement('div');e.className=diss?'cheer diss':'cheer '+fx+' '+rnd(['','slam','wob']);e.setAttribute('role','status');
+  const fx=diss?'':force||fxPick(),e=document.createElement('div');e.className=diss?'cheer diss':'cheer '+fx+' '+rnd(['','slam','wob']);e.setAttribute('role','status');
   const C=()=>COLORS[Math.random()*COLORS.length|0],R=(a,b)=>(Math.random()*(b-a)+a);
   const parts=fx==='ring'?Array.from({length:5},(_,n)=>`<i style="--n:${n};--c:${C()}"></i>`)
     :fx==='burst'?Array.from({length:40},()=>{const a=R(0,6.283),d=R(18,46);return `<i style="--dx:${(Math.cos(a)*d).toFixed(1)}vw;--dy:${(Math.sin(a)*d).toFixed(1)}vh;--d:${R(0,.35).toFixed(2)}s;background:${C()}"></i>`})
     :fx==='rise'?Array.from({length:26},()=>`<i style="--x:${R(0,100)|0}%;--w:${R(-60,60)|0}px;--d:${R(0,.6).toFixed(2)}s;background:${C()}"></i>`)
-    :Array.from({length:fx==='emoji'?22:28},()=>`<i style="--x:${(Math.random()*100).toFixed(0)}%;--d:${(Math.random()*.5).toFixed(2)}s;--r:${(Math.random()*720-360)|0}deg;background:${C()}">${fx==='emoji'?rnd(EMO):''}</i>`);
+    :Array.from({length:fx==='emoji'?22:fx==='e420'?34:28},()=>`<i style="--x:${(Math.random()*100).toFixed(0)}%;--d:${(Math.random()*.5).toFixed(2)}s;--r:${(Math.random()*720-360)|0}deg;background:${C()}">${fx==='emoji'?rnd(EMO):fx==='e420'?rnd(EMO420):''}</i>`);
   e.innerHTML='<b></b><span></span>'+parts.join('');
   e.querySelector('b').textContent=big;e.querySelector('span').textContent=small;
   document.body.appendChild(e);cheerT=setTimeout(()=>e.remove(),diss?3200:2400);
@@ -1488,6 +1489,9 @@ function cheer(){
   else if(t==='killer'){if(p.kill&&!G.ts.kill&&G.msg.endsWith('Killer!'))c=['Killer!',n+' geht auf die Jagd'];else if(G.msg.endsWith('raus!'))c=['Ausgeschaltet!',G.msg]}
   else if((t==='high'||t==='sc')&&done){const x=sum(D.map(val));if(x===180)c=['180!',rnd(['One hundred and eighty!','Maximum für '+n+'!','Das Board brennt!'])];else if(x>=100)c=[rnd(['Ton!','Tonne!','Hundert plus!'])+' '+x,rnd(['Stark, '+n,'Sauber, '+n,'Gut gezielt, '+n])]}
   if(!c&&done&&D.length===3&&D.every(d=>d.n===25&&d.m))c=['Bull-Hattrick!','Drei Bulls von '+n];
+  // 420: wer bei irgendeinem Spiel auf genau 420 landet, wird extra gefeiert
+  {const g=GAMES[t],prev=hist[hist.length-1]?.ps?.[G.cur],now=g.big?g.big(p,G):p.s,was=prev&&g.big?g.big(prev,G):null;
+   if(String(now)==='420'&&String(was)!=='420')return party('420!',rnd(['Blaze it, '+n+'!',n+' landet auf 420','Die heilige Zahl!','Oche 420 grüsst, '+n+'!','Zeit für eine Pause, '+n+' 🌿']),false,'e420')}
   if(c)party(c[0],c[1]);
 }
 
