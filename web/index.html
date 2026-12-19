@@ -699,18 +699,20 @@ function boot(){
 const TYPES=['x01','cricket','zehn','shanghai','golf','halve','clock','across','scram','killer','dragon','gn','hare','fb','high'];
 const TRAIN=['bob27','c121','rco','dbl','jdc','sc'];
 let statId=null, editing=null, cmpIds=[];
+// Sieg zählt nur, wenn gegen jemanden gespielt wurde (Mirko). Allein gespielte Spiele zählen als Spiel, aber nie als Sieg.
+const winV=(m,id)=>!!m.win?.includes(id)&&(m.ps?.length||0)>1,vsN=l=>l.filter(m=>(m.ps?.length||0)>1).length;
 function pstats(p){
   const ms=matches.filter(m=>m.ps?.includes(p.id)&&m.t>(p.since||0)).sort((a,b)=>b.t-a.t);
-  const by={};let N=0,W=0;
+  const by={};let N=0,W=0,VN=0;
   TYPES.forEach(t=>{const l=ms.filter(m=>m.game===t),a=p.adj?.[t]||{},
-    n=Math.max(0,l.length+(+a.n||0)),w=Math.min(n,Math.max(0,l.filter(m=>m.win?.includes(p.id)).length+(+a.w||0)));
-    by[t]={n,w,rn:l.length,rw:l.filter(m=>m.win?.includes(p.id)).length};N+=n;W+=w});
+    n=Math.max(0,l.length+(+a.n||0)),w=Math.min(n,Math.max(0,l.filter(m=>winV(m,p.id)).length+(+a.w||0)));
+    by[t]={n,w,rn:l.length,rw:l.filter(m=>winV(m,p.id)).length,vn:Math.max(0,vsN(l)+(+a.n||0))};N+=n;W+=w;VN+=by[t].vn});
   const best={};
   const put=(k,v)=>{if(typeof v==='number'&&(!(k in best)||(lowBest(k)?v<best[k]:v>best[k])))best[k]=v};
   ms.forEach(m=>{const x=m.st?.[p.id];if(!x)return;put(x.k,x.v);Object.entries(x.more||{}).forEach(([k,v])=>put(k,v))});
   const ord=k=>k==='avg'?0:k.startsWith('leg')?1:k==='co'?2:k==='ht'?3:k==='mpr'?4:k==='crd'?5:k==='bm'?6:9;
   const sorted=Object.fromEntries(Object.entries(best).sort((a,b)=>ord(a[0])-ord(b[0])));
-  return {ms,by,N,W,best:sorted};
+  return {ms,by,N,W,VN,best:sorted};
 }
 const lowBest=k=>k==='hare'||String(k).startsWith('drg')||String(k).startsWith('gn')||k==='fbd'||String(k).startsWith('golf')||String(k).startsWith('leg')||String(k).startsWith('cld')||k==='crd'||k==='zehn'||k==='dbl'||String(k).startsWith('acr');
 const bestLabel=k=>k.startsWith('m:')?(GAMES[k.slice(2)]?.name||k.slice(2))+' bester MPR':k==='hare'?'Hare & Hounds Sieg mit wenigsten Darts':k==='scram'?'Scram meiste Punkte als Punkter':k.startsWith('drg')?'Chase the Dragon wenigste Darts'+(k==='drg3'?' (3 Köpfe)':''):k.startsWith('gn')?'Grand National wenigste Darts'+(k==='gnp'?' (Profi)':''):k==='fbd'?'Football Sieg mit wenigsten Darts':k==='jdc'?'JDC Challenge Punkte':k==='rcq'?'Random Checkout beste Quote %':k.startsWith('acr')?'Across the Bridge wenigste Darts'+(k==='acrl'?' (Light)':k==='acro'?' (ohne Bull)':''):k==='mpr'?'Cricket bester Ø Marks/Runde':k==='crd'?'Cricket Sieg mit wenigsten Darts':k==='bm'?'Cricket meiste Marks in einer Aufnahme':k==='clq'?'Around the Clock beste Trefferquote %':k.startsWith('cld')?'Around the Clock wenigste Darts'+(k==='cldb'?' (mit Bull)':''):k==='kq'?'Killer beste Double-Quote %':k==='hio'?'Golf meiste Hole in ones':k==='hiht'?'High Score höchste Aufnahme':k==='zq'?'10erlä beste Trefferquote %':k==='avg'?'X01 höchster Ø (Spiel)':k==='co'?'X01 höchster Checkout':k==='ht'?'X01 höchste Aufnahme':k.startsWith('leg')?'X01 bestes Leg '+k.slice(3)+' (Darts)':k==='b27'?"Bob's 27 Punkte":k==='dbl'?'Doubles-Jagd wenigste Darts':k==='c121'?'Checkout höchstes Finish':k==='sc'?'Scoring Ø pro Aufnahme':k==='zehn'?'10erlä wenigste Darts':k==='halve'?'Halve-It Punkte':k.startsWith('golf')?'Golf '+(+k.slice(4))+' Löcher':k.startsWith('high')?'High Score '+(+k.slice(4))+' Runden':'Shanghai '+(+k.slice(2))+' Runden';
@@ -758,8 +760,8 @@ function myStats(pid){
   if(!p)return `<div class="box"><h3>Meine Statistik</h3><p class="muted" style="margin:0">Erscheint, sobald ein Admin dein Konto mit einem Spieler verknüpft hat.</p></div>`;
   const S=pstats(p);
   return `<div class="box tablewrap"><h3>Meine Statistik · ${esc(p.name)}</h3><table><tr><th>Spiel</th><th>Spiele</th><th>Siege</th><th>Quote</th></tr>
-  ${TYPES.filter(t=>S.by[t].n).map(t=>`<tr><td>${GAMES[t].name}</td><td>${S.by[t].n}</td><td>${S.by[t].w}</td><td>${pct(S.by[t].w,S.by[t].n)}</td></tr>`).join('')}
-  <tr><td><b>Total</b></td><td><b>${S.N}</b></td><td><b>${S.W}</b></td><td><b>${pct(S.W,S.N)}</b></td></tr></table>
+  ${TYPES.filter(t=>S.by[t].n).map(t=>`<tr><td>${GAMES[t].name}</td><td>${S.by[t].n}</td><td>${S.by[t].w}</td><td>${pct(S.by[t].w,S.by[t].vn)}</td></tr>`).join('')}
+  <tr><td><b>Total</b></td><td><b>${S.N}</b></td><td><b>${S.W}</b></td><td><b>${pct(S.W,S.VN)}</b></td></tr></table>
   ${Object.keys(S.best).length?`<h3>Bestwerte</h3><div class="bests">${Object.entries(S.best).map(([k,v])=>`<div><b>${esc(v)}</b><small>${esc(bestLabel(k))}</small></div>`).join('')}</div>`:''}
   <button data-a="stat" data-v="${esc(p.id)}">Alle Spiele ansehen</button></div>`;
 }
@@ -801,7 +803,7 @@ function nerdStats(p,S){trendData=[];
   return `<div class="box"><h3>Nerd-Statistik</h3><p class="muted" style="margin:0">Pro Spiel und Variante. Trend = letzte 5 Spiele gegen deinen Schnitt (↑ besser, ↓ schlechter). Die Linie zeigt den Hauptwert über die Zeit. Darts, Ø und Quoten gibt es für Spiele ab dem 18.12.</p>
   ${types.map(t=>{const all=S.ms.filter(m=>m.game===t),groups={};all.forEach(m=>(groups[mGroup(m,p.id)]||(groups[mGroup(m,p.id)]=[])).push(m));
     return `<details class="nerd"><summary><b>${GAMES[t].name}</b> <small class="muted">${all.length} Spiele</small></summary>${Object.entries(groups).sort((a,b)=>b[1].length-a[1].length).map(([g,l])=>{
-      const chron=[...l].sort((a,b)=>a.t-b.t),w=l.filter(m=>m.win?.includes(p.id)).length,X=chron.map(m=>m.st?.[p.id]).filter(x=>x&&x.k!=null);
+      const chron=[...l].sort((a,b)=>a.t-b.t),w=l.filter(m=>winV(m,p.id)).length,X=chron.map(m=>m.st?.[p.id]).filter(x=>x&&x.k!=null);
       const k=X.length?X[X.length-1].k:null,KT=k?chron.filter(m=>m.st?.[p.id]?.k===k).map(m=>({t:m.t,v:m.st[p.id].v})):[],vals=KT.map(x=>x.v),low=k&&lowBest(k);
       const ti=KT.length>=2?trendData.push({title:GAMES[t].name+' · '+g,label:bestLabel(k),pts:KT,low,name:p.name})-1:-1;
       const best=vals.length?(low?Math.min(...vals):Math.max(...vals)):null,av=avg(vals),l5=avg(vals.slice(-5));
@@ -809,7 +811,7 @@ function nerdStats(p,S){trendData=[];
       const D=chron.map(m=>m.pd?.[p.id]).filter(Boolean),nd=D.reduce((a,x)=>a+x.nd,0),sm=k2=>D.reduce((a,x)=>a+(x[k2]||0),0);
       const durs=chron.map(m=>m.dur).filter(Boolean),row=(a,b)=>`<tr><td>${a}</td><td>${b}</td></tr>`;
       return `<div class="ngrp"><h4>${esc(g)}</h4><div class="tablewrap"><table>
-        ${row('Spiele / Siege',`${l.length} / ${w} (${pct(w,l.length)})`)}
+        ${row('Spiele / Siege',`${l.length} / ${w} (${pct(w,vsN(l))})`)}
         ${k?row(esc(bestLabel(k)),`Bester <b>${f(best)}</b> · Ø ${f(av)} · letzte 5 Ø ${f(l5)} ${tr} ${ti>=0?`<button class="trendbtn" data-a="trend" data-v="${ti}" title="Ganzer Verlauf">${spark(vals.slice(-30),low)}<span>Ganzer Verlauf ›</span></button>`:''}`):''}
         ${D.length?row('Ø Darts pro Spiel',f(nd/D.length)):''}
         ${D.length&&nd?row('Ø Punkte / 3 Darts',f(sm('pts')/nd*3)):''}
@@ -836,7 +838,7 @@ function cmpView(){
     const prs=S.map(x=>Object.keys(x.best).length);
     const durs=S.map(x=>x.ms.reduce((a,m)=>a+(m.dur||0),0));
     const over=`<div class="box tablewrap"><h3>Übersicht</h3><table class="cmp">${head}
-      ${row('Spiele',S.map(x=>x.N))}${row('Siege',S.map(x=>x.W))}${row('Siegquote',S.map(x=>pct(x.W,x.N)))}
+      ${row('Spiele',S.map(x=>x.N))}${row('Siege',S.map(x=>x.W))}${row('Siegquote',S.map(x=>pct(x.W,x.VN)))}
       ${row('Darts geworfen',T.map(x=>x.nd))}${row('Ø Punkte / 3 Darts',T.map(x=>x.avg))}${row('Ø MPR',T.map(x=>x.mpr))}
       ${row('Gespielte Zeit',durs.map(d=>d?fDur(d*1000):'–'),false,()=>null)}${row('Anzahl Bestwerte',prs)}
       ${row('Zuletzt gespielt',T.map(x=>x.last),false,()=>null)}</table>
@@ -845,16 +847,16 @@ function cmpView(){
     const both=(a,b)=>matches.filter(m=>m.ps?.includes(a.id)&&m.ps?.includes(b.id));
     const pairs=[];for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++)pairs.push([P[i],P[j]]);
     const all=P.length===3?matches.filter(m=>P.every(p=>m.ps?.includes(p.id))):[];
-    const duel=`<div class="box"><h3>Direkt gegeneinander</h3>${pairs.map(([a,b])=>{const l=both(a,b),wa=l.filter(m=>m.win?.includes(a.id)&&!m.win?.includes(b.id)).length,wb=l.filter(m=>m.win?.includes(b.id)&&!m.win?.includes(a.id)).length,ot=l.length-wa-wb;
+    const duel=`<div class="box"><h3>Direkt gegeneinander</h3>${pairs.map(([a,b])=>{const l=both(a,b),wa=l.filter(m=>winV(m,a.id)&&!winV(m,b.id)).length,wb=l.filter(m=>winV(m,b.id)&&!winV(m,a.id)).length,ot=l.length-wa-wb;
       return `<div class="duel"><span class="cph">${av(a)}${esc(a.name)}</span><b class="${wa>wb?'cbest':''}">${wa}</b><span class="muted">:</span><b class="${wb>wa?'cbest':''}">${wb}</b><span class="cph">${av(b)}${esc(b.name)}</span><small class="muted">${l.length} gemeinsame Spiele${ot?` · ${ot} ohne Entscheid zwischen beiden`:''}</small></div>`}).join('')}
-      ${P.length===3?`<p style="margin:6px 0 0">Alle drei zusammen: <b>${all.length}</b> Spiele${all.length?' · Siege '+P.map(p=>esc(p.name)+' '+all.filter(m=>m.win?.includes(p.id)).length).join(', '):''}</p>`:''}</div>`;
+      ${P.length===3?`<p style="margin:6px 0 0">Alle drei zusammen: <b>${all.length}</b> Spiele${all.length?' · Siege '+P.map(p=>esc(p.name)+' '+all.filter(m=>winV(m,p.id)).length).join(', '):''}</p>`:''}</div>`;
     // Pro Spiel
     const types=[...TYPES,...TRAIN].filter(t=>S.some(x=>x.ms.some(m=>m.game===t)));
-    const pg=types.map(t=>{const R=P.map((p,i)=>gameRow(p,S[i],t)),n=S.map(x=>x.ms.filter(m=>m.game===t).length),w=P.map((p,i)=>S[i].ms.filter(m=>m.game===t&&m.win?.includes(p.id)).length);
+    const pg=types.map(t=>{const R=P.map((p,i)=>gameRow(p,S[i],t)),n=S.map(x=>x.ms.filter(m=>m.game===t).length),w=P.map((p,i)=>S[i].ms.filter(m=>m.game===t&&winV(m,p.id)).length);
       const cnt={};S.forEach((x,i)=>x.ms.filter(m=>m.game===t).forEach(m=>{const k=m.st?.[P[i].id]?.k;if(k!=null)cnt[k]=(cnt[k]||0)+1}));
       const k=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];
       return `<tr class="cg"><td colspan="${P.length+1}"><b>${GAMES[t].name}</b></td></tr>
-        ${row('Spiele / Siege',n.map((x,i)=>x?`${x} / ${w[i]} (${pct(w[i],x)})`:'–'),false,v=>v&&v!=='–'?parseFloat(v.split('(')[1]):null)}
+        ${row('Spiele / Siege',n.map((x,i)=>x?`${x} / ${w[i]} (${pct(w[i],vsN(S[i].ms.filter(m=>m.game===t)))})`:'–'),false,v=>v&&v!=='–'?parseFloat(v.split('(')[1]):null)}
         ${k?row(esc(bestLabel(k)),S.map(x=>x.best[k]),lowBest(k)):''}
         ${R.some(x=>x.avg!=='–')?row('Ø / 3 Darts',R.map(x=>x.avg)):''}
         ${!NOMPR.includes(t)&&R.some(x=>x.mpr!=='–')?row('Ø MPR',R.map(x=>x.mpr)):''}`}).join('');
@@ -873,17 +875,17 @@ function statView(){
   const step=(t,f)=>`<span class="step"><button data-a="step" data-v="${t},${f},-1" aria-label="weniger">−</button><b>${E[t][f]}</b><button data-a="step" data-v="${t},${f},1" aria-label="mehr">+</button></span>`;
   app.innerHTML=`<div class="top"><button data-a="stats">← Zurück</button>${av(p)}<h2>${esc(p.name)}</h2>${E?'<button data-a="editcancel">Abbrechen</button><button class="primary" data-a="editsave">Speichern</button>':'<button data-a="cmp" data-v="'+esc(p.id)+'">⇄ Vergleichen</button>'+(A?'<button data-a="edit">✎ Anpassen</button>':'')}</div>
   <div class="box tablewrap"><h3>Nach Spiel</h3><table class="bygame"><tr><th>Spiel</th><th>Spiele</th><th>Siege</th><th>Quote</th>${E?'':'<th>Darts</th><th>Ø / 3</th><th>MPR</th><th>Bestwert</th><th>Trend</th><th>Zuletzt</th>'}</tr>
-  ${(E?TYPES:[...TYPES,...TRAIN.filter(t=>S.ms.some(m=>m.game===t))]).map(t=>{const r=E?E[t]:S.by[t]||{n:S.ms.filter(m=>m.game===t).length,w:S.ms.filter(m=>m.game===t&&m.win?.includes(p.id)).length};const X=E?null:gameRow(p,S,t);
-    return `<tr><td>${GAMES[t].name}</td><td>${E&&A?step(t,'n'):r.n}</td><td>${E&&A?step(t,'w'):r.w}</td><td>${pct(r.w,r.n)}</td>${X?`<td>${X.nd}</td><td>${X.avg}</td><td>${X.mpr}</td><td>${X.best}</td><td>${X.tr}</td><td>${X.last}</td>`:''}</tr>`}).join('')}
-  ${E?'':(()=>{const T=gameRow(p,S,null);return `<tr><td><b>Total</b></td><td><b>${S.N}</b></td><td><b>${S.W}</b></td><td><b>${pct(S.W,S.N)}</b></td><td><b>${T.nd}</b></td><td><b>${T.avg}</b></td><td><b>${T.mpr}</b></td><td></td><td></td><td>${T.last}</td></tr>`})()}</table>
-  ${E?'':'<small class="muted">Darts, Ø und MPR zählen ab dem 18.12. Bestwert und Trend = Hauptwert der meistgespielten Variante (alle Varianten siehe Nerd-Statistik). Trend: letzte 5 gegen Schnitt.</small>'}</div>
+  ${(E?TYPES:[...TYPES,...TRAIN.filter(t=>S.ms.some(m=>m.game===t))]).map(t=>{const r=E?E[t]:S.by[t]||{n:S.ms.filter(m=>m.game===t).length,w:S.ms.filter(m=>m.game===t&&winV(m,p.id)).length,vn:vsN(S.ms.filter(m=>m.game===t))};const X=E?null:gameRow(p,S,t);
+    return `<tr><td>${GAMES[t].name}</td><td>${E&&A?step(t,'n'):r.n}</td><td>${E&&A?step(t,'w'):r.w}</td><td>${pct(r.w,r.vn??r.n)}</td>${X?`<td>${X.nd}</td><td>${X.avg}</td><td>${X.mpr}</td><td>${X.best}</td><td>${X.tr}</td><td>${X.last}</td>`:''}</tr>`}).join('')}
+  ${E?'':(()=>{const T=gameRow(p,S,null);return `<tr><td><b>Total</b></td><td><b>${S.N}</b></td><td><b>${S.W}</b></td><td><b>${pct(S.W,S.VN)}</b></td><td><b>${T.nd}</b></td><td><b>${T.avg}</b></td><td><b>${T.mpr}</b></td><td></td><td></td><td>${T.last}</td></tr>`})()}</table>
+  ${E?'':'<small class="muted">Siege und Quote zählen nur Spiele gegen andere. Darts, Ø und MPR zählen ab dem 18.12. Bestwert und Trend = Hauptwert der meistgespielten Variante (alle Varianten siehe Nerd-Statistik). Trend: letzte 5 gegen Schnitt.</small>'}</div>
   ${E?`<div class="box"><h3>Name</h3><div class="row"><input type="text" id="editname" maxlength="30" value="${esc(E.name)}"></div>
     <h3>Foto</h3><div class="row">${av({name:E.name,color:E.color,photo:E.photo},'xl')}<button data-a="pphoto">Foto wählen</button>${E.photo?'<button class="danger" data-a="pphotodel">Entfernen</button>':''}</div>
     <h3>Farbe</h3><div class="chips">${COLORS.map(c=>`<button class="swatch${E.color===c?' sel':''}" data-a="color" data-v="${c}" style="background:${c}" aria-label="Farbe ${c}"></button>`).join('')}</div>
     ${A?'<div><button class="danger" data-a="reset">Statistik auf 0 setzen</button></div>':'<small class="muted">Spiele und Siege anpassen kann nur ein Admin.</small>'}</div>`
   :`<div class="box"><h3>Bestwerte</h3>${Object.keys(S.best).length?`<div class="bests">${Object.entries(S.best).map(([k,v])=>`<div><b>${esc(v)}</b><small>${esc(bestLabel(k))}</small></div>`).join('')}</div>`:'<p class="muted" style="margin:0">Erscheinen nach dem nächsten fertigen Spiel.</p>'}</div>
   ${nerdStats(p,S)}
-  <div class="box"><h3>Letzte Spiele</h3>${S.ms.length?S.ms.slice(0,30).map(m=>{const x=m.st?.[p.id];return `<div class="pl"><span style="min-width:0;margin-right:auto"><b>${GAMES[m.game]?.name||'Spiel'}</b>${m.v?' ('+esc(m.v)+')':''} · ${m.win?.includes(p.id)?'🏆 Sieg':'Niederlage'}${x&&x.v!=null?' · '+esc(x.v):''}<br><small class="muted">${new Date(m.t).toLocaleDateString('de-CH')} · ${m.ps.map(id=>esc(players.find(q=>q.id===id)?.name||'gelöscht')).join(', ')}</small></span>${A?`<button class="danger" data-a="delmatch" data-v="${esc(m.id)}">Löschen</button>`:''}</div>`}).join(''):'<p class="muted" style="margin:0">Noch keine gespeicherten Spiele.</p>'}</div>`}`;
+  <div class="box"><h3>Letzte Spiele</h3>${S.ms.length?S.ms.slice(0,30).map(m=>{const x=m.st?.[p.id];return `<div class="pl"><span style="min-width:0;margin-right:auto"><b>${GAMES[m.game]?.name||'Spiel'}</b>${m.v?' ('+esc(m.v)+')':''} · ${(m.ps?.length>1?(winV(m,p.id)?'🏆 Sieg':'Niederlage'):'Allein gespielt')}${x&&x.v!=null?' · '+esc(x.v):''}<br><small class="muted">${new Date(m.t).toLocaleDateString('de-CH')} · ${m.ps.map(id=>esc(players.find(q=>q.id===id)?.name||'gelöscht')).join(', ')}</small></span>${A?`<button class="danger" data-a="delmatch" data-v="${esc(m.id)}">Löschen</button>`:''}</div>`}).join(''):'<p class="muted" style="margin:0">Noch keine gespeicherten Spiele.</p>'}</div>`}`;
 }
 
 /* ---------- games ---------- */
@@ -1769,7 +1771,7 @@ function render(){
   }else if(view==='stats'){
     const rows=players.map(p=>({p,...pstats(p)})).sort((a,b)=>b.W-a.W);
     app.innerHTML=`<div class="top"><button data-a="home">← Zurück</button><h2>Statistik</h2>${players.length>1?'<button data-a="cmp" data-v="">⇄ Vergleichen</button>':''}</div>
-    ${rows.length?`<p class="muted" style="margin:0">Spieler antippen für Details${isAdm()?' und zum Anpassen':''}.</p>${rows.map(r=>`<button class="pick srow" data-a="stat" data-v="${esc(r.p.id)}">${av(r.p)}<b>${esc(r.p.name)}</b><span class="nums">${r.N} Spiele · ${r.W} Siege · ${pct(r.W,r.N)}</span><span class="n">›</span></button>`).join('')}`:'<div class="box"><p class="muted" style="margin:0">Lege zuerst unter «Spieler» jemanden an.</p></div>'}`;
+    ${rows.length?`<p class="muted" style="margin:0">Spieler antippen für Details${isAdm()?' und zum Anpassen':''}.</p>${rows.map(r=>`<button class="pick srow" data-a="stat" data-v="${esc(r.p.id)}">${av(r.p)}<b>${esc(r.p.name)}</b><span class="nums">${r.N} Spiele · ${r.W} Siege · ${pct(r.W,r.VN)}</span><span class="n">›</span></button>`).join('')}`:'<div class="box"><p class="muted" style="margin:0">Lege zuerst unter «Spieler» jemanden an.</p></div>'}`;
   }else if(view==='player'){
     statView();
   }else if(view==='cmp'){
