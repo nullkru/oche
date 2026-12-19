@@ -1419,7 +1419,30 @@ function submitSum(x,nd){
 }
 const GEAR='<button class="gear" data-a="settings" title="Einstellungen" aria-label="Einstellungen"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>';
 // Einstellungen pro Gerät (Zahnrad neben der Eingabe-Auswahl)
-const SET=()=>Object.assign({auto:false,ad:'1500',theme:'dunkel',diss:'moderat'},LS.get('oche.set',{}));
+const SET=()=>Object.assign({auto:false,ad:'1500',theme:'dunkel',diss:'moderat',snd:'aus'},LS.get('oche.set',{}));
+// Ton (Standard aus, funktioniert offline): Ansage per Sprachausgabe des Geräts, Geräusche werden im Browser erzeugt (keine Dateien)
+let actx=null;
+function audio(){if(SET().snd!=='ein')return null;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(e){return null}return actx}
+document.addEventListener('pointerdown',()=>{if(SET().snd==='ein')audio()},{passive:true});
+function noiseBuf(a,sec){const b=a.createBuffer(1,a.sampleRate*sec|0,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b}
+function sfxGlass(){const a=audio();if(!a)return;const t=a.currentTime,out=a.createGain();out.gain.value=.55;out.connect(a.destination);
+  // Aufprall: kurzes, helles Rauschen
+  const n=a.createBufferSource();n.buffer=noiseBuf(a,.6);const hp=a.createBiquadFilter();hp.type='highpass';hp.frequency.value=2500;const g=a.createGain();
+  g.gain.setValueAtTime(1,t);g.gain.exponentialRampToValueAtTime(.001,t+.5);n.connect(hp).connect(g).connect(out);n.start(t);
+  // Splitter: viele kurze hohe Klingtöne
+  for(let i=0;i<14;i++){const o=a.createOscillator(),og=a.createGain(),st=t+.02+Math.random()*.45;o.type='sine';o.frequency.value=2800+Math.random()*4200;
+    og.gain.setValueAtTime(0,st);og.gain.linearRampToValueAtTime(.25+Math.random()*.2,st+.004);og.gain.exponentialRampToValueAtTime(.001,st+.08+Math.random()*.25);o.connect(og).connect(out);o.start(st);o.stop(st+.4)}}
+function sfxBoom(){const a=audio();if(!a)return;const t=a.currentTime,n=a.createBufferSource();n.buffer=noiseBuf(a,1.6);
+  const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(1800,t);lp.frequency.exponentialRampToValueAtTime(60,t+1.4);
+  const g=a.createGain();g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(1,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+1.5);
+  const o=a.createOscillator();o.frequency.setValueAtTime(120,t);o.frequency.exponentialRampToValueAtTime(30,t+.6);const og=a.createGain();og.gain.setValueAtTime(.9,t);og.gain.exponentialRampToValueAtTime(.001,t+.7);
+  n.connect(lp).connect(g).connect(a.destination);o.connect(og).connect(a.destination);n.start(t);o.start(t);o.stop(t+.8)}
+const sfxBust=()=>(Math.random()<.5?sfxGlass:sfxBoom)();
+// Ansage wie ein Caller (englisch, wie im Profi-Darts). Offline mit den Stimmen des Geräts
+function say(txt){if(SET().snd!=='ein'||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);
+  const V=speechSynthesis.getVoices(),v=V.find(x=>/en-GB/i.test(x.lang)&&x.localService)||V.find(x=>/^en/i.test(x.lang)&&x.localService)||V.find(x=>/^en/i.test(x.lang));
+  if(v)u.voice=v;u.lang=v?.lang||'en-GB';u.rate=.92;u.pitch=.85;u.volume=1;speechSynthesis.speak(u)}catch(e){}}
+const callNum=n=>n===180?'One hundred and eighty!':String(n);
 const THEMES=[['dunkel','Dunkel','#0e1210'],['hell','Heller','#2b3430'],['wald','Wald/Holz','#1c150f'],['weiss','Weiss','#f3f2ee'],['garage','Garage','#1d1e20'],['party','Party','#fff3fa'],['retro','80/90er','#140a26'],['weed','Weed 🌿','#0e180c']];
 function applyTheme(){const t=THEMES.find(x=>x[0]===SET().theme)||THEMES[0];document.documentElement.dataset.theme=t[0]==='dunkel'?'':t[0];document.querySelector('meta[name=theme-color]')?.setAttribute('content',t[2])}
 applyTheme();
@@ -1476,19 +1499,21 @@ function party(big,small,diss,force){
   document.body.appendChild(e);cheerT=setTimeout(()=>e.remove(),diss?3200:2400);
 }
 function cheer(){
+  if(G.bad&&G.msg==='Bust!')sfxBust();
   if(G.bad&&G.type!=='killer')return;
   const p=G.ps[G.cur],D=G.darts,done=G.over||D.length>=3,t=G.type,n=p.name;
   let c=null;
   if(t==='x01'){const pts=G.ts.s-p.s;
+    if(p.s===0&&G.ts.s>=100)say(callNum(G.ts.s));
     if(p.s===0)c=G.ts.s>=100?[rnd(['High Finish!','Big Fish!','Checkout!']),rnd([G.ts.s+' ausgemacht von '+n,n+' räumt '+G.ts.s+' ab','Eiskalt: '+n+' checkt '+G.ts.s])]:[rnd(['Game Shot!','Check!','Ausgemacht!']),rnd([n+' macht '+G.ts.s+' aus','Sauber zugemacht, '+n,n+' bringt es nach Hause'])];
-    else if(done){if(pts===180)c=['180!',rnd(['One hundred and eighty!','Maximum für '+n+'!','Das Board brennt!',n+' lässt es krachen'])];else if(pts>=140)c=[pts+'!',rnd(['Monster-Aufnahme von '+n,n+' ist im Tunnel','Was für ein Brett, '+n])];else if(pts>=100)c=[rnd(['Ton!','Tonne!','Hundert plus!'])+' '+pts,rnd(['Stark, '+n,'Sauber, '+n,n+' zeigt, wie es geht','Gut gezielt, '+n])]}
+    else if(done){if(pts>=100)say(callNum(pts));if(pts===180)c=['180!',rnd(['One hundred and eighty!','Maximum für '+n+'!','Das Board brennt!',n+' lässt es krachen'])];else if(pts>=140)c=[pts+'!',rnd(['Monster-Aufnahme von '+n,n+' ist im Tunnel','Was für ein Brett, '+n])];else if(pts>=100)c=[rnd(['Ton!','Tonne!','Hundert plus!'])+' '+pts,rnd(['Stark, '+n,'Sauber, '+n,n+' zeigt, wie es geht','Gut gezielt, '+n])]}
   }else if(t==='cricket'&&done){const m=(p.ok||0)-(G.ts.ok||0);
     if(m>=9)c=['9 Marks!',rnd(['Perfekte Aufnahme von '+n,'Mehr geht nicht, '+n,n+' ist nicht zu stoppen'])];else if(m>=6)c=[m+' Marks!',rnd(['Stark, '+n,n+' räumt auf','Da wackelt die Scheibe, '+n])];
   }else if(t==='golf'){if(G.hs===1&&D.length&&GAMES.golf.strokes(G,D[D.length-1])===1)c=['Hole in one!',n+' an Loch '+G.round];
   }else if(t==='clock'&&done){if((p.ok||0)-(G.ts.ok||0)===3)c=['3 von 3!',rnd([n+' ist on fire',n+' trifft alles','Makellos, '+n])];
   }else if(t==='shanghai'&&G.winners&&G.msg==='Shanghai!')c=['Shanghai!',n+' beendet es sofort'];
   else if(t==='killer'){if(p.kill&&!G.ts.kill&&G.msg.endsWith('Killer!'))c=['Killer!',n+' geht auf die Jagd'];else if(G.msg.endsWith('raus!'))c=['Ausgeschaltet!',G.msg]}
-  else if((t==='high'||t==='sc')&&done){const x=sum(D.map(val));if(x===180)c=['180!',rnd(['One hundred and eighty!','Maximum für '+n+'!','Das Board brennt!'])];else if(x>=100)c=[rnd(['Ton!','Tonne!','Hundert plus!'])+' '+x,rnd(['Stark, '+n,'Sauber, '+n,'Gut gezielt, '+n])]}
+  else if((t==='high'||t==='sc')&&done){const x=sum(D.map(val));if(x>=100)say(callNum(x));if(x===180)c=['180!',rnd(['One hundred and eighty!','Maximum für '+n+'!','Das Board brennt!'])];else if(x>=100)c=[rnd(['Ton!','Tonne!','Hundert plus!'])+' '+x,rnd(['Stark, '+n,'Sauber, '+n,'Gut gezielt, '+n])]}
   if(!c&&done&&D.length===3&&D.every(d=>d.n===25&&d.m))c=['Bull-Hattrick!','Drei Bulls von '+n];
   // 420: wer bei irgendeinem Spiel auf genau 420 landet, wird extra gefeiert
   {const g=GAMES[t],prev=hist[hist.length-1]?.ps?.[G.cur],now=g.big?g.big(p,G):p.s,was=prev&&g.big?g.big(prev,G):null;
@@ -1699,7 +1724,7 @@ function helpView(){
     <li><b>Daneben:</b> Die restlichen Darts der Aufnahme sind Fehlwürfe, dann ist der nächste Spieler dran.</li>
     <li><b>Weiter:</b> zum nächsten Spieler. Fehlen noch Darts, zählen sie als Fehlwürfe.</li>
     <li><b>Eingabe wählen:</b> Grosse Tasten, Scheibe oder Tasten. Die Wahl merkt sich das Gerät pro Spiel.</li>
-    <li><b>Zahnrad:</b> Einstellungen wie Auto weiter, Sprüche und Farben. Das Zahnrad gibt es auch auf der Startseite.</li>
+    <li><b>Zahnrad:</b> Einstellungen wie Auto weiter, Ton, Sprüche und Farben. Das Zahnrad gibt es auch auf der Startseite.</li>
     <li><b>Eingabefeld:</b> Tippe das Feld, in dem der Dart steckt. Auf der Scheibe tippst du genau dorthin.</li></ol>
   <img class="helpimg" src="help/ui-wuerfe.jpg" alt="Fenster mit allen Würfen eines Spielers" loading="lazy">
   <ul class="steps"><li>Nach dem Antippen einer Spielerkarte (5) siehst du jede Aufnahme mit Darts und Punkten.</li>
@@ -1821,6 +1846,7 @@ function renderModal(){
   if(confirmQ?.set){const S=SET(),ch=(k,v,l)=>`<button class="${(k==='auto'?(S.auto?'1':'0'):S[k])===v?'on':''}" data-a="setopt" data-v="${k},${v}">${l}</button>`;
     modal.innerHTML=`<div class="modal"><div class="box"><h3>Einstellungen</h3>
     <div class="opt"><label>Auto weiter</label><div class="chips">${ch('auto','0','Aus')}${ch('auto','1','Ein')}${S.auto?`<span class="chipsep" aria-hidden="true"></span>${ch('ad','1000','1 s')}${ch('ad','1500','1,5 s')}${ch('ad','2500','2,5 s')}`:''}</div><small class="muted">Ein: nach dem dritten Dart geht es automatisch zum nächsten Spieler${S.auto?', nach der gewählten Wartezeit':''}.</small></div>
+    <div class="opt"><label>Ton</label><div class="chips">${ch('snd','aus','Aus')}${ch('snd','ein','Ein')}</div><small class="muted">Ansage ab 100 Punkten und ein Knall oder Glasbruch bei Bust. Funktioniert auch offline.</small></div>
     <div class="opt"><label>Sprüche bei Fehlwürfen</label><div class="chips">${ch('diss','aus','Aus')}${ch('diss','moderat','Moderat')}${ch('diss','oft','Oft')}</div><small class="muted">Moderat: nur bei einigen Spielen. Oft: bei jedem Spiel.</small></div>
     <div class="opt"><label>Farben</label><div class="chips">${THEMES.map(([k,l])=>ch('theme',k,l)).join('')}</div></div>
     <small class="muted">Gilt nur auf diesem Gerät.</small>
@@ -1929,7 +1955,7 @@ document.addEventListener('click',e=>{
     case'no':confirmQ=null;renderModal();break;
     case'trend':confirmQ={trend:+v};renderModal();break;
     case'settings':confirmQ={set:1};renderModal();break;
-    case'setopt':{const [k,x]=v.split(','),S=SET();S[k]=k==='auto'?x==='1':x;LS.set('oche.set',S);applyTheme();renderModal();break}
+    case'setopt':{const [k,x]=v.split(','),S=SET();S[k]=k==='auto'?x==='1':x;LS.set('oche.set',S);applyTheme();renderModal();if(k==='snd'&&x==='ein'){audio();say('Game on!')}break}
     case'caminfo':confirmQ={cam:1};renderModal();break;
     case'fact':{let i;do{i=Math.random()*FACTS.length|0}while(i===lastFact&&FACTS.length>1);lastFact=i;alertBox('🎯 Dart-Fakt\n\n'+FACTS[i]);break}
     case'appupdate':appUpdate();break;
