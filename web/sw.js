@@ -1,7 +1,7 @@
 // Oche Service Worker: hält die App offline verfügbar.
 // Die App-Dateien kommen zuerst aus dem Netz (damit Updates sofort da sind) und sonst aus dem Cache.
 // /api/* wird nie gecacht; Spielresultate ohne Netz puffert die App selbst und reicht sie später nach.
-const CACHE = 'oche-v6';
+const CACHE = 'oche-v7';
 const SHELL = ['/', '/config.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png',
   '/audio/gameon.mp3', '/audio/100.mp3', '/audio/120.mp3', '/audio/140.mp3', '/audio/180.mp3'];
 
