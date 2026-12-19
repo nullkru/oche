@@ -220,6 +220,7 @@ table.cmp td,table.cmp th{text-align:center}table.cmp td:first-child{text-align:
 td.cbest,b.cbest{color:var(--accent);font-weight:700}
 @media (max-width:599px){table.cmp{font-size:13px}table.cmp td,table.cmp th{padding:6px 3px}table.cmp th .cph{flex-direction:column;gap:2px;font-size:12px}table.cmp td:first-child{max-width:110px}.cmpchips .chip{min-height:36px;font-size:14px}}
 .duel{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}.duel b{font:700 26px var(--disp)}.duel small{flex-basis:100%}
+.chipsep{width:1px;align-self:stretch;background:var(--line);margin:0 4px}
 .bests{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .bests div{background:var(--panel2);border-radius:14px;padding:12px;display:flex;flex-direction:column}
 .bests b{font:700 40px/1 var(--disp);color:var(--gold)}
@@ -1819,8 +1820,7 @@ function renderModal(){
   if(confirmQ?.trend!=null){const d=trendData[confirmQ.trend];if(d){modal.innerHTML=`<div class="modal"><div class="box trendbox"><h3>${esc(d.name)} · ${esc(d.title)}</h3><small class="muted">${esc(d.label)} · ganzer Verlauf</small>${trendChart(d)}<div class="row" style="justify-content:flex-end"><button class="primary" data-a="no">Schliessen</button></div></div></div>`;return}}
   if(confirmQ?.set){const S=SET(),ch=(k,v,l)=>`<button class="${(k==='auto'?(S.auto?'1':'0'):S[k])===v?'on':''}" data-a="setopt" data-v="${k},${v}">${l}</button>`;
     modal.innerHTML=`<div class="modal"><div class="box"><h3>Einstellungen</h3>
-    <div class="opt"><label>Auto weiter</label><div class="chips">${ch('auto','0','Aus')}${ch('auto','1','Ein')}</div><small class="muted">Ein: nach dem dritten Dart geht es automatisch zum nächsten Spieler.</small></div>
-    ${S.auto?`<div class="opt"><label>Wartezeit bei Auto weiter</label><div class="chips">${ch('ad','1000','1 s')}${ch('ad','1500','1,5 s')}${ch('ad','2500','2,5 s')}</div></div>`:''}
+    <div class="opt"><label>Auto weiter</label><div class="chips">${ch('auto','0','Aus')}${ch('auto','1','Ein')}${S.auto?`<span class="chipsep" aria-hidden="true"></span>${ch('ad','1000','1 s')}${ch('ad','1500','1,5 s')}${ch('ad','2500','2,5 s')}`:''}</div><small class="muted">Ein: nach dem dritten Dart geht es automatisch zum nächsten Spieler${S.auto?', nach der gewählten Wartezeit':''}.</small></div>
     <div class="opt"><label>Sprüche bei Fehlwürfen</label><div class="chips">${ch('diss','aus','Aus')}${ch('diss','moderat','Moderat')}${ch('diss','oft','Oft')}</div><small class="muted">Moderat: nur bei einigen Spielen. Oft: bei jedem Spiel.</small></div>
     <div class="opt"><label>Farben</label><div class="chips">${THEMES.map(([k,l])=>ch('theme',k,l)).join('')}</div></div>
     <small class="muted">Gilt nur auf diesem Gerät.</small>
