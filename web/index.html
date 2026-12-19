@@ -713,7 +713,7 @@ function pstats(p){
   return {ms,by,N,W,best:sorted};
 }
 const lowBest=k=>k==='hare'||String(k).startsWith('drg')||String(k).startsWith('gn')||k==='fbd'||String(k).startsWith('golf')||String(k).startsWith('leg')||String(k).startsWith('cld')||k==='crd'||k==='zehn'||k==='dbl'||String(k).startsWith('acr');
-const bestLabel=k=>k.startsWith('m:')?(GAMES[k.slice(2)]?.name||k.slice(2))+' bester MPR':k==='hare'?'Hare & Hounds Sieg mit wenigsten Darts':k==='scram'?'Scram meiste Punkte als Punkter':k.startsWith('drg')?'Chase the Dragon wenigste Darts'+(k==='drg3'?' (3 Köpfe)':''):k.startsWith('gn')?'Grand National wenigste Darts'+(k==='gnp'?' (Profi)':''):k==='fbd'?'Football Sieg mit wenigsten Darts':k==='jdc'?'JDC Challenge Punkte':k==='rcq'?'Random Checkout beste Quote %':k.startsWith('acr')?'Across the Clock wenigste Darts'+(k==='acrl'?' (Light)':k==='acro'?' (ohne Bull)':''):k==='mpr'?'Cricket bester Ø Marks/Runde':k==='crd'?'Cricket Sieg mit wenigsten Darts':k==='bm'?'Cricket meiste Marks in einer Aufnahme':k==='clq'?'Around the Clock beste Trefferquote %':k.startsWith('cld')?'Around the Clock wenigste Darts'+(k==='cldb'?' (mit Bull)':''):k==='kq'?'Killer beste Double-Quote %':k==='hio'?'Golf meiste Hole in ones':k==='hiht'?'High Score höchste Aufnahme':k==='zq'?'10erlä beste Trefferquote %':k==='avg'?'X01 höchster Ø (Spiel)':k==='co'?'X01 höchster Checkout':k==='ht'?'X01 höchste Aufnahme':k.startsWith('leg')?'X01 bestes Leg '+k.slice(3)+' (Darts)':k==='b27'?"Bob's 27 Punkte":k==='dbl'?'Doubles-Jagd wenigste Darts':k==='c121'?'Checkout höchstes Finish':k==='sc'?'Scoring Ø pro Aufnahme':k==='zehn'?'10erlä wenigste Darts':k==='halve'?'Halve-It Punkte':k.startsWith('golf')?'Golf '+(+k.slice(4))+' Löcher':k.startsWith('high')?'High Score '+(+k.slice(4))+' Runden':'Shanghai '+(+k.slice(2))+' Runden';
+const bestLabel=k=>k.startsWith('m:')?(GAMES[k.slice(2)]?.name||k.slice(2))+' bester MPR':k==='hare'?'Hare & Hounds Sieg mit wenigsten Darts':k==='scram'?'Scram meiste Punkte als Punkter':k.startsWith('drg')?'Chase the Dragon wenigste Darts'+(k==='drg3'?' (3 Köpfe)':''):k.startsWith('gn')?'Grand National wenigste Darts'+(k==='gnp'?' (Profi)':''):k==='fbd'?'Football Sieg mit wenigsten Darts':k==='jdc'?'JDC Challenge Punkte':k==='rcq'?'Random Checkout beste Quote %':k.startsWith('acr')?'Across the Bridge wenigste Darts'+(k==='acrl'?' (Light)':k==='acro'?' (ohne Bull)':''):k==='mpr'?'Cricket bester Ø Marks/Runde':k==='crd'?'Cricket Sieg mit wenigsten Darts':k==='bm'?'Cricket meiste Marks in einer Aufnahme':k==='clq'?'Around the Clock beste Trefferquote %':k.startsWith('cld')?'Around the Clock wenigste Darts'+(k==='cldb'?' (mit Bull)':''):k==='kq'?'Killer beste Double-Quote %':k==='hio'?'Golf meiste Hole in ones':k==='hiht'?'High Score höchste Aufnahme':k==='zq'?'10erlä beste Trefferquote %':k==='avg'?'X01 höchster Ø (Spiel)':k==='co'?'X01 höchster Checkout':k==='ht'?'X01 höchste Aufnahme':k.startsWith('leg')?'X01 bestes Leg '+k.slice(3)+' (Darts)':k==='b27'?"Bob's 27 Punkte":k==='dbl'?'Doubles-Jagd wenigste Darts':k==='c121'?'Checkout höchstes Finish':k==='sc'?'Scoring Ø pro Aufnahme':k==='zehn'?'10erlä wenigste Darts':k==='halve'?'Halve-It Punkte':k.startsWith('golf')?'Golf '+(+k.slice(4))+' Löcher':k.startsWith('high')?'High Score '+(+k.slice(4))+' Runden':'Shanghai '+(+k.slice(2))+' Runden';
 const isAdm=()=>!db||!!meInfo?.admin; // Statistik anpassen / Spiele löschen nur für Admins
 // Spiele mit einer festen Feld-Reihenfolge (G.path): Treffer = ein Feld weiter
 function pathDart(G,p,d){if(p.done)return;const t=G.path[p.i];if(!GAMES.across.hit(t,d))return;p.i++;
@@ -733,10 +733,10 @@ function varOf(t,o){o=o||{};const v=[];
 const vTag=(t,o)=>{const v=varOf(t,o);return v?` <span class="vtag">${esc(v)}</span>`:''};
 const jdcGrade=s=>s>=850?'Schwarz':s>=700?'Rot':s>=600?'Blau':s>=450?'Grün':s>=300?'Gelb':s>=150?'Lila':'Weiss';
 const zDbl=G=>G.num===25?'Bull (50)':'D'+G.num; // 10erlä: Abschluss-Feld
-// Across the Clock: Beschriftung der Felder
+// Across the Bridge: Beschriftung der Felder
 const acLab=t=>!t?'':t.n===25?(t.any?'Bull (25 oder 50)':t.m===2?'Bull (50)':'Single Bull (25)'):t.any?'Die '+t.n:t.m===2?'D'+t.n:t.m===3?'T'+t.n:(t.n+' Feld '+(t.r==='out'?'aussen':'innen'));
 const acShort=t=>t.n===25?(t.any?'B':t.m===2?'50':'25'):t.any?''+t.n:t.m===2?'D'+t.n:t.m===3?'T'+t.n:(t.n+(t.r==='out'?'a':'i'));
-// Grosse Taste für Spiele mit genau einem Ziel-Feld (Across the Clock, Chase the Dragon, Grand National, Hare & Hounds)
+// Grosse Taste für Spiele mit genau einem Ziel-Feld (Across the Bridge, Chase the Dragon, Grand National, Hare & Hounds)
 function acPad(){const p=G.ps[G.cur],g=GAMES[G.type],T=k=>g.tgt?g.tgt(G,k):G.path[p.i+k],t=T(0),off=G.over||G.darts.length>=3||!t?'disabled':'';
   const v=t?(t.any?t.n+',1,out':t.n+','+t.m+','+(t.r||(t.m===2?'D':t.m===3?'T':'out'))):'';
   const nx=t&&T(1);
@@ -947,7 +947,7 @@ cricket:{name:'Cricket',vars:'Varianten: Cut Throat · Tactics · Ohne Punkte',k
   info:G=>['Runde '+G.round,G.o.mode+(crN(G).length>7?' · Tactics':'')],
   targets:G=>crN(G).filter(n=>G.ps.some(q=>q.k[n]<3)), big:(p,G)=>G.o.mode==='Ohne Punkte'?'':p.s,
   sub:(G,p)=>'<div class="marks">'+crN(G).map(n=>`<span class="${G.ps.every(q=>q.k[n]>=3)?'dead':p.k[n]>=3?'cl':p.k[n]?'hit':''}">${n===25?'B':n}<i>${['','╱','╳','⊗'][p.k[n]]}</i></span>`).join('')+'</div>'},
-across:{name:'Across the Clock',one:1,noSave:['a','b'],reOpts:['a','b'],k:'DOUBLE ÜBER BULL ZUM DOUBLE',desc:'Von einer Zahl Feld für Feld über das Bull zum Double der zweiten Zahl.',
+across:{name:'Across the Bridge',one:1,noSave:['a','b'],reOpts:['a','b'],k:'DOUBLE ÜBER BULL ZUM DOUBLE',desc:'Von einer Zahl Feld für Feld über das Bull zum Double der zweiten Zahl.',
   help:["Start und Ziel: fest wählen oder «Zufall». Bei Zufall werden zwei verschiedene Zahlen ausgelost.","Bull «Profi»: Single Bull (25), Bull (50), dann wieder Single Bull. «Light»: ein beliebiger Bull-Treffer reicht. «Ohne Bull»: vom kleinen Feld der Startzahl direkt zum kleinen Feld der Zielzahl.","In der Feld-Leiste heisst z.B. 9a = 9 Feld aussen (zwischen Triple und Double) und 9i = 9 Feld innen (zwischen Bull und Triple).", "Jeder Treffer auf das aktuelle Feld bringt dich ein Feld weiter. Mit einer Aufnahme kannst du also bis zu 3 Felder schaffen.","Spielende «Runde fertig spielen»: ist jemand durch, dürfen die anderen die Runde noch fertig werfen. Dann gewinnt, wer am wenigsten Darts gebraucht hat. «Erster gewinnt» (Standard): wer zuerst durch ist, gewinnt sofort."],
   rules:'Beispiel 9 → 17: Double 9, 9 Feld aussen, Triple 9, 9 Feld innen, Single Bull, Bull, Single Bull, 17 Feld innen, Triple 17, 17 Feld aussen und zum Schluss Double 17. Jeder wirft 3 Darts, dann ist der Nächste dran. Wer mit den wenigsten Darts durch ist, gewinnt.',
   opts:[['a','Start',['Zufall',...Array.from({length:20},(_,i)=>i+1)],'Zufall'],['b','Ziel',['Zufall',...Array.from({length:20},(_,i)=>i+1)],'Zufall'],['bull','Bull',['Profi','Light','Ohne Bull'],'Profi'],['end','Spielende',['Erster gewinnt','Runde fertig spielen'],'Erster gewinnt']],
@@ -1313,7 +1313,7 @@ function aims(){
     case'x01':case'c121':case'rco':{const r=route(p);return r?[parseLab(r.split(' ')[0])]:[]}
     // Nur noch dort, wo es wirklich hilft: Finish-Weg bei X01, offene Doubles bei Killer
     case'killer':return GAMES.killer.targets(G).map(n=>({n,m:2}));
-    // Across the Clock: genau das Feld, das jetzt getroffen werden muss (Wunsch Mirko)
+    // Across the Bridge: genau das Feld, das jetzt getroffen werden muss (Wunsch Mirko)
     case'across':{const t=G.path[p.i];return t?[{n:t.n,m:t.any?0:t.m,r:t.r}]:[]}
   }
   return[];
