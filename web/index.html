@@ -157,6 +157,7 @@ button:active:not(:disabled){transform:scale(.96);filter:brightness(var(--tap,1.
 .slot.f{border-style:solid;color:var(--fg);background:var(--panel2)}
 .msg{min-height:28px;text-align:center;font:600 22px var(--disp);letter-spacing:.04em;color:var(--gold)}
 .msg.bad{color:var(--red)}
+.msg .tsum{color:var(--fg);opacity:.85}
 .act-row{display:grid;grid-template-columns:1fr 1.1fr 1.15fr;gap:8px}
 .act-row button{min-height:64px;font-size:19px}
 .boardbox{min-width:0;display:flex;flex-direction:column;align-items:center;gap:10px}
@@ -1384,6 +1385,9 @@ function routes(p){
   if(!out.length){const c=checkout(p.s,left);if(c)out.push(c)}
   return out;
 }
+// X01: Summe der laufenden Aufnahme unter den Darts. Gezählt wird, was wirklich zählt (Double In); bei Bust das Geworfene
+function turnSum(){if(G.type!=='x01'||!G.darts.length||G.darts[0].t!=null)return '';
+  return `<span class="tsum">${G.msg?' · ':''}Σ ${G.bad?sum(G.darts.map(val)):G.ts.s-G.ps[G.cur].s}</span>`}
 function route(p){return routes(p)[0]||null}
 function parseLab(l){if(l==='Bull')return{n:25,m:2};if(l==='25')return{n:25,m:1};
   return l[0]==='T'?{n:+l.slice(1),m:3}:l[0]==='D'?{n:+l.slice(1),m:2}:{n:+l,m:1}}
@@ -1942,7 +1946,7 @@ function render(){
       ${g.extra&&G.type!=='x01'?g.extra(G):''}${panels.map(f=>{try{return f(clone(G))||''}catch(e){return ''}}).join('')}</div>
       ${G.type==='x01'?g.extra(G):''}
       <div class="darts">${[0,1,2].map(i=>G.darts[i]?`<div class="slot f">${lab(G.darts[i])}</div>`:`<div class="slot"><svg class="dicon" viewBox="0 0 34 12" aria-hidden="true"><g fill="currentColor"><path d="M.9 .6L7 .6Q7.5 .6 7.8 1L11.4 5.3L11.4 6.7L7.8 11Q7.5 11.4 7 11.4L.9 11.4Q.1 11.4 .1 10.6L.1 1.4Q.1 .6 .9 .6Z"/><rect x="11.4" y="5.2" width="6.4" height="1.6" rx=".3" opacity=".6"/><rect x="18.2" y="5" width="5.6" height="2"/><rect x="17.8" y="4.3" width=".6" height="3.4" rx=".2"/><rect x="18.40" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="19.15" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="19.90" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="20.65" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="21.40" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="22.15" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="22.90" y="4.4" width=".5" height="3.2" rx=".1"/><path d="M23.6 4.4L26.3 4.5L27.6 5.3L27.6 6.7L26.3 7.5L23.6 7.6Z"/><path d="M27.6 5.45L34 5.9L34 6.1L27.6 6.55Z"/></g></svg>${i+1}</div>`).join('')}</div>
-      <div class="msg${G.bad?' bad':''}" aria-live="polite">${esc(G.msg)}</div>
+      <div class="msg${G.bad?' bad':''}" aria-live="polite">${esc(G.msg)}${turnSum()}</div>
       <div class="act-row"><button class="undo" data-a="undo" ${hist.length?'':'disabled'}>${UNDO}Zurück</button><button data-a="miss" ${G.over?'disabled':''} title="Restliche Darts daneben, nächster Spieler">Daneben →</button><button class="primary" data-a="next" ${G.darts.length?'':'disabled'}>${G.setEnd?'Nächstes Set':G.legEnd?'Nächstes Leg':'Weiter →'}</button></div>
     </div><div class="boardbox">${inputArea(g)}</div></div>`;
     document.querySelector('.sc.act')?.scrollIntoView({block:'nearest'});
