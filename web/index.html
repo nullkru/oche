@@ -157,7 +157,7 @@ button:active:not(:disabled){transform:scale(.96);filter:brightness(var(--tap,1.
 .slot.f{border-style:solid;color:var(--fg);background:var(--panel2)}
 .msg{min-height:28px;text-align:center;font:600 22px var(--disp);letter-spacing:.04em;color:var(--gold)}
 .msg.bad{color:var(--red)}
-.act-row{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:8px}
+.act-row{display:grid;grid-template-columns:1fr 1.1fr 1.15fr;gap:8px}
 .act-row button{min-height:64px;font-size:19px}
 .boardbox{min-width:0;display:flex;flex-direction:column;align-items:center;gap:10px}
 .seg2{display:flex;gap:6px;position:relative;justify-content:center;align-self:stretch}
@@ -294,7 +294,7 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
 .playing .slot{min-height:46px;font-size:25px;border-radius:12px}
 .playing .msg{min-height:20px;font-size:18px;line-height:20px}
 .playing .act-row{gap:6px}
-.playing .act-row button{min-height:54px;font-size:17px;padding:6px}
+.playing .act-row button{min-height:66px;font-size:20px;padding:6px 4px}
 .playing .boardbox{min-height:0;container-type:size;justify-content:center}
 .playing #board{width:min(100cqw,100cqh);max-width:none;height:auto}
 .playing .seg2~#board{width:min(100cqw,calc(100cqh - 44px))}
@@ -413,7 +413,7 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
   .playing .slot{min-height:34px;font-size:19px;border-radius:10px}
   .playing .msg{min-height:16px;font-size:15px;line-height:16px}
   .playing .act-row{gap:6px}
-  .playing .act-row button{min-height:44px;font-size:15px;padding:4px}
+  .playing .act-row button{min-height:56px;font-size:clamp(15px,4.8vw,18px);padding:4px 2px}
   .playing .boardbox{gap:6px}
   .seg2 button{min-height:32px;padding:3px 10px;font-size:13px}
   .modal{padding:8px}
@@ -437,7 +437,7 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
   .playing .fin{padding:3px 8px} .playing .fin small{font-size:11px}
   .playing .slot{min-height:30px;font-size:17px}
   .playing .msg{min-height:14px;font-size:13px;line-height:14px}
-  .playing .act-row button{min-height:40px;font-size:14px;padding:3px}
+  .playing .act-row button{min-height:50px;font-size:16px;padding:3px 2px}
   .seg2 button{min-height:28px;padding:2px 9px;font-size:12px}
   .playing .prow .num{flex-direction:row;gap:4px}.playing .prow .num em{display:none}.playing .prow .num i{font-size:clamp(16px,3.5cqh,24px)}
 }

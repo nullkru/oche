@@ -1,5 +1,6 @@
 [
 {"d": "2026-12-22", "t": "Tabelle am Spielende", "x": ["Die Tabelle am Schluss ist jetzt auch bei drei und mehr Spielern ganz da. Einfach nach unten wischen, die Knöpfe bleiben unten stehen.", "Bei vielen Spielern lässt sich die Tabelle auf dem Handy seitlich schieben."]},
+{"d": "2026-12-22", "t": "Grössere Knöpfe im Spiel", "x": ["«Zurück», «Daneben» und «Weiter» sind auf Handy und Tablet höher und haben grössere Schrift."]},
 {"d": "2026-12-22", "t": "Spielende ohne «Halbiert!»", "x": ["Ist das Spiel fertig, kommt direkt der Siegesbildschirm. Meldungen wie «Halbiert!», «Raus!» oder «daneben» werden dann nicht mehr darüber eingeblendet. Gezählt wird wie bisher."]},
 {"d": "2026-12-22", "t": "Bild des Siegers", "x": ["Am Spielende siehst du jetzt gross das Bild des Siegers. Bei Teams erscheinen alle vom Siegerteam, bei Unentschieden alle Sieger.", "Wer noch kein Foto hat, erscheint mit seinem Anfangsbuchstaben."]},
 {"d": "2026-12-19", "t": "Sinnvollere Statistik pro Spiel", "x": ["Punkte (Ø pro 3 Darts, beste Aufnahme) gibt es nur noch bei Spielen, wo Punkte zählen: X01, High Score, Scoring, Shanghai, Halve-It, Bob’s 27, JDC und Scram.", "Bei Zielspielen wie Across the Bridge, Around the Clock oder Chase the Dragon zählen wenigste Darts, Trefferquote und MPR. Im Spiel steht dort jetzt die Trefferquote statt Ø Punkte."]},
