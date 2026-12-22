@@ -373,6 +373,20 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
   .playing .g-cricket .prow .num em{font-size:clamp(12px,2.4cqh,16px)}
   .playing .g-cricket .pad.tac .prow .num{font-size:clamp(18px,4.4cqh,34px);flex-wrap:nowrap;gap:0 6px}.playing .g-cricket .pad.tac .prow .num em{display:none}.playing .g-cricket .pad.tac .prow .num i{font-size:clamp(16px,3.6cqh,28px)}
 }
+/* Cricket mit Scheibe: links die Zahlenspalte, so hoch wie die Scheibe */
+.crb{--cw:88px;--bs:min(100cqw - var(--cw) - 8px,100cqh - 44px);display:flex;gap:8px;justify-content:center;height:calc(var(--bs));flex:none}
+.playing .crb .pad{flex:none;width:var(--cw);height:100%}
+.playing .g-cricket .crb .prow{grid-template-columns:minmax(0,1fr)}
+.playing .crb #board{width:calc(var(--bs));flex:none}
+.playing .g-cricket .crb .prow .num{font-size:clamp(17px,4.4cqh,34px);gap:0 5px}
+.playing .g-cricket .crb .prow .num i{font-size:clamp(16px,3.8cqh,28px)}
+.playing .g-cricket .crb .prow.dead .num{font-size:clamp(14px,3cqh,22px)}
+@media (max-width:599px),(max-height:500px){.crb{--cw:54px;gap:6px}.playing .crb .pad{gap:4px}.playing .crb .prow.dead{min-height:20px}
+  .playing .g-cricket .crb .prow .num{gap:3px;border-radius:8px}}
+/* Tactics auf ganz kleinen Displays: elf Zahlen in zwei Spalten */
+@container (max-height:260px){.crb:has(.tac){--cw:104px}
+  .playing .crb .pad.tac{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr)}.playing .crb .pad.tac .prow{min-height:0}
+  .playing .g-cricket .crb .pad.tac .prow .num{font-size:15px}.playing .g-cricket .crb .pad.tac .prow .num i{font-size:14px}}
 /* ---------- Handy (kleine Displays). Tablets (ab 600px Breite und 501px Höhe) bleiben unverändert ---------- */
 @media (max-width:599px){
   body{padding-left:max(10px, env(safe-area-inset-left, 0px));padding-right:max(10px, env(safe-area-inset-right, 0px));padding-block:10px;font-size:16px}
@@ -1485,22 +1499,28 @@ function autoNext(){if(!SET().auto||!G||G.winners||G.legEnd||G.pick!=null||!G.ov
   setTimeout(()=>{if(G===g0&&hist.length===h&&G.over&&!G.winners&&!G.legEnd&&!confirmQ)nextTurn()},+SET().ad||1500)}
 // Spiele mit einem Ziel in der Ansicht «grosse Tasten»: Miss und Daneben sind im Eingabefeld, unten kein Daneben-Knopf
 const oneBig=()=>!!(G&&GAMES[G.type].one&&G.pick==null&&!['board','keys','sum'].includes(inMode(G.type)));
+// Cricket: Zeile mit Zahl und Stand des Spielers am Wurf. Bei «Grosse Tasten» folgen die Tasten, neben der Scheibe steht nur die Zahl
+const crDead=n=>G.ps.every(q=>q.k[n]>=3);
+function crRow(n,btns=''){
+  const k=G.ps[G.cur].k[n],dead=crDead(n);
+  const st=dead?'zu':k>=3?(G.o.mode==='Ohne Punkte'?'fertig':G.o.mode==='Cut Throat'?'austeilen':'punkten'):'noch '+(3-k);
+  return `<div class="prow${dead?' dead':k>=3?' mine':''}"><div class="num">${n===25?'Bull':n}<i>${dead?'':['','╱','╳','⊗'][k]}</i><em>${st}</em></div>${btns}</div>`;
+}
 function inputArea(g){
   if(G.pick!=null)return pickPad();
   const t=G.type,o=IN[t]||IN._,mo=inMode(t),tg=g.targets?g.targets(G):null;
   const sw='<div class="seg2">'+o.map(([k,l])=>`<button data-a="inm" data-v="${k}" class="${mo===k?'on':''}">${l}</button>`).join('')+GEAR+'</div>';
-  if(mo==='board')return sw+boardSVG(t==='x01'?null:tg);
+  if(mo==='board'){const b=boardSVG(t==='x01'?null:tg);
+    return sw+(t==='cricket'?`<div class="crb"><div class="pad${crN(G).length>7?' tac':''}">${crN(G).map(n=>crRow(n)).join('')}</div>${b}</div>`:b)}
   if(mo==='keys')return sw+keysPad();
   if(mo==='sum')return sw+sumPad();
   if(g.one)return sw+acPad();
   if(t==='halve'&&!tg){const x=GAMES.halve.tg(G);if(x==='D'||x==='T')return sw+fixPad(x==='D'?2:3)}
   if(t!=='cricket')return sw+(tg&&tg.length===1?bigPad(tg[0]):keysPad());
-  const p=G.ps[G.cur],off=G.over||G.darts.length>=3?'disabled':'';
+  const off=G.over||G.darts.length>=3?'disabled':'';
   return sw+'<div class="pad'+(crN(G).length>7?' tac':'')+'">'+crN(G).map(n=>{
-    const k=p.k[n],dead=G.ps.every(q=>q.k[n]>=3),b=n===25,
-      btn=(m,t,l)=>`<button class="m${m}" data-a="hit" data-v="${n},${m}" ${off||(dead?'disabled':'')}>${t}<small>${l}</small></button>`;
-    const st=dead?'zu':k>=3?(G.o.mode==='Ohne Punkte'?'fertig':G.o.mode==='Cut Throat'?'austeilen':'punkten'):'noch '+(3-k);
-    return `<div class="prow${dead?' dead':k>=3?' mine':''}"><div class="num">${b?'Bull':n}<i>${dead?'':['','╱','╳','⊗'][k]}</i><em>${st}</em></div>${btn(1,b?'25':n,'Single')}${btn(2,b?'50':'D'+n,'Double')}${b?'<span></span>':btn(3,'T'+n,'Triple')}</div>`}).join('')+'</div>';
+    const b=n===25,btn=(m,t,l)=>`<button class="m${m}" data-a="hit" data-v="${n},${m}" ${off||(crDead(n)?'disabled':'')}>${t}<small>${l}</small></button>`;
+    return crRow(n,btn(1,b?'25':n,'Single')+btn(2,b?'50':'D'+n,'Double')+(b?'<span></span>':btn(3,'T'+n,'Triple')))}).join('')+'</div>';
 }
 
 function avgOf(q){
