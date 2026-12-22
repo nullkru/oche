@@ -146,7 +146,7 @@ th.now,td.now{background:var(--panel2)}
 .marks span i{display:block;font-style:normal;font-size:22px;line-height:1;color:var(--fg);min-height:22px}
 .marks span.cl{background:var(--accent);color:var(--ink)} .marks span.cl i{color:var(--ink)}
 .darts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.toast{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:40;background:var(--panel2);border:2px solid var(--gold);border-radius:16px;padding:10px 20px;display:flex;flex-direction:column;align-items:center;box-shadow:0 8px 30px rgba(0,0,0,.5);animation:toastin .25s ease-out,toastout .3s ease-in 1.5s forwards;pointer-events:none;max-width:92vw;text-align:center}
+.toast{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:40;background:var(--panel2);border:2px solid var(--gold);border-radius:16px;padding:10px 20px;display:flex;flex-direction:column;align-items:center;box-shadow:0 8px 30px rgba(0,0,0,.5);animation:toastin .25s ease-out,toastout .3s ease-in 2s forwards;pointer-events:none;max-width:92vw;text-align:center}
 .toast b{font:700 22px var(--disp);color:var(--fg)}.toast small{color:var(--mute);font-size:13px}
 @keyframes toastin{from{opacity:0;transform:translate(-50%,16px)}}@keyframes toastout{to{opacity:0;transform:translate(-50%,10px)}}
 button{transition:filter .3s ease-out,transform .12s ease-out}
@@ -336,11 +336,11 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
 .numpad{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,minmax(0,1fr));gap:8px;flex:4.4 1 0;min-height:0}
 .prow .num em{font:500 11px var(--body);font-style:normal;color:var(--mute);line-height:1.1}
 .prow.mine .num em{color:var(--ink);font-weight:600}
-.cheer{position:fixed;inset:0;z-index:25;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;overflow:hidden;animation:cheerout .4s 2s forwards}
+.cheer{position:fixed;inset:0;z-index:25;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;overflow:hidden;animation:cheerout .4s 2.5s forwards}
 .cheer b{font:700 clamp(54px,11vw,140px)/1 var(--disp);text-transform:uppercase;color:var(--gold);text-align:center;text-shadow:0 4px 0 #000,0 0 40px rgba(0,0,0,.9);animation:pop .5s cubic-bezier(.2,1.6,.4,1) both}
 .cheer span{font:600 clamp(20px,3vw,34px) var(--disp);background:rgba(0,0,0,.8);padding:6px 18px;border-radius:999px;text-align:center}
 .cheer i{position:absolute;top:-24px;left:var(--x);width:11px;height:18px;border-radius:3px;animation:fall 1.9s var(--d) ease-in forwards}
-.cheer.diss{animation-delay:2.8s}
+.cheer.diss{animation-delay:3.3s}
 .cheer.diss i{display:none}
 .cheer.diss b{color:var(--red);font-size:clamp(44px,8vw,100px)}
 .cheer.diss span{max-width:90%;border-radius:18px}
@@ -1516,7 +1516,7 @@ function avgOf(q){
 
 // Kurze Rückmeldung unten (z.B. nach «Daneben»), blockiert nichts
 let toastT=null;function toast(t,who){document.querySelector('.toast')?.remove();clearTimeout(toastT);const e=document.createElement('div');e.className='toast';e.setAttribute('role','status');
-  e.innerHTML=(who?'<small></small>':'')+'<b></b>';if(who)e.querySelector('small').textContent=who;e.querySelector('b').textContent=t;document.body.appendChild(e);toastT=setTimeout(()=>e.remove(),1800)}
+  e.innerHTML=(who?'<small></small>':'')+'<b></b>';if(who)e.querySelector('small').textContent=who;e.querySelector('b').textContent=t;document.body.appendChild(e);toastT=setTimeout(()=>e.remove(),2300)}
 let cheerT=null;
 const rnd=a=>a[Math.random()*a.length|0];
 // Jubel-Effekte abwechseln: gleicher Effekt erst wieder, wenn alle anderen dran waren
@@ -1533,7 +1533,7 @@ function party(big,small,diss,force){
     :Array.from({length:fx==='emoji'?22:fx==='e420'?34:28},()=>`<i style="--x:${(Math.random()*100).toFixed(0)}%;--d:${(Math.random()*.5).toFixed(2)}s;--r:${(Math.random()*720-360)|0}deg;background:${C()}">${fx==='emoji'?rnd(EMO):fx==='e420'?rnd(EMO420):''}</i>`);
   e.innerHTML='<b></b><span></span>'+parts.join('');
   e.querySelector('b').textContent=big;e.querySelector('span').textContent=small;
-  document.body.appendChild(e);cheerT=setTimeout(()=>e.remove(),diss?3200:2400);
+  document.body.appendChild(e);cheerT=setTimeout(()=>e.remove(),diss?3700:2900);
 }
 function cheer(){
   if(G.bad&&G.msg==='Bust!')sfxBust();
