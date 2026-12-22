@@ -1654,9 +1654,9 @@ function judge(){
   const p=G.ps[G.cur],b=isBad(p);if(b===null)return;
   const w=threw(p); // Teams: jeder hat seine eigene Serie
   w.streak=b?(w.streak||0)+1:0;
-  const oft=SET().diss==='oft';
+  const oft=SET().diss==='oft'&&G.type!=='x01',pts=['x01','high','sc'].includes(G.type); // X01: nie beim ersten Mal, wenig Punkte sind trotzdem Treffer (Mirko)
   if(w.streak<(oft?1:2)||SET().diss==='aus'||cheered)return;
-  party(w.streak>1?w.streak+'× daneben':G.bad?'Bust!':['x01','high','sc'].includes(G.type)?'Schwach!':'Daneben!',dissPick(Math.min(w.streak,4)).replace(/\{n\}/g,w.name),true);
+  party(w.streak>1?w.streak+(pts?'× schwach':'× daneben'):G.bad?'Bust!':pts?'Schwach!':'Daneben!',dissPick(Math.min(w.streak,4)).replace(/\{n\}/g,w.name),true);
 }
 
 function leader(){
@@ -1967,7 +1967,7 @@ function renderModal(){
     modal.innerHTML=`<div class="modal"><div class="box"><h3>Einstellungen</h3>
     <div class="opt"><label>Auto weiter</label><div class="chips">${ch('auto','0','Aus')}${ch('auto','1','Ein')}${S.auto?`<span class="chipsep" aria-hidden="true"></span>${ch('ad','1000','1 s')}${ch('ad','1500','1,5 s')}${ch('ad','2500','2,5 s')}`:''}</div><small class="muted">Ein: nach dem dritten Dart geht es automatisch zum nächsten Spieler${S.auto?', nach der gewählten Wartezeit':''}.</small></div>
     <div class="opt"><label>Ton</label><div class="chips">${ch('snd','aus','Aus')}${ch('snd','ein','Ein')}</div><small class="muted">Mit Ansage.</small></div>
-    <div class="opt"><label>Sprüche bei Fehlwürfen</label><div class="chips">${ch('diss','aus','Aus')}${ch('diss','moderat','Moderat')}${ch('diss','oft','Oft')}</div><small class="muted">Moderat: nur bei einigen Spielen, ab dem 2. Mal. Oft: bei jedem Spiel, ab dem 1. Mal.</small></div>
+    <div class="opt"><label>Sprüche bei Fehlwürfen</label><div class="chips">${ch('diss','aus','Aus')}${ch('diss','moderat','Moderat')}${ch('diss','oft','Oft')}</div><small class="muted">Moderat: nur bei einigen Spielen, ab dem 2. Mal. Oft: bei jedem Spiel, ab dem 1. Mal (X01 ab dem 2.).</small></div>
     <div class="opt"><label>Farben</label><div class="chips">${THEMES.map(([k,l])=>ch('theme',k,l)).join('')}</div></div>
     <small class="muted">Gilt nur auf diesem Gerät.</small>
     <div class="row" style="justify-content:flex-end"><button class="primary" data-a="no">Fertig</button></div></div></div>`;return}
