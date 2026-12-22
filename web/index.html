@@ -246,6 +246,8 @@ img.av{object-fit:cover;background:var(--panel2)}
 .urow .who{margin-right:auto;min-width:0}
 .urow small{color:var(--mute)}
 .av.xxl{width:140px;height:140px;font-size:72px}
+.winpics{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}.winpics .av{border:4px solid var(--c);box-shadow:0 0 0 3px var(--gold)}
+@media (max-width:599px),(max-height:500px){.winpics .av.xxl{width:104px;height:104px;font-size:52px}.winpics .av.xl{width:68px;height:68px;font-size:34px}}
 .pinfo h2{font-size:38px}.pinfo .row{align-items:center;gap:16px}
 .pinfo td:nth-child(2){white-space:normal;text-align:left}
 tr.nowrow td{color:var(--gold)}
@@ -1648,6 +1650,9 @@ function summary(){
 
 /* ---------- views ---------- */
 const app=document.getElementById('app'),modal=document.getElementById('modal');
+// Bild des Siegers, bei Teams alle Mitglieder, bei Unentschieden alle Sieger
+function winPics(){const W=G.winners.flatMap(i=>G.ps[i].team?G.ps[i].mem:[G.ps[i]]);
+  return `<div class="winpics">${W.map(p=>`<span style="--c:${col(p.color)}">${av(p,W.length>1?'xl':'xxl')}</span>`).join('')}</div>`}
 function alertBox(t){confirmQ={t,ok:null};renderModal()}
 function ask(t,ok){confirmQ={t,ok};renderModal()}
 // Zweiter Schutz für heikle Aktionen: Code 420 eintippen
@@ -1883,7 +1888,7 @@ function renderModal(){
   if(confirmQ?.darts!=null){modal.innerHTML=`<div class="modal"><div class="box"><p style="margin:0">${esc(confirmQ.t)}</p><div class="chips">${[1,2,3].filter(k=>checkout(confirmQ.darts,k)||G.o.out!=='Double').map(k=>`<button class="primary" data-a="sumdarts" data-v="${k}">${k}</button>`).join('')}<button data-a="no">Abbrechen</button></div></div></div>`;return}
   if(confirmQ){modal.innerHTML=`<div class="modal"><div class="box"><p style="margin:0">${esc(confirmQ.t)}</p>${confirmQ.code?`<label>Falls du das wirklich willst, gib folgende Zahl ein: <b>${confirmQ.code}</b><input type="text" inputmode="numeric" id="cqcode" autocomplete="off"></label><small class="muted" id="cqerr"></small>`:''}<div class="row" style="justify-content:flex-end">${confirmQ.ok?'<button data-a="no">Abbrechen</button><button class="primary" data-a="yes">Ja</button>':'<button class="primary" data-a="no">OK</button>'}</div></div></div>`;return}
   if(view==='game'&&G?.winners){
-    modal.innerHTML=`<div class="modal"><div class="box win"><span class="muted">${G.winners.length>1?'Unentschieden':'Gewonnen hat'}</span><h2>${G.winners.map(i=>esc(G.ps[i].name)).join(' & ')}</h2>
+    modal.innerHTML=`<div class="modal"><div class="box win"><span class="muted">${G.winners.length>1?'Unentschieden':'Gewonnen hat'}</span>${winPics()}<h2>${G.winners.map(i=>esc(G.ps[i].name)).join(' & ')}</h2>
     ${summary()}
     <div class="winbtns"><button class="undo" data-a="undo">${UNDO}Vertippt?</button><button data-a="finish">Zum Menü</button><button class="primary" data-a="rematch">Revanche</button></div></div></div>`;return}
   modal.innerHTML='';
