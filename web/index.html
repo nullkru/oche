@@ -238,8 +238,6 @@ td.cbest,b.cbest{color:var(--accent);font-weight:700}
 .big1 .bt{text-align:center;color:var(--mute);font-size:15px}.big1 .bt b{color:var(--gold);font:700 22px var(--disp)}
 .big1 button{flex:1 1 0;min-height:0;border:none;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 clamp(30px,9cqh,68px)/1 var(--disp)}
 .big1 button small{font:500 14px var(--body);opacity:.8;margin-top:4px}
-.big1 .m0row{flex:.6 1 0;display:flex;gap:8px;min-height:0}.big1 .m0row .m0{flex:1 1 0}
-.act-row.two{grid-template-columns:1fr 1.6fr}
 .big1 .m0{flex:.6 1 0;background:var(--panel);border:1px solid var(--line);color:var(--mute);font-size:clamp(20px,5cqh,34px)}
 .big1 .m1{background:var(--panel2)} .big1 .m2{background:#157a49} .big1 .m3{background:#b8332c}
 img.av{object-fit:cover;background:var(--panel2)}
@@ -784,7 +782,7 @@ const acShort=t=>t.n===25?(t.any?'B':t.m===2?'50':'25'):t.any?''+t.n:t.m===2?'D'
 function acPad(){const p=G.ps[G.cur],g=GAMES[G.type],T=k=>g.tgt?g.tgt(G,k):G.path[p.i+k],t=T(0),off=G.over||G.darts.length>=3||!t?'disabled':'';
   const v=t?(t.any?t.n+',1,out':t.n+','+t.m+','+(t.r||(t.m===2?'D':t.m===3?'T':'out'))):'';
   const nx=t&&T(1);
-  return `<div class="big1"><div class="bt">Ziel: <b>${acLab(t)}</b>${nx?` <small class="muted">danach ${esc(acLab(nx))}</small>`:''}</div><button class="m${t?(t.any?1:t.m):2}" data-a="hit" data-v="${v}" ${off}>${t?esc(acLab(t)):''}<small>Treffer</small></button><div class="m0row"><button class="m0" data-a="hit" data-v="0,0,miss" ${off}>Miss<small>1 Dart verfehlt</small></button><button class="m0" data-a="miss" ${off}>Daneben →<small>Weiter zum nächsten Spieler</small></button></div></div>`}
+  return `<div class="big1"><div class="bt">Ziel: <b>${acLab(t)}</b>${nx?` <small class="muted">danach ${esc(acLab(nx))}</small>`:''}</div><button class="m${t?(t.any?1:t.m):2}" data-a="hit" data-v="${v}" ${off}>${t?esc(acLab(t)):''}<small>Treffer</small></button><button class="m0" data-a="hit" data-v="0,0,miss" ${off}>Miss<small>1 Dart verfehlt</small></button></div>`}
 const pct=(w,n)=>n?Math.round(w/n*100)+' %':'–';
 async function savePlayer(p){
   if(db){const {id,...d}=p;try{await db.doc('players/'+id).set(d)}catch(e){alertBox('Speichern hat nicht geklappt.');return false}}
@@ -1457,14 +1455,14 @@ function sumPad(){
    <div class="quick">${[26,41,45,60,81,100,140,180].map(x=>`<button data-a="quick" data-v="${x}" ${off||(p.open?'':'disabled')}>${x}</button>`).join('')}</div>
    <div class="numpad">${[1,2,3,4,5,6,7,8,9,'⌫',0,'OK'].map(x=>`<button data-a="digit" data-v="${x}" class="${x==='OK'?'primary':''}" ${off||(p.open?'':'disabled')}>${x}</button>`).join('')}</div></div>`;
 }
-// Grosse Tasten für Spiele, in denen gerade nur eine Zahl zählt. Andere Zahlen = «Daneben».
+// Grosse Tasten für Spiele, in denen gerade nur eine Zahl zählt. Andere Zahlen = «Miss» (1 Dart).
 function bigPad(n){
   const off=G.over||G.darts.length>=3?'disabled':'';
   const b=(m,r,t,l)=>`<button class="m${m}" data-a="hit" data-v="${n},${m},${r}" ${off}>${t}<small>${l}</small></button>`;
   const pd=typeof GAMES[G.type].padD==='function'?GAMES[G.type].padD(G):GAMES[G.type].padD;
   const rows=pd?[b(2,'D',n===25?'Bull':'D'+n,'Treffer')]:n===25?[b(2,'D','Bull','50'),b(1,'out','25','Single Bull')]
     :[b(3,'T','T'+n,'Triple'),b(2,'D','D'+n,'Double'),...(G.type==='golf'?[b(1,'in',n,'Single innen'),b(1,'out',n,'Single aussen')]:[b(1,'out',n,'Single')])];
-  rows.push(`<button class="m0" data-a="hit" data-v="0,0,miss" ${off}>Andere Zahl<small>1 Dart daneben</small></button>`);
+  rows.push(`<button class="m0" data-a="hit" data-v="0,0,miss" ${off}>Miss<small>1 Dart verfehlt</small></button>`);
   return `<div class="big1"><div class="bt">Ziel: <b>${n===25?'Bull':pd?'D'+n:n}</b></div>${rows.join('')}</div>`;
 }
 function submitSum(x,nd){
@@ -1525,8 +1523,6 @@ applyTheme();
 // Auto weiter: nach dem dritten Dart kurz warten, dann zum nächsten Spieler (wenn nichts anderes passiert ist)
 function autoNext(){if(!SET().auto||!G||G.winners||G.legEnd||G.pick!=null||!G.over)return;const h=hist.length,g0=G;
   setTimeout(()=>{if(G===g0&&hist.length===h&&G.over&&!G.winners&&!G.legEnd&&!confirmQ)nextTurn()},+SET().ad||1500)}
-// Spiele mit einem Ziel in der Ansicht «grosse Tasten»: Miss und Daneben sind im Eingabefeld, unten kein Daneben-Knopf
-const oneBig=()=>!!(G&&GAMES[G.type].one&&G.pick==null&&!['board','keys','sum'].includes(inMode(G.type)));
 // Cricket: Zeile mit Zahl und Stand des Spielers am Wurf. Bei «Grosse Tasten» folgen die Tasten, neben der Scheibe steht nur die Zahl
 const crDead=n=>G.ps.every(q=>q.k[n]>=3);
 function crRow(n,btns=''){
@@ -1928,7 +1924,7 @@ function render(){
       ${G.type==='x01'?g.extra(G):''}
       <div class="darts">${[0,1,2].map(i=>G.darts[i]?`<div class="slot f">${lab(G.darts[i])}</div>`:`<div class="slot"><svg class="dicon" viewBox="0 0 34 12" aria-hidden="true"><g fill="currentColor"><path d="M.9 .6L7 .6Q7.5 .6 7.8 1L11.4 5.3L11.4 6.7L7.8 11Q7.5 11.4 7 11.4L.9 11.4Q.1 11.4 .1 10.6L.1 1.4Q.1 .6 .9 .6Z"/><rect x="11.4" y="5.2" width="6.4" height="1.6" rx=".3" opacity=".6"/><rect x="18.2" y="5" width="5.6" height="2"/><rect x="17.8" y="4.3" width=".6" height="3.4" rx=".2"/><rect x="18.40" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="19.15" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="19.90" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="20.65" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="21.40" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="22.15" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="22.90" y="4.4" width=".5" height="3.2" rx=".1"/><path d="M23.6 4.4L26.3 4.5L27.6 5.3L27.6 6.7L26.3 7.5L23.6 7.6Z"/><path d="M27.6 5.45L34 5.9L34 6.1L27.6 6.55Z"/></g></svg>${i+1}</div>`).join('')}</div>
       <div class="msg${G.bad?' bad':''}" aria-live="polite">${esc(G.msg)}</div>
-      <div class="act-row${oneBig()?' two':''}"><button class="undo" data-a="undo" ${hist.length?'':'disabled'}>${UNDO}Zurück</button>${oneBig()?'':`<button data-a="miss" ${G.over?'disabled':''} title="Restliche Darts daneben, nächster Spieler">Daneben →</button>`}<button class="primary" data-a="next" ${G.darts.length?'':'disabled'}>${G.setEnd?'Nächstes Set':G.legEnd?'Nächstes Leg':'Weiter →'}</button></div>
+      <div class="act-row"><button class="undo" data-a="undo" ${hist.length?'':'disabled'}>${UNDO}Zurück</button><button data-a="miss" ${G.over?'disabled':''} title="Restliche Darts daneben, nächster Spieler">Daneben →</button><button class="primary" data-a="next" ${G.darts.length?'':'disabled'}>${G.setEnd?'Nächstes Set':G.legEnd?'Nächstes Leg':'Weiter →'}</button></div>
     </div><div class="boardbox">${inputArea(g)}</div></div>`;
     document.querySelector('.sc.act')?.scrollIntoView({block:'nearest'});
   }
