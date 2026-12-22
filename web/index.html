@@ -293,6 +293,8 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
 .playing .marks{gap:3px;margin-top:3px}
 .playing .marks span{font:700 18px/1.1 var(--disp);padding:2px 0 3px;border-radius:7px;color:var(--fg)} .playing .marks span i{font-size:30px;min-height:30px;font-weight:700}
 .marks span.hit i{color:var(--gold)}
+/* Gelbe Striche (1 und 2 Treffer) dicker, der Kreis bei «zu» bleibt wie er ist */
+.marks span.hit i,.g-cricket .prow:not(.mine):not(.dead) .num i{-webkit-text-stroke:.06em currentColor}
 .marks span.dead{opacity:.25}
 .playing .mid .box{padding:6px;border-radius:12px;flex:none}
 .playing .mid th,.playing .mid td{padding:4px;font-size:13px}
