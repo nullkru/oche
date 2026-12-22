@@ -1574,7 +1574,9 @@ function party(big,small,diss,force){
   e.querySelector('b').textContent=big;e.querySelector('span').textContent=small;
   document.body.appendChild(e);cheerT=setTimeout(()=>e.remove(),diss?4200:3400);
 }
+let cheered=false; // in dieser Aufnahme schon gejubelt: dann kein Spruch hinterher
 function cheer(){
+  if(G.darts.length<2)cheered=false;
   if(G.bad&&G.msg==='Bust!')sfxBust();
   if(G.bad&&G.type!=='killer')return;
   const p=G.ps[G.cur],D=G.darts,done=G.over||D.length>=3,t=G.type,n=(curMem(p)||p).name; // Teams: gefeiert wird der Spieler
@@ -1595,11 +1597,13 @@ function cheer(){
   if(!c&&done&&D.length===3&&D.every(d=>d.n===25&&d.m))c=['Bull-Hattrick!','Drei Bulls von '+n];
   // 420: wer bei irgendeinem Spiel auf genau 420 landet, wird extra gefeiert
   {const g=GAMES[t],prev=hist[hist.length-1]?.ps?.[G.cur],now=g.big?g.big(p,G):p.s,was=prev&&g.big?g.big(prev,G):null;
-   if(String(now)==='420'&&String(was)!=='420')return party('420!',rnd(['Blaze it, '+n+'!',n+' landet auf 420','Die heilige Zahl!','Oche 420 grüsst, '+n+'!','Zeit für eine Pause, '+n+' 🌿']),false,'e420')}
-  if(c)party(c[0],c[1]);
+   if(String(now)==='420'&&String(was)!=='420')return cheered=true,party('420!',rnd(['Blaze it, '+n+'!',n+' landet auf 420','Die heilige Zahl!','Oche 420 grüsst, '+n+'!','Zeit für eine Pause, '+n+' 🌿']),false,'e420')}
+  if(c){cheered=true;party(c[0],c[1])}
 }
 
+// Stufe 1 nur bei «Oft» (Mirko 22.12.: Spruch ab dem ersten Mal)
 const DISS={
+  1:["{n}, war das schon ernst gemeint?", "Das war wohl der Probewurf, {n}.", "{n} startet den Abend mit Enttäuschung. Kennt man ja.", "Kleiner Tipp, {n}: Die Spitze gehört nach vorne.", "{n}, das ging schneller vorbei als dein erstes Mal.", "Viel Anlauf, wenig Treffer. Typisch {n}.", "{n}, die Scheibe hängt noch. Du kannst also nochmals.", "War das Absicht, {n}, oder nur Talent?", "{n} hat kurz vergessen, worum es hier geht.", "Schön geworfen, {n}. Leider ins falsche Spiel.", "{n}, dein Schutzengel hat gerade weggeschaut.", "Da war mehr Hoffnung als Technik, {n}.", "{n}, der Arm war dabei. Der Kopf noch nicht.", "Ui, {n}. Reden wir einfach nicht darüber.", "{n}, soll dir jemand den Pfeil halten?", "Das üben wir nochmals, {n}. Am besten zu Hause.", "{n} kommt wie immer: zu früh und daneben.", "Hübsche Flugkurve, {n}. Mehr aber auch nicht.", "{n}, ein Schluck Bier und dann nochmals von vorne.", "Die Gegner bedanken sich bei {n}.", "{n}, sogar mein Akku hat mehr Energie.", "Das war nichts, {n}. Aber es war mit Gefühl.", "{n} fummelt noch am Verschluss herum.", "{n}, bitte melden: Dein Ziel sucht dich."],
   2:["Die Scheibe ist übrigens das runde Ding da vorne.", "Zweimal nichts. Das nennt man Konstanz.", "Aufwärmen war vor dem Spiel, {n}.", "{n}, soll jemand das Licht anmachen?", "{n}, zielen ist wie pinkeln: nicht nur ungefähr in die Richtung.", "So wenig Treffer hatte {n} zuletzt beim Online-Dating.", "{n}, war das ein Wurf oder ein Krampf?", "Kurz und daneben. Kennt {n} wohl auch aus dem Schlafzimmer.", "{n} wirft wie nach dem sechsten Bier. Nach dem zweiten.", "Die Scheibe hat {n} gerade auf lautlos gestellt.", "{n}, du darfst die Augen beim Werfen auch offen lassen.", "Das war knapp. Also knapp am ganzen Board vorbei.", "{n} trifft so selten, sogar die Ex ist beeindruckt.", "Hat jemand {n} gesagt, dass es keine Punkte für Stil gibt?", "{n}, der Dart soll in die Scheibe, nicht in die Tapete.", "Zwei Aufnahmen, null Würde.", "{n} spielt heute Verstecken mit den Punkten.", "{n}, auch blinde Hühner finden mal ein Korn. Du offenbar nicht.", "{n} zielt wohl so, wie {n} einparkt.", "{n}, Vorspiel ist vorbei. Jetzt bitte treffen.", "Gut, dass Darts nicht nach Treffern bezahlt wird, {n}.", "{n}, mit der Hand wars wohl auch schon mal besser.", "Der Kühlschrank wär näher gewesen, {n}.", "{n}, das war mutig. Dumm, aber mutig."],
   3:["{n}, die Wand hat angerufen. Sie will Schmerzensgeld.", "Drei am Stück. Schon mal Curling probiert?", "Luke Littler war mit 16 besser. Mit 6 auch.", "{n} spielt heute offensichtlich für die Gegner.", "{n} hat heute schon öfter danebengeschossen als ein Teenager im Dunkeln.", "Dreimal nix. {n}, bist du sicher, dass das dein Hobby ist?", "Selbst der Staubsauger trifft öfter, {n}.", "{n}, bei dir ist nicht nur der Dart schlaff.", "{n} wirft wie ein Pinguin mit Liebeskummer.", "Das Board hat {n} blockiert.", "{n}, hast du deine Brille im Klo vergessen? Oder den Kopf?", "Drei Fehlwürfe. Deine Mutter wäre stolz. Auf jemand anderen.", "{n}, die Treffer sind wie deine Haare: werden immer weniger.", "{n} zielt auf die 20 und trifft das Selbstwertgefühl.", "Wer {n} beim Werfen zuschaut, braucht danach Therapie.", "{n}, so viel Luft wie du hat nur ein Furz.", "Hier riecht es nach Niederlage. Oder hat {n} gefurzt?", "{n}, bitte nur noch mit Helm in der Nähe der Scheibe.", "{n} wirft so schlecht, sogar die Pfeile schämen sich.", "Drei Darts, drei Ausreden. Leg los, {n}.", "{n}, Grösse ist nicht alles. Treffen aber schon.", "Die Fliegen an der Wand haben mehr Treffer als {n}.", "{n} trifft heute nur das Bier. Und das auch nur knapp.", "Gratuliere {n}, du hast die Scheibe erfolgreich umgangen."],
   4:["{n}, wir holen dir Stützräder.", "Ab jetzt zählt auch das Haus als Treffer.", "Die Darts haben einen Anwalt eingeschaltet.", "{n}, die nächste Runde Bier geht auf dich. Das triffst du wenigstens.", "{n}, bei dieser Quote wärst du sogar im Puff abgewiesen worden.", "Wir sammeln für {n}: Brille, Nachhilfe und ein neues Hobby.", "{n} ist der Grund, warum es Gebrauchsanweisungen gibt.", "Langsam glaube ich, {n} trifft absichtlich nicht. Aus Mitleid.", "{n}, das ist kein Darts mehr. Das ist Körperverletzung an der Wand.", "So oft daneben. {n}, ist das bei dir auch sonst so?", "{n} sollte Kondome verkaufen. Die gehen auch nie rein.", "Die Nachbarn fragen, wer hier dauernd gegen die Wand hämmert. Es ist {n}.", "{n}, ich hab schon besoffene Tauben gesehen, die besser zielen.", "Nach dieser Serie sollte {n} eigentlich eine Runde ausgeben. Oder zwei.", "Selbst ein Furz hat mehr Richtung als {n}s Darts.", "{n}, deine Darts haben die Kündigung eingereicht.", "Wenn {n} so weiterspielt, adoptiert die Wand {n}.", "{n}, Darts ist kein Mannschaftssport. Hör auf, für die anderen zu spielen.", "Neuer Rekord: {n} hat die Scheibe noch nie gesehen.", "{n}, dein letztes Date hat angerufen. Es kennt das Problem.", "Der Pfeil sucht den Weg. Wie {n} nach dem fünften Bier zum Klo.", "{n}, wenn Versagen eine Disziplin wär, hättest du Gold.", "Die Scheibe hat {n} angezeigt. Wegen Belästigung von Wänden.", "{n} – die menschliche Fehlwurfmaschine."]};
@@ -1625,8 +1629,9 @@ function judge(){
   const p=G.ps[G.cur],b=isBad(p);if(b===null)return;
   const w=threw(p); // Teams: jeder hat seine eigene Serie
   w.streak=b?(w.streak||0)+1:0;
-  if(w.streak<2||SET().diss==='aus')return;
-  party(w.streak+'× daneben',dissPick(Math.min(w.streak,4)).replace(/\{n\}/g,w.name),true);
+  const oft=SET().diss==='oft';
+  if(w.streak<(oft?1:2)||SET().diss==='aus'||cheered)return;
+  party(w.streak>1?w.streak+'× daneben':G.bad?'Bust!':['x01','high','sc'].includes(G.type)?'Schwach!':'Daneben!',dissPick(Math.min(w.streak,4)).replace(/\{n\}/g,w.name),true);
 }
 
 function leader(){
@@ -1931,7 +1936,7 @@ function renderModal(){
     modal.innerHTML=`<div class="modal"><div class="box"><h3>Einstellungen</h3>
     <div class="opt"><label>Auto weiter</label><div class="chips">${ch('auto','0','Aus')}${ch('auto','1','Ein')}${S.auto?`<span class="chipsep" aria-hidden="true"></span>${ch('ad','1000','1 s')}${ch('ad','1500','1,5 s')}${ch('ad','2500','2,5 s')}`:''}</div><small class="muted">Ein: nach dem dritten Dart geht es automatisch zum nächsten Spieler${S.auto?', nach der gewählten Wartezeit':''}.</small></div>
     <div class="opt"><label>Ton</label><div class="chips">${ch('snd','aus','Aus')}${ch('snd','ein','Ein')}</div><small class="muted">Mit Ansage.</small></div>
-    <div class="opt"><label>Sprüche bei Fehlwürfen</label><div class="chips">${ch('diss','aus','Aus')}${ch('diss','moderat','Moderat')}${ch('diss','oft','Oft')}</div><small class="muted">Moderat: nur bei einigen Spielen. Oft: bei jedem Spiel.</small></div>
+    <div class="opt"><label>Sprüche bei Fehlwürfen</label><div class="chips">${ch('diss','aus','Aus')}${ch('diss','moderat','Moderat')}${ch('diss','oft','Oft')}</div><small class="muted">Moderat: nur bei einigen Spielen, ab dem 2. Mal. Oft: bei jedem Spiel, ab dem 1. Mal.</small></div>
     <div class="opt"><label>Farben</label><div class="chips">${THEMES.map(([k,l])=>ch('theme',k,l)).join('')}</div></div>
     <small class="muted">Gilt nur auf diesem Gerät.</small>
     <div class="row" style="justify-content:flex-end"><button class="primary" data-a="no">Fertig</button></div></div></div>`;return}
