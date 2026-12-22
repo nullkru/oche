@@ -531,7 +531,7 @@ function buildSt(G){const st={};
     else if(G.type==='clock'){if(p.nd){v=Math.round((p.ok||0)/p.nd*100);k='clq';if(won&&G.o.hit==='Alles'&&G.o.skip==='Nein')more={['cld'+(G.o.bull==='Ja'?'b':'')]:p.nd}}}
     else if(G.type==='killer'){if(p.nd){v=Math.round((p.ok||0)/p.nd*100);k='kq'}}
     else if(G.type==='across'){if(p.done){v=p.fin;k='acr'+(G.o.bull==='Profi'?'':G.o.bull==='Light'?'l':'o')}}
-    else if(G.type==='golf'){v=sum(p.h);k='golf'+GAMES.golf.nh(G);const h1=p.h.filter(h=>h===1).length;if(h1)more={hio:h1}}
+    else if(G.type==='golf'){v=sum(p.h);k='golf'+GAMES.golf.nh(G);const h1=p.h.filter(h=>h<=1).length;if(h1)more={hio:h1}}
     else if(G.type==='high'){v=p.s;k='high'+G.o.rounds;if(p.x?.best)more={hiht:p.x.best}}
     else if(G.type==='shanghai'){v=p.s;k='sh'+G.o.rounds}
     else if(G.type==='halve'){v=p.s;k='halve'}
@@ -927,9 +927,9 @@ x01:{name:'X01',k:'301 · 501 · 701',desc:'Classic Darts',
     return `<div class="fin none">Noch ${p.s-170} Punkte bis in den Finish-Bereich</div>`},
   big:p=>p.s, sub:(G,p)=>[G.o.legs>1?'Legs '+p.legs+'/'+G.o.legs:'',p.open?'':'braucht Double'].filter(Boolean).join(' · ')},
 golf:{name:'Golf',k:'9 ODER 18 LÖCHER',desc:'Loch 1 ist die 1, Loch 2 die 2. Wenigste Schläge gewinnt.',
-  help:["Löcher: 9 oder 18 Löcher auf die Zahlen 1 bis 9 bzw. 1 bis 18. «Zufall» lost die Zahlen aus, auch Bull kann dabei sein.", "Wertung «Bester Dart»: du wirfst immer 3 Darts, der beste zählt. «Letzter Dart»: der zuletzt geworfene Dart zählt, du kannst nach jedem Dart aufhören.", "Schläge «Triple 1 · Double 2»: ein Triple ist ein Hole in one. «Double 1 · Triple 2»: umgekehrt.", "Wenigste Schläge gewinnen."],
-  rules:'An jedem Loch zielst du auf die Zahl des Lochs, mit bis zu 3 Darts. Triple = 1 Schlag, Double = 2 (oder umgekehrt, siehe Optionen), kleines Single (innen) = 3, grosses Single (aussen) = 4, daneben = 7. Bei «Zufall» werden die Löcher ausgelost, auch Bull kann drankommen: Bull (50) = 1 Schlag, 25 = 2 Schläge. Standard ist «Bester Dart»: der beste deiner Darts zählt. Bei «Letzter Dart» kannst du nach jedem Dart aufhören. Wirfst du weiter, gilt der neue Dart, auch wenn er schlechter ist.',
-  opts:[['holes','Löcher',[9,18,'Zufall 9','Zufall 18'],9],['mode','Wertung',['Bester Dart','Letzter Dart'],'Bester Dart'],['pts','Schläge',['Triple 1 · Double 2','Double 1 · Triple 2'],'Triple 1 · Double 2']],
+  help:["Löcher: 9 oder 18 Löcher auf die Zahlen 1 bis 9 bzw. 1 bis 18. «Zufall» lost die Zahlen aus, auch Bull kann dabei sein.", "Wertung «Bester Dart»: du wirfst immer 3 Darts, der beste zählt. «Letzter Dart»: der zuletzt geworfene Dart zählt, du kannst nach jedem Dart aufhören.", "Schläge «Triple 1 · Double 2»: ein Triple ist ein Hole in one. «Double 1 · Triple 2»: umgekehrt.", "3× gleiches Feld: triffst du mit allen 3 Darts genau dasselbe Feld der Zielzahl, zählt das Loch 1 Schlag weniger. 3× Triple = 0 Schläge, 3× Double = 1. Kleines und grosses Single sind zwei verschiedene Felder.", "Wenigste Schläge gewinnen."],
+  rules:'An jedem Loch zielst du auf die Zahl des Lochs, mit bis zu 3 Darts. Triple = 1 Schlag, Double = 2 (oder umgekehrt, siehe Optionen), kleines Single (innen) = 3, grosses Single (aussen) = 4, daneben = 7. Bei «Zufall» werden die Löcher ausgelost, auch Bull kann drankommen: Bull (50) = 1 Schlag, 25 = 2 Schläge. Standard ist «Bester Dart»: der beste deiner Darts zählt. Bei «Letzter Dart» kannst du nach jedem Dart aufhören. Wirfst du weiter, gilt der neue Dart, auch wenn er schlechter ist. Sonderregel: alle 3 Darts im gleichen Feld der Zielzahl = 1 Schlag weniger, mit 3 Triples also 0. Darum darfst du auch nach einem Triple weiterwerfen.',
+  opts:[['holes','Löcher',[9,18,'Zufall 9','Zufall 18'],9],['mode','Wertung',['Bester Dart','Letzter Dart'],'Bester Dart'],['pts','Schläge',['Triple 1 · Double 2','Double 1 · Triple 2'],'Triple 1 · Double 2'],['tri','3× gleiches Feld −1',['Ja','Nein'],'Ja']],
   init(G){G.nh=parseInt(String(G.o.holes).replace(/\D/g,''));
     const all=[...Array.from({length:20},(_,i)=>i+1),25];
     G.seq=String(G.o.holes).startsWith('Zufall')?shuffle(all).slice(0,G.nh):Array.from({length:G.nh},(_,i)=>i+1);
@@ -939,8 +939,16 @@ golf:{name:'Golf',k:'9 ODER 18 LÖCHER',desc:'Loch 1 ist die 1, Loch 2 die 2. We
   strokes(G,d){const n=this.tg(G);if(d.n!==n||d.m===0)return 7;
     if(n===25)return d.m===2?1:2;
     const t=G.o.pts[0]==='T';if(d.m===2)return t?2:1;if(d.m===3)return t?1:2;return d.r==='in'?3:4},
-  dart(G,p,d){const s=G.darts.map(x=>this.strokes(G,x));G.hs=G.o.mode[0]==='B'?Math.min(...s):s[s.length-1];
-    G.msg=G.hs+(G.hs===1?' Schlag':' Schläge');if(G.o.mode[0]==='B'&&G.hs===1)G.over=true},
+  bonus:1, // Sonderregel (Mirko 22.12.): so viele Schläge weniger, wenn alle 3 Darts im gleichen Feld der Zielzahl sind
+  // Bisher alle Darts im gleichen Feld? Laufende Spiele von früher haben o.tri nicht und spielen ohne die Regel weiter
+  same(G){const a=G.darts[0],n=this.tg(G),f=d=>d.m===1&&n!==25?(d.r==='in'?'in':'out'):d.m;
+    return G.o.tri==='Ja'&&!!a&&G.darts.every(d=>d.n===n&&d.m>0&&f(d)===f(a))},
+  dart(G,p,d){const s=G.darts.map(x=>this.strokes(G,x)),best=G.o.mode[0]==='B',same=this.same(G),k=s.length;
+    G.hs=best?Math.min(...s):s[k-1];
+    if(same&&k===3){G.hs-=this.bonus;G.msg='3× gleiches Feld: '+G.hs+(G.hs===1?' Schlag':' Schläge');return}
+    G.msg=G.hs+(G.hs===1?' Schlag':' Schläge');
+    if(same&&(k===2||G.hs===1))G.msg+=' · 3× gleich = '+(G.hs-this.bonus);
+    else if(best&&G.hs===1)G.over=true},
   next(G){const p=G.ps[G.cur];p.h.push(G.hs);
     if(G.ps.every(q=>q.h.length>=this.nh(G))){const t=G.ps.map(q=>sum(q.h)),b=Math.min(...t);G.winners=t.flatMap((x,i)=>x===b?[i]:[])}},
   info(G){const n=this.tg(G);return ['Loch '+G.round,'von '+this.nh(G)+' · Ziel: '+(n===25?'Bull':'die '+n)]},
@@ -1537,7 +1545,8 @@ function cheer(){
     else if(done){if(p.s)call(pts);if(pts===180)c=['180!',rnd(['One hundred and eighty!','Maximum für '+n+'!','Das Board brennt!',n+' lässt es krachen'])];else if(pts>=140)c=[pts+'!',rnd(['Monster-Aufnahme von '+n,n+' ist im Tunnel','Was für ein Brett, '+n])];else if(pts>=100)c=[rnd(['Ton!','Tonne!','Hundert plus!'])+' '+pts,rnd(['Stark, '+n,'Sauber, '+n,n+' zeigt, wie es geht','Gut gezielt, '+n])]}
   }else if(t==='cricket'&&done){const m=(p.ok||0)-(G.ts.ok||0);
     if(m>=9)c=['9 Marks!',rnd(['Perfekte Aufnahme von '+n,'Mehr geht nicht, '+n,n+' ist nicht zu stoppen'])];else if(m>=6)c=[m+' Marks!',rnd(['Stark, '+n,n+' räumt auf','Da wackelt die Scheibe, '+n])];
-  }else if(t==='golf'){if(G.hs===1&&D.length&&GAMES.golf.strokes(G,D[D.length-1])===1)c=['Hole in one!',n+' an Loch '+G.round];
+  }else if(t==='golf'){if(D.length===3&&GAMES.golf.same(G))c=['3× gleiches Feld!',n+' spart 1 Schlag an Loch '+G.round];
+    else if(G.hs===1&&D.length&&GAMES.golf.strokes(G,D[D.length-1])===1&&!D.slice(0,-1).some(x=>GAMES.golf.strokes(G,x)===1))c=['Hole in one!',n+' an Loch '+G.round];
   }else if(t==='clock'&&done){if((p.ok||0)-(G.ts.ok||0)===3)c=['3 von 3!',rnd([n+' ist on fire',n+' trifft alles','Makellos, '+n])];
   }else if(t==='shanghai'&&G.winners&&G.msg==='Shanghai!')c=['Shanghai!',n+' beendet es sofort'];
   else if(t==='killer'){if(p.kill&&!G.ts.kill&&G.msg.endsWith('Killer!'))c=['Killer!',n+' geht auf die Jagd'];else if(G.msg.endsWith('raus!'))c=['Ausgeschaltet!',G.msg]}
@@ -1620,7 +1629,7 @@ function summary(){
   const rows=[],add=(l,get,dir)=>rows.push({l,dir,v:P.map(get)});
   const X=p=>p.x||{},per=(a,p)=>p.nd?a/p.nd*3:null;
   if(t==='x01'){if(G.o.legs>1)add('Legs',p=>p.legs,1);add('Rest',p=>p.s,-1);add('Bestes Leg (Darts)',p=>p.bl||null,-1);add('Höchster Checkout',p=>p.bc||null,1)}
-  if(t==='golf'){add('Schläge total',p=>p.h.length?sum(p.h):null,-1);add('Ø pro Loch',p=>p.h.length?sum(p.h)/p.h.length:null,-1);add('Hole in ones',p=>p.h.filter(h=>h===1).length,1);add('Bestes Loch',p=>p.h.length?Math.min(...p.h):null,-1)}
+  if(t==='golf'){add('Schläge total',p=>p.h.length?sum(p.h):null,-1);add('Ø pro Loch',p=>p.h.length?sum(p.h)/p.h.length:null,-1);add('Hole in ones',p=>p.h.filter(h=>h<=1).length,1);add('Bestes Loch',p=>p.h.length?Math.min(...p.h):null,-1)}
   if(t==='cricket'){if(G.o.mode!=='Ohne Punkte')add('Spielstand',p=>p.s,G.o.mode==='Cut Throat'?-1:1);add('Ø Marks',p=>per(p.ok||0,p),1);add('Zahlen zu',p=>Object.values(p.k).filter(k=>k>=3).length,1)}
   if(t==='clock'){add('Felder geschafft',p=>p.i,1);add('Trefferquote %',p=>p.nd?Math.round((p.ok||0)/p.nd*100):null,1)}
   if(t==='killer'){add('Leben übrig',p=>p.l,1);add('Double-Quote %',p=>p.nd?Math.round((p.ok||0)/p.nd*100):null,1)}
