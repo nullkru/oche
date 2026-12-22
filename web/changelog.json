@@ -1,4 +1,5 @@
 [
+{"d": "2026-12-22", "t": "Spielende ohne «Halbiert!»", "x": ["Ist das Spiel fertig, kommt direkt der Siegesbildschirm. Meldungen wie «Halbiert!», «Raus!» oder «daneben» werden dann nicht mehr darüber eingeblendet. Gezählt wird wie bisher."]},
 {"d": "2026-12-22", "t": "Bild des Siegers", "x": ["Am Spielende siehst du jetzt gross das Bild des Siegers. Bei Teams erscheinen alle vom Siegerteam, bei Unentschieden alle Sieger.", "Wer noch kein Foto hat, erscheint mit seinem Anfangsbuchstaben."]},
 {"d": "2026-12-19", "t": "Sinnvollere Statistik pro Spiel", "x": ["Punkte (Ø pro 3 Darts, beste Aufnahme) gibt es nur noch bei Spielen, wo Punkte zählen: X01, High Score, Scoring, Shanghai, Halve-It, Bob’s 27, JDC und Scram.", "Bei Zielspielen wie Across the Bridge, Around the Clock oder Chase the Dragon zählen wenigste Darts, Trefferquote und MPR. Im Spiel steht dort jetzt die Trefferquote statt Ø Punkte."]},
 {"d": "2026-12-19", "t": "Miss und Daneben", "x": ["Bei Spielen mit nur einem Zielfeld (grosse Tasten) gibt es unter dem Ziel zwei Felder: «Miss» für einen verfehlten Dart und «Daneben →» für den nächsten Spieler. Der Daneben-Knopf unten fällt dort weg."]},

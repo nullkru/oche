@@ -1261,8 +1261,8 @@ function throwDart(d){
   Oche.emit('dart',{game:G.id,player:G.ps[G.cur].id,dart:{n:d.n,m:d.m,r:d.r,src:d.src||'ui'},index:G.darts.length-1,msg:G.msg});
   endCheck();if(!inMiss)autoNext();
 }
-// Ereignis "Spiel vorbei" genau einmal pro Sieg melden
-function endCheck(){if(G?.winners&&!G.ended){G.ended=true;G.t1=Date.now();persist();Oche.emit('game:end',{game:G.id,gameType:G.type,winners:G.winners.map(i=>G.ps[i].id),state:clone(G)})}}
+// Ereignis "Spiel vorbei" genau einmal pro Sieg melden. «Halbiert!», «Raus!», «daneben» usw. verdecken den Siegesbildschirm nicht
+function endCheck(){if(G?.winners&&!G.ended){document.querySelector('.cheer.diss')?.remove();G.ended=true;G.t1=Date.now();persist();Oche.emit('game:end',{game:G.id,gameType:G.type,winners:G.winners.map(i=>G.ps[i].id),state:clone(G)})}}
 // «Daneben»: restliche Darts der Aufnahme als Fehlwürfe zählen und weitergeben (ein Schritt zum Rückgängigmachen)
 let inMiss=false;
 function missRest(){
