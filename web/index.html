@@ -336,11 +336,11 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
 .numpad{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,minmax(0,1fr));gap:8px;flex:4.4 1 0;min-height:0}
 .prow .num em{font:500 11px var(--body);font-style:normal;color:var(--mute);line-height:1.1}
 .prow.mine .num em{color:var(--ink);font-weight:600}
-.cheer{position:fixed;inset:0;z-index:25;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;overflow:hidden;animation:cheerout .4s 2.5s forwards}
+.cheer{position:fixed;inset:0;z-index:25;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;overflow:hidden;animation:cheerout .4s 3s forwards}
 .cheer b{font:700 clamp(54px,11vw,140px)/1 var(--disp);text-transform:uppercase;color:var(--gold);text-align:center;text-shadow:0 4px 0 #000,0 0 40px rgba(0,0,0,.9);animation:pop .5s cubic-bezier(.2,1.6,.4,1) both}
 .cheer span{font:600 clamp(20px,3vw,34px) var(--disp);background:rgba(0,0,0,.8);padding:6px 18px;border-radius:999px;text-align:center}
 .cheer i{position:absolute;top:-24px;left:var(--x);width:11px;height:18px;border-radius:3px;animation:fall 1.9s var(--d) ease-in forwards}
-.cheer.diss{animation-delay:3.3s}
+.cheer.diss{animation-delay:3.8s}
 .cheer.diss i{display:none}
 .cheer.diss b{color:var(--red);font-size:clamp(44px,8vw,100px)}
 .cheer.diss span{max-width:90%;border-radius:18px}
@@ -1011,7 +1011,7 @@ clock:{name:'Around the Clock',vars:'Variante: Nine Lives',k:'1 BIS 20',desc:'Al
   opts:[['hit','Gültig',['Alles','Nur Double','Nur Triple'],'Alles'],['skip','Double/Triple überspringt',['Nein','Ja'],'Nein'],['bull','Bull am Schluss',['Ja','Nein'],'Ja'],['nl','Variante',['Ohne','Nine Lives'],'Ohne'],['lv','Leben',[3,6,9],3,o=>o.nl==='Nine Lives']],
   init(G){const L=G.o.nl&&G.o.nl!=='Ohne';G.ps.forEach(p=>{p.i=0;p.l=L?+(G.o.lv||3):null})},
   next(G){if(G.winners||!G.o.nl||G.o.nl==='Ohne')return;const p=G.ps[G.cur];
-    if(p.i===G.ts.i){p.l--;G.bad=true;party(p.l?'Leben weg!':'Raus!',p.name+(p.l?' hat noch '+p.l+' Leben':' ist raus'),true)}
+    if(p.i===G.ts.i){p.l--;G.bad=true;party(p.l?'Leben weg!':'Raus!',blame(p)+(p.l?' hat noch '+p.l+' Leben':' ist raus'),true)}
     const al=G.ps.flatMap((q,i)=>q.l>0?[i]:[]);
     if(G.ps.length>1&&al.length===1)G.winners=al;else if(!al.length){const b=Math.max(...G.ps.map(q=>q.i));G.winners=G.ps.flatMap((q,i)=>q.i===b?[i]:[])}},
   alive:p=>p.l!==0,
@@ -1070,7 +1070,7 @@ halve:{name:'Halve-It',k:'AUCH SPLIT SCORE',desc:'Jede Runde ein Ziel. Kein Tref
   ok(G,d){const t=this.tg(G);return t==='D'?d.m===2:t==='T'?d.m===3:d.m>0&&d.n===t},
   dart(G,p,d){if(this.ok(G,d)){p.s+=val(d);G.msg='+'+val(d)}},
   next(G){const p=G.ps[G.cur];
-    if(!G.darts.some(d=>this.ok(G,d))){p.s=Math.floor(p.s/2);p.halved++;party('Halbiert!',p.name+' hat noch '+p.s,true)}
+    if(!G.darts.some(d=>this.ok(G,d))){p.s=Math.floor(p.s/2);p.halved++;party('Halbiert!',blame(p)+' hat noch '+p.s,true)}
     if(G.round>=G.seq.length&&G.cur===G.ps.length-1)G.winners=best(G)},
   info(G){const t=this.tg(G);return ['Runde '+G.round+'/'+G.seq.length,'Ziel: '+(t==='D'?'beliebiges Double':t==='T'?'beliebiges Triple':t===25?'Bull':'die '+t)]},
   targets(G){const t=this.tg(G);return typeof t==='number'?[t]:null},
@@ -1110,7 +1110,7 @@ gn:{name:'Grand National',vars:'Varianten: Profi · Hürden',one:1,k:'PFERDERENN
     G.ps.forEach(p=>{p.i=0;p.done=false;p.fin=0;p.l=+G.o.lives})},
   dart(G,p,d){pathDart(G,p,d)},
   next(G){const p=G.ps[G.cur];
-    if(!p.done&&p.i===G.ts.i){p.l--;G.bad=true;party(p.l?'Gestürzt!':'Raus!',p.name+(p.l?' hat noch '+p.l+' Leben':' ist aus dem Rennen'),true)}
+    if(!p.done&&p.i===G.ts.i){p.l--;G.bad=true;party(p.l?'Gestürzt!':'Raus!',blame(p)+(p.l?' hat noch '+p.l+' Leben':' ist aus dem Rennen'),true)}
     if(!G.ps.some(q=>q.l>0&&!q.done)){const b=Math.max(...G.ps.map(q=>q.i));G.winners=G.ps.flatMap((q,i)=>q.i===b?[i]:[])}},
   info(G){const p=G.ps[G.cur];return ['Ziel: '+acLab(G.path[p.i]),G.o.course+(G.o.fence!=='Keine'?' · mit Hürden':'')]},
   targets:G=>{const t=G.path[G.ps[G.cur].i];return t?[t.n]:null}, alive:p=>p.l>0&&!p.done,
@@ -1150,7 +1150,7 @@ bob27:{name:"Bob's 27",train:1,padD:1,k:'DOUBLES',desc:'D1 bis D20 und Bull. Tre
   tg:G=>G.round>20?25:G.round,
   dart(G,p,d){const t=this.tg(G);if(d.m===2&&d.n===t){p.s+=2*t;G.msg='+'+2*t}},
   next(G){const p=G.ps[G.cur],t=this.tg(G);
-    if(!G.darts.some(d=>d.m===2&&d.n===t)){p.s-=2*t;if(p.s<=0){p.out=true;party('Vorbei!',p.name+' fällt auf '+p.s,true)}}
+    if(!G.darts.some(d=>d.m===2&&d.n===t)){p.s-=2*t;if(p.s<=0){p.out=true;party('Vorbei!',blame(p)+' fällt auf '+p.s,true)}}
     const rest=G.ps.slice(G.cur+1).some(q=>!q.out);
     if(G.ps.every(q=>q.out)||(G.round>=G.last&&!rest))G.winners=best(G)},
   info(G){const t=this.tg(G);return ['Ziel: '+(t===25?'Bull':'D'+t),'Runde '+G.round+'/'+G.last]},
@@ -1247,6 +1247,10 @@ function checkout(s,left){
 const clone=o=>JSON.parse(JSON.stringify(o));
 // Teams: jede «Seite» im Spiel ist ein Team mit Mitgliedern (mem), mi = wer gerade wirft
 const curMem=p=>p&&p.team?p.mem[p.mi%p.mem.length]:null;
+// Nach der Aufnahme (mi zeigt schon auf den Nächsten): wer hat gerade geworfen? Einzeln der Spieler selbst
+const threw=p=>p.team?p.mem[(p.mi+p.mem.length-1)%p.mem.length]:p;
+// Für «Halbiert!» usw.: Punkte und Leben gehören dem Team, schuld ist der Spieler
+const blame=p=>p.team?'Dank '+threw(p).name+': '+p.name:p.name;
 function startGame(type,o,ps,teams=null){
   const sides=teams?teams.map((t,i)=>({id:'team'+i,name:String(t.name||'Team '+(i+1)).slice(0,30),color:COLORS[(i+4)%COLORS.length],team:1,mi:0,mem:t.ps.map(p=>({id:p.id,name:p.name,color:p.color}))}))
     :ps.map(p=>({id:p.id,name:p.name,color:p.color}));
@@ -1555,12 +1559,12 @@ function party(big,small,diss,force){
     :Array.from({length:fx==='emoji'?22:fx==='e420'?34:28},()=>`<i style="--x:${(Math.random()*100).toFixed(0)}%;--d:${(Math.random()*.5).toFixed(2)}s;--r:${(Math.random()*720-360)|0}deg;background:${C()}">${fx==='emoji'?rnd(EMO):fx==='e420'?rnd(EMO420):''}</i>`);
   e.innerHTML='<b></b><span></span>'+parts.join('');
   e.querySelector('b').textContent=big;e.querySelector('span').textContent=small;
-  document.body.appendChild(e);cheerT=setTimeout(()=>e.remove(),diss?3700:2900);
+  document.body.appendChild(e);cheerT=setTimeout(()=>e.remove(),diss?4200:3400);
 }
 function cheer(){
   if(G.bad&&G.msg==='Bust!')sfxBust();
   if(G.bad&&G.type!=='killer')return;
-  const p=G.ps[G.cur],D=G.darts,done=G.over||D.length>=3,t=G.type,n=p.name;
+  const p=G.ps[G.cur],D=G.darts,done=G.over||D.length>=3,t=G.type,n=(curMem(p)||p).name; // Teams: gefeiert wird der Spieler
   let c=null;
   if(t==='x01'){const pts=G.ts.s-p.s;
     if(p.s===0)play('gameshot');
@@ -1572,7 +1576,7 @@ function cheer(){
     else if(G.hs===1&&D.length&&GAMES.golf.strokes(G,D[D.length-1])===1&&!D.slice(0,-1).some(x=>GAMES.golf.strokes(G,x)===1))c=['Hole in one!',n+' an Loch '+G.round];
   }else if(t==='clock'&&done){if((p.ok||0)-(G.ts.ok||0)===3)c=['3 von 3!',rnd([n+' ist on fire',n+' trifft alles','Makellos, '+n])];
   }else if(t==='shanghai'&&G.winners&&G.msg==='Shanghai!')c=['Shanghai!',n+' beendet es sofort'];
-  else if(t==='killer'){if(p.kill&&!G.ts.kill&&G.msg.endsWith('Killer!'))c=['Killer!',n+' geht auf die Jagd'];else if(G.msg.endsWith('raus!'))c=['Ausgeschaltet!',G.msg]}
+  else if(t==='killer'){if(p.kill&&!G.ts.kill&&G.msg.endsWith('Killer!'))c=['Killer!',n+' geht auf die Jagd'];else if(G.msg.endsWith('raus!'))c=['Ausgeschaltet!',p.team?n+' war es: '+G.msg:G.msg]}
   else if((t==='high'||t==='sc')&&done){const x=sum(D.map(val));call(x);if(x===180)c=['180!',rnd(['One hundred and eighty!','Maximum für '+n+'!','Das Board brennt!'])];else if(x>=100)c=[rnd(['Ton!','Tonne!','Hundert plus!'])+' '+x,rnd(['Stark, '+n,'Sauber, '+n,'Gut gezielt, '+n])]}
   if(!c&&done&&D.length===3&&D.every(d=>d.n===25&&d.m))c=['Bull-Hattrick!','Drei Bulls von '+n];
   // 420: wer bei irgendeinem Spiel auf genau 420 landet, wird extra gefeiert
@@ -1605,9 +1609,10 @@ function isBad(p){
 }
 function judge(){
   const p=G.ps[G.cur],b=isBad(p);if(b===null)return;
-  p.streak=b?(p.streak||0)+1:0;
-  if(p.streak<2||SET().diss==='aus')return;
-  party(p.streak+'× daneben',dissPick(Math.min(p.streak,4)).replace(/\{n\}/g,p.name),true);
+  const w=threw(p); // Teams: jeder hat seine eigene Serie
+  w.streak=b?(w.streak||0)+1:0;
+  if(w.streak<2||SET().diss==='aus')return;
+  party(w.streak+'× daneben',dissPick(Math.min(w.streak,4)).replace(/\{n\}/g,w.name),true);
 }
 
 function leader(){
