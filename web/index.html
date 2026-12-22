@@ -1881,7 +1881,8 @@ function render(){
     const g=GAMES[setup.type];
     app.innerHTML=`<div class="top"><button data-a="home">← Zurück</button><h2>${g.name}</h2></div>
     <div class="two"><div class="box"><div class="chips"><button data-a="tmode" data-v="" class="${setup.teams?'':'on'}">Einzeln</button><button data-a="tmode" data-v="1" class="${setup.teams?'on':''}">Teams</button></div>
-      ${setup.teams?`<h3>Teams (Spieler antippen = ins markierte Team)</h3>
+      ${setup.draw?drawView():setup.teams?`<button data-a="draw">🎲 Teams auslosen</button>${setup.drawn?'<button class="primary" data-a="dmix">🔀 Neu mischeln</button>':''}
+      <h3>Teams (Spieler antippen = ins markierte Team)</h3>
       ${setup.teams.map((t,ti)=>`<div class="team${ti===setup.ti?' act':''}"><div class="row"><button class="tsel" data-a="tact" data-v="${ti}" aria-label="Team auswählen">${ti===setup.ti?'●':'○'}</button><input type="text" data-tn="${ti}" maxlength="30" value="${esc(t.name)}">${setup.teams.length>1?`<button class="danger" data-a="tdel" data-v="${ti}" aria-label="Team entfernen">✕</button>`:''}</div><small class="muted">${t.sel.length?t.sel.map((id,k)=>(k+1)+'. '+esc(players.find(p=>p.id===id)?.name||'?')).join(' · '):'Noch niemand'}</small></div>`).join('')}
       <button data-a="tadd">+ Team</button>
       ${players.map(p=>{const ti=setup.teams.findIndex(t=>t.sel.includes(p.id));return `<button class="pick${ti>=0?' on':''}" data-a="pick" data-v="${esc(p.id)}">${av(p)}${esc(p.name)}<span class="n">${ti>=0?esc(setup.teams[ti].name):''}</span></button>`}).join('')}`
@@ -1893,8 +1894,8 @@ function render(){
     <div class="box"><h3>Optionen</h3>
       ${g.opts.map(([k,l,vs,,sh],oi)=>sh&&!sh(setup.o)?'':`<div class="opt"><label>${l}</label><div class="chips">${vs.map((v,vi)=>`<button class="${setup.o[k]===v?'on':''}" data-a="opt" data-v="${oi},${vi}">${v}</button>`).join('')}</div></div>`).join('')}
       <details class="rules"><summary><span class="ri">i</span><span class="rt">So wird gespielt<small>Regeln und Optionen erklärt · antippen</small></span><span class="rc">▾</span></summary><p>${g.rules}</p>${g.help?`<p><b>Die Optionen</b></p><ul>${g.help.map(h=>`<li>${esc(h)}</li>`).join('')}</ul>`:''}</details>
-      <button class="primary" data-a="start" style="min-height:64px;font-size:21px" ${(setup.teams?setup.teams.filter(t=>t.sel.some(id=>players.some(p=>p.id===id))).length:setup.sel.filter(id=>players.some(p=>p.id===id)).length)<(g.min||1)||(g.max&&(setup.teams?setup.teams.filter(t=>t.sel.some(id=>players.some(p=>p.id===id))).length:setup.sel.filter(id=>players.some(p=>p.id===id)).length)>g.max)?'disabled':''}>Spiel starten</button>
-      ${g.max===2?`<span class="muted">Genau 2 ${setup.teams?'Teams':'Spieler'}.</span>`:g.min?`<span class="muted">Mindestens 2 ${setup.teams?'Teams':'Spieler'}.</span>`:''}
+      <button class="primary" data-a="start" style="min-height:64px;font-size:21px" ${setup.draw||(setup.teams?setup.teams.filter(t=>t.sel.some(id=>players.some(p=>p.id===id))).length:setup.sel.filter(id=>players.some(p=>p.id===id)).length)<(g.min||1)||(g.max&&(setup.teams?setup.teams.filter(t=>t.sel.some(id=>players.some(p=>p.id===id))).length:setup.sel.filter(id=>players.some(p=>p.id===id)).length)>g.max)?'disabled':''}>Spiel starten</button>
+      ${setup.draw?'<span class="muted">Zuerst die Teams auslosen.</span>':g.max===2?`<span class="muted">Genau 2 ${setup.teams?'Teams':'Spieler'}.</span>`:g.min?`<span class="muted">Mindestens 2 ${setup.teams?'Teams':'Spieler'}.</span>`:''}
     </div></div>`;
   }else{
     const g=GAMES[G.type],p=G.ps[G.cur],[a,b0]=g.info(G),b=curMem(p)?'Am Wurf: '+esc(curMem(p).name)+' · '+b0:b0;
@@ -2006,9 +2007,18 @@ document.addEventListener('click',e=>{
     case'del':{if(!isAdm())break;const p=players.find(x=>x.id===v);if(p)askCode(p.name+' wirklich löschen? Seine Spiele bleiben, aber ohne Namen.',()=>delPlayer(v));break}
     case'setup':{const g=GAMES[v],saved=LS.get('oche.opts.'+v,{}),o={};g.opts.forEach(([k,,vs,d])=>o[k]=vs.includes(saved[k])?saved[k]:d);
       setup={type:v,o,sel:LS.get('oche.sel',[]).filter(id=>players.some(p=>p.id===id)),rand:false};view='setup';render();break}
-    case'pick':grabSetup();if(setup.teams){const T=setup.teams,mine=T[setup.ti].sel.includes(v);T.forEach(t=>t.sel=t.sel.filter(x=>x!==v));if(!mine)T[setup.ti].sel.push(v)}
+    case'pick':grabSetup();if(setup.draw){const S=setup.draw.sel,i=S.indexOf(v);i<0?S.push(v):S.splice(i,1)}
+      else if(setup.teams){const T=setup.teams,mine=T[setup.ti].sel.includes(v);T.forEach(t=>t.sel=t.sel.filter(x=>x!==v));if(!mine)T[setup.ti].sel.push(v)}
       else{const i=setup.sel.indexOf(v);i<0?setup.sel.push(v):setup.sel.splice(i,1)}render();break;
-    case'tmode':grabSetup();if(v){const T=LS.get('oche.teams',null)||[{sel:[]},{sel:[]}];T.forEach((t,i)=>{if(!t.name||/^Team \d+$/.test(t.name)){t.name='';t.name=teamName(T)}});setup.teams=T}else setup.teams=null;setup.ti=0;render();break;
+    case'tmode':grabSetup();if(v){const T=LS.get('oche.teams',null)||[{sel:[]},{sel:[]}];T.forEach((t,i)=>{if(!t.name||/^Team \d+$/.test(t.name)){t.name='';t.name=teamName(T)}});setup.teams=T}else setup.teams=null;setup.ti=0;setup.draw=null;setup.drawn=false;render();break;
+    case'draw':{grabSetup();const has=id=>players.some(p=>p.id===id),cur=setup.teams.flatMap(t=>t.sel).filter(has);
+      setup.draw={n:Math.max(2,Math.min(drawMax(),setup.teams.length)),sel:cur.length?cur:setup.sel.filter(has)};render();break}
+    case'dn':grabSetup();setup.draw.n=+v;render();break;
+    case'dall':grabSetup();setup.draw.sel=setup.draw.sel.length<players.length?players.map(p=>p.id):[];render();break;
+    case'dcancel':grabSetup();setup.draw=null;render();break;
+    case'dgo':{grabSetup();const {n,sel}=setup.draw,T=setup.teams.slice(0,n);while(T.length<n)T.push({name:teamName(T),sel:[]});
+      setup.teams=T;dealTeams(T,sel);setup.ti=0;setup.draw=null;setup.drawn=true;render();scrollTo(0,0);break}
+    case'dmix':grabSetup();dealTeams(setup.teams,setup.teams.flatMap(t=>t.sel));render();break;
     case'tact':grabSetup();setup.ti=+v;render();break;
     case'tadd':grabSetup();setup.teams.push({name:teamName(setup.teams),sel:[]});setup.ti=setup.teams.length-1;render();break;
     case'tdel':grabSetup();setup.teams.splice(+v,1);setup.ti=Math.min(setup.ti,setup.teams.length-1);render();break;
@@ -2051,6 +2061,23 @@ document.addEventListener('click',e=>{
 // Lustige Standard-Teamnamen (Dart, Bier, Gras)
 const TEAMNAMES=['Bull-Shit','Hopfentorpedos','Triple Trouble','Die Bierdeckel','Feldschlössli-Flieger','Double Trouble','Bust & Busted','Die Pfeilgifte','Shot Shot Shot','Hopfen & Malz','Die Grasdackel','Joint Venture','High Finish','Die Kifferflitzer','Treble Bubble','Promille-Profis','Rauchzeichen','Die Stängeli','Chriesi-Schnaps-Crew','Oche-Kater','Die Bierbarone','180 Promille','Kein Plan, nur Pfeil','Die Krautrocker','Schnapsidee','Grüne Welle','Die Dartmänner','Pfeil & Bogen voll','Wasted Darts','Lauwarme Stange','Checkout Chillers','Pfeilspitzen','Bierathlon','Tripel-Bock','Madhouse Mafia','Bed & Breakfast','Robin Hoodies','Die Spätzünder','Hanf im Glück','Die Grashüpfer','Rauchpause','Die Schnapsdrosseln','Kafi Schnaps','Bullseye Brauerei','Die Abstauber','Feierabend-Pfeile','Nine-Dart-Nüchtern','Die Bogeys','Die Blüemli-Gärtner','Doppelkorn-Doubles','Tipsy Twenty'];
 function teamName(T){const used=new Set((T||[]).map(t=>t.name));const free=TEAMNAMES.filter(n=>!used.has(n));return free.length?free[Math.random()*free.length|0]:'Team '+((T||[]).length+1)}
+// Teams auslosen: Spieler zufällig und möglichst gleichmässig verteilen. Neu mischeln ergibt wenn möglich andere Teams
+const drawMax=()=>GAMES[setup.type].max||6;
+function dealTeams(T,ids){
+  ids=ids.filter(id=>players.some(p=>p.id===id));
+  const key=L=>L.map(x=>[...x].sort().join()).sort().join('|'),old=key(T.map(t=>t.sel));let L;
+  for(let k=0;k<30;k++){const ord=shuffle(T.map((_,i)=>i));L=T.map(()=>[]);shuffle(ids).forEach((id,i)=>L[ord[i%T.length]].push(id));if(key(L)!==old)break}
+  T.forEach((t,i)=>t.sel=L[i])}
+function drawView(){
+  const D=setup.draw,c=D.sel.filter(id=>players.some(p=>p.id===id)).length,lo=Math.floor(c/D.n),x=c%D.n,ns=[];for(let i=2;i<=drawMax();i++)ns.push(i);
+  const tz=(k,m)=>`${k} ${k===1?'Team':'Teams'} zu ${m}`,info=c<D.n?`Mindestens ${D.n} Spieler auswählen.`:`${c} Spieler: ${x?tz(x,lo+1)+' und ':''}${tz(D.n-x,lo)}.`;
+  return `<h3>Wie viele Teams?</h3><div class="chips">${ns.map(i=>`<button class="${i===D.n?'on':''}" data-a="dn" data-v="${i}">${i}</button>`).join('')}</div>
+      <h3>Wer spielt mit?</h3>
+      ${players.map(p=>{const on=D.sel.includes(p.id);return `<button class="pick${on?' on':''}" data-a="pick" data-v="${esc(p.id)}">${av(p)}${esc(p.name)}<span class="n">${on?'✓':''}</span></button>`}).join('')}
+      <button data-a="dall">${D.sel.length<players.length?'Alle auswählen':'Alle abwählen'}</button>
+      <span class="muted">${info}</span>
+      <button class="primary" data-a="dgo" style="min-height:64px;font-size:21px" ${c<D.n?'disabled':''}>🎲 Auslosen</button>
+      <button data-a="dcancel">Abbrechen</button>`}
 function grabSetup(){const g=id=>document.getElementById(id);if(!setup)return;
   if(g('rand'))setup.rand=g('rand').checked;
   document.querySelectorAll('[data-tn]').forEach(i=>{const t=setup.teams?.[+i.dataset.tn];if(t)t.name=i.value})}
