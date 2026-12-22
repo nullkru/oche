@@ -1296,8 +1296,8 @@ function mprTg(G){if(NOMPR.includes(G.type)||G.pick!=null)return null;if(G.type=
 function throwDart(d){
   if(G.pick!=null){if(d.n>=1&&d.n<=20||d.n===25)pickNum(d.n);return}
   if(G.over||G.winners||G.darts.length>=3)return;
-  hist.push(clone(G));G.msg='';G.bad=false;d={...d,ms:gms()};G.darts.push(d);
-  {const p=G.ps[G.cur],i0=p.i,a0=p.a,s0=p.s||0,pts0=p.pts||0,tg0=mprTg(G);GAMES[G.type].dart(G,p,d);
+  hist.push(clone(G));G.msg='';G.bad=false;d={...d,ms:gms()};const tg0=mprTg(G);G.darts.push(d); // Ziel vor dem Eintragen lesen: bei JDC hängt es von der Dart-Nummer ab
+  {const p=G.ps[G.cur],i0=p.i,a0=p.a,s0=p.s||0,pts0=p.pts||0;GAMES[G.type].dart(G,p,d);
    const mb=curMem(p);if(mb){mb.nd=(mb.nd||0)+1;mb.sc=(mb.sc||0)+(G.type==='x01'?(p.pts||0)-pts0:val(d))}
    if(G.type!=='x01'){p.nd=(p.nd||0)+1;p.tp=(p.tp||0)+val(d);
      const ok=G.type==='cricket'?(d.n in p.k?d.m:0):G.type==='clock'||G.type==='across'||G.type==='dragon'||G.type==='gn'?+(p.i>i0):G.type==='killer'?+(d.m===2):G.type==='zehn'?+(d.n===G.num&&d.m>0):G.type==='halve'?+GAMES.halve.ok(G,d):0;
@@ -1629,8 +1629,8 @@ function isBad(p){
     case'shanghai':return p.s===(G.ts.s||0);
     case'high':case'sc':return p.s-(G.ts.s||0)<30;
   }
-  // «Oft»: auch alle anderen Spiele, Aufnahme ohne Mark aufs Ziel = daneben
-  if(SET().diss==='oft'&&!NOMPR.includes(t))return (p.mk||0)-(G.ts.mk||0)===0;
+  // «Oft»: auch alle anderen Spiele, Aufnahme ohne Mark aufs Ziel und ohne Punkte/Tor = daneben
+  if(SET().diss==='oft'&&!NOMPR.includes(t))return (p.mk||0)-(G.ts.mk||0)===0&&(p.s||0)<=(G.ts.s||0);
   return null;
 }
 function judge(){
