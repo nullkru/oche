@@ -1,4 +1,5 @@
 [
+{"d": "2026-12-23", "t": "Mad House nur als Text", "x": ["«Mad House» wird nicht mehr angesagt. Es erscheint als Text, gleich wie die Anzeige bei Aufnahmen über 100.", "Die Anzeige kommt immer, auch wenn die Sprüche auf «Aus» stehen."]},
 {"d": "2026-12-22", "t": "Willkommen im Mad House", "x": ["Bleibt dir nach der Aufnahme genau 2 Rest, brauchst du die Double 1: Du bist im «Mad House». Das wird jetzt gross eingeblendet, mit einem passenden Spruch.", "Ist der Ton eingeschaltet, wird «Mad House» auch angesagt.", "Gilt bei X01 (ausser mit Check-out «Straight»), Checkout 121 und Random Checkout. Stehen die Sprüche auf «Aus», gibt es keine Einblendung."]},
 {"d": "2026-12-22", "t": "X01: Summe der Aufnahme", "x": ["Unter den drei Darts steht bei X01 jetzt klein die Summe der laufenden Aufnahme, zum Beispiel «Σ 85»."]},
 {"d": "2026-12-22", "t": "X01: kein Spruch beim ersten Mal", "x": ["Bei X01 kommt nach einer einzelnen schwachen Aufnahme kein Spruch mehr, auch nicht mit «Oft». Erst ab der zweiten schwachen Aufnahme hintereinander.", "Bei Spielen mit Punkten heisst es dann «2× schwach» statt «2× daneben», denn getroffen hast du ja."]},

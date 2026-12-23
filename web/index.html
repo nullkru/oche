@@ -1532,7 +1532,7 @@ function say(txt){if(SET().snd!=='ein'||!window.speechSynthesis)return;try{speec
 // Angesagt werden nur genau 100, 120, 140 und 180 (Mirko)
 // Ansagen als Audiodateien (web/audio, mit freier Sprachsynthese erzeugt), klingen auf allen Geräten gleich und sind offline im Cache.
 // Fehlt eine Datei oder klappt das Abspielen nicht, spricht die Gerätestimme.
-const SNDTXT={gameon:'Game on!',gameshot:'Game shot!',madhouse:'Mad house!','100':'100','120':'120','140':'140','180':'One hundred and eighty!'},SND={};let sndLoad=false;
+const SNDTXT={gameon:'Game on!',gameshot:'Game shot!','100':'100','120':'120','140':'140','180':'One hundred and eighty!'},SND={};let sndLoad=false;
 function loadSnd(){if(sndLoad||SET().snd!=='ein')return;sndLoad=true;const a=audio();
   Object.keys(SNDTXT).forEach(k=>fetch('/audio/'+k+'.mp3').then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>{if(a)a.decodeAudioData(b,buf=>{SND[k]=buf},()=>{})}).catch(()=>{}))}
 function play(k){if(SET().snd!=='ein')return;loadSnd();const a=audio();
@@ -1610,11 +1610,8 @@ function cheer(){
   if(G.bad&&G.type!=='killer')return;
   const p=G.ps[G.cur],D=G.darts,done=G.over||D.length>=3,t=G.type,n=(curMem(p)||p).name; // Teams: gefeiert wird der Spieler
   let c=null;
-  // Mad House: Rest 2, nur noch Double 1 möglich (Mirko 22.12.). Einblendung wie ein Spruch, 180 hat Vorrang
-  if(done&&p.s===2&&G.ts.s>2&&G.ts.s-p.s!==180&&(t==='x01'?G.o.out!=='Straight':t==='c121'?p.used<9:t==='rco'&&p.used<+G.o.dpz)){
-    play('madhouse');cheered=true;
-    if(SET().diss!=='aus')party('Mad House!',dissPick('mad').replace(/\{n\}/g,n),true);
-    return}
+  // Mad House: Rest 2, nur noch Double 1 möglich (Mirko 22.12.). Nur Text, gleiche Anzeige wie bei 100+ (Mirko 23.12.), 180 hat Vorrang
+  const mad=done&&p.s===2&&G.ts.s>2&&G.ts.s-p.s!==180&&(t==='x01'?G.o.out!=='Straight':t==='c121'?p.used<9:t==='rco'&&p.used<+G.o.dpz);
   if(t==='x01'){const pts=G.ts.s-p.s;
     if(p.s===0)play('gameshot');
     if(p.s===0)c=G.ts.s>=100?[rnd(['High Finish!','Big Fish!','Checkout!']),rnd([G.ts.s+' ausgemacht von '+n,n+' räumt '+G.ts.s+' ab','Eiskalt: '+n+' checkt '+G.ts.s])]:[rnd(['Game Shot!','Check!','Ausgemacht!']),rnd([n+' macht '+G.ts.s+' aus','Sauber zugemacht, '+n,n+' bringt es nach Hause'])];
@@ -1632,6 +1629,7 @@ function cheer(){
   // 420: wer bei irgendeinem Spiel auf genau 420 landet, wird extra gefeiert
   {const g=GAMES[t],prev=hist[hist.length-1]?.ps?.[G.cur],now=g.big?g.big(p,G):p.s,was=prev&&g.big?g.big(prev,G):null;
    if(String(now)==='420'&&String(was)!=='420')return cheered=true,party('420!',rnd(['Blaze it, '+n+'!',n+' landet auf 420','Die heilige Zahl!','Oche 420 grüsst, '+n+'!','Zeit für eine Pause, '+n+' 🌿']),false,'e420')}
+  if(mad)c=['Mad House!',dissPick('mad').replace(/\{n\}/g,n)];
   if(c){cheered=true;party(c[0],c[1])}
 }
 
