@@ -71,6 +71,7 @@ export class TvRoom extends DurableObject {
       await S.setAlarm(Date.now() + IDLE);
       this.send({ st: b.st });
     }
+    if (Number.isInteger(b.sc)) this.send({ sc: b.sc });
     if (b.ev && typeof b.ev === 'object') this.send({ ev: b.ev });
     return { known: true, n: this.alive() };
   }

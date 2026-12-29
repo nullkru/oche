@@ -16,7 +16,7 @@ b,h1,h2,.d{font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:
 .scr{position:absolute;top:0;left:0;right:0;bottom:0;padding:3vh 3vw;display:none;flex-direction:column}
 .scr.on{display:flex}
 #pair,#idle{align-items:center;justify-content:center;text-align:center;font-size:3.6vh}
-#pair h1,#idle h1{font-size:12vh;line-height:1;margin:0 0 3vh;letter-spacing:.03em}
+#pair .logo{height:15vh;margin-bottom:4vh}#idle .logo{height:42vh;max-width:80vw}
 #code{font-size:24vh;line-height:1.1;letter-spacing:.08em;color:var(--gold)}
 .m{color:var(--mute)}
 #head{display:flex;align-items:baseline;font-size:4.4vh;margin-bottom:1.6vh;white-space:nowrap}
@@ -67,6 +67,21 @@ table{border-collapse:collapse;margin:0 auto}td,th{padding:.12em .55em;border-bo
 .wc{flex:1 1 22%;min-width:22%;margin:.2em;padding:.35em .5em;background:var(--panel2);border:2px solid var(--c);border-radius:.6em;line-height:1.25}
 .wc .av{margin:0 auto;font-size:1.1em}.wc b{font-family:inherit;font-weight:600}.wc small{display:block;color:var(--gold)}
 #wtab table{width:100%}#wtab .av2{display:inline-block;margin:0 .5em;color:var(--mute);font-size:.8em}#wtab .av2 b{margin-left:.5em;color:var(--fg)}#wtab .av2.h b{color:var(--gold)}
+/* Statistiken: gleicher Inhalt wie auf dem Tablet, grösser */
+#stat{padding:0}#sb{flex:1;min-height:0;overflow:hidden;padding:3vh 3vw;position:relative;scroll-behavior:smooth}
+#sb .top{display:flex;align-items:center;margin-bottom:.6em}#sb h2{font-size:2em;line-height:1;margin:0}#sb h3{font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-size:1.25em;margin:0 0 .4em;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}#sb h4{margin:.5em 0 .2em;color:var(--gold)}
+#sb .box{background:var(--panel);border-radius:.7em;padding:.7em .9em;margin-bottom:.7em}
+#sb table{width:100%}#sb .bygame td:first-child{color:var(--fg);font-weight:600}
+#sb .muted{color:var(--mute)}#sb .av{width:1.7em;height:1.7em}
+#sb .srow{display:flex;align-items:center;background:var(--panel);border-radius:.5em;padding:.45em .7em;margin-bottom:.35em}#sb .srow b{font-family:inherit;font-weight:600;flex:1}#sb .nums{color:var(--gold)}
+#sb .bests{display:flex;flex-wrap:wrap;margin:-.2em}#sb .bests>div{flex:1 1 20%;margin:.2em;padding:.4em .6em;background:var(--panel2);border-radius:.5em}#sb .bests b{display:block;font-size:1.6em;line-height:1.1;color:var(--gold)}#sb .bests small{color:var(--mute)}
+#sb .nerd{margin:.4em 0;padding:.4em .6em;background:var(--panel2);border-radius:.5em}#sb .box.nerd{background:var(--panel)}
+#sb .pl{padding:.25em 0;border-bottom:1px solid var(--line)}
+#sb .spark{width:4.2em;height:1em;vertical-align:middle;margin-left:.3em}#sb .trendbtn{display:inline-block}
+#sb .up{color:var(--accent);font-weight:700}#sb .down{color:var(--red);font-weight:700}#sb .cbest{color:var(--accent);font-weight:700}
+#sb .cph{display:inline-flex;align-items:center}#sb .cph .av{width:1.4em;height:1.4em}#sb .cg td{color:var(--gold);padding-top:.6em}
+#sb .duel{display:flex;align-items:center;font-size:1.1em;padding:.2em 0}#sb .duel>b,#sb .duel>span.muted{margin:0 .4em;font-size:1.3em}#sb .duel small{font-size:.8em;margin-left:auto}
+#sb .trendsvg{display:block;width:100%;max-height:62vh}#sb .legend span{margin-right:1.2em}#sb .legend i{display:inline-block;width:.8em;height:.25em;margin-right:.3em;vertical-align:middle}
 #ev{position:absolute;top:0;left:0;right:0;bottom:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.72);text-align:center;color:#fff}
 #ev.on{display:flex;animation:pop .35s ease-out}
 #ev b{font-size:26vh;line-height:1;color:#f2b840}#ev span{font-size:6vh;margin-top:2vh;padding:0 4vw}#ev.diss b{color:#ff6b61;font-size:18vh}
@@ -75,8 +90,9 @@ table{border-collapse:collapse;margin:0 auto}td,th{padding:.12em .55em;border-bo
 </style>
 </head>
 <body>
-<div class="scr on" id="pair"><h1>OCHE</h1><div>Auf dem Tablet: Zahnrad ⚙ antippen, bei «TV-Anzeige» diesen Code eintippen</div><b id="code">······</b><div class="m">Danach erscheint hier das Spiel.</div></div>
-<div class="scr" id="idle"><h1>OCHE</h1><div>Verbunden. Starte auf dem Tablet ein Spiel.</div></div>
+<div class="scr on" id="pair"><svg class="logo" viewBox="-2 -2 330 128"><circle cx="50" cy="50" r="42.5" fill="none" stroke="currentColor" stroke-width="15"/><circle cx="50" cy="50" r="6.5" fill="#e0463e"/><rect x="0" y="112" width="100" height="11" rx="5.5" fill="currentColor"/><text x="108" y="100" font-size="140" font-weight="700" font-family="Barlow Condensed,Arial Narrow,sans-serif" fill="currentColor">CHE<tspan fill="#e0463e">.</tspan></text></svg><div>Auf dem Tablet: Zahnrad ⚙ antippen, bei «TV-Anzeige» diesen Code eintippen</div><b id="code">······</b><div class="m">Danach erscheint hier das Spiel.</div></div>
+<div class="scr" id="idle"><svg class="logo" viewBox="-2 -2 330 128"><circle cx="50" cy="50" r="42.5" fill="none" stroke="currentColor" stroke-width="15"/><circle cx="50" cy="50" r="6.5" fill="#e0463e"/><rect x="0" y="112" width="100" height="11" rx="5.5" fill="currentColor"/><text x="108" y="100" font-size="140" font-weight="700" font-family="Barlow Condensed,Arial Narrow,sans-serif" fill="currentColor">CHE<tspan fill="#e0463e">.</tspan></text></svg></div>
+<div class="scr" id="stat"><div id="sb"></div></div>
 <div class="scr" id="game">
   <div id="head"><h2 id="gn"></h2><span id="tag"></span><b id="a"></b><span id="b"></span></div>
   <div id="ps"></div><div id="ex"></div>
@@ -93,7 +109,7 @@ function $(id){return document.getElementById(id)}
 // Alles kommt als Text und wird nur mit textContent eingesetzt, nie als HTML
 function el(tag,cls,txt,par){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;if(par)par.appendChild(e);return e}
 function clear(e){while(e.firstChild)e.removeChild(e.firstChild);return e}
-function show(id){['pair','idle','game','win'].forEach(function(x){$(x).className='scr'+(x===id?' on':'')})}
+function show(id){['pair','idle','game','win','stat'].forEach(function(x){$(x).className='scr'+(x===id?' on':'')})}
 var mem={};
 function get(k){try{return localStorage.getItem(k)}catch(e){return mem[k]||null}}
 function put(k,v){mem[k]=v;try{localStorage.setItem(k,v)}catch(e){}}
@@ -113,6 +129,7 @@ function connect(){
     if(d.ph)for(var k in d.ph)if(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(d.ph[k]))photos[k]=d.ph[k];
     if(d.st){if(ver&&d.st.b!==ver)return location.reload();ver=d.st.b;cur=d.st;draw()}else if(d.ph&&cur)draw();
     if(d.off){cur=null;pairView()}
+    if(typeof d.sc==='number')follow(d.sc);
     if(d.ev)cheer(d.ev)};
   s.onclose=function(e){if(ws!==s)return;ws=null;
     if((e.code===4409||e.code===4000)&&!casted){fresh();cur=null;pairView();bad=true}
@@ -134,6 +151,7 @@ function draw(){
   var s=cur,k;
   for(k in s.th||{})if(/^[a-z0-9]+$/.test(k)&&/^#[0-9a-f]{3,8}$/i.test(s.th[k]))document.documentElement.style.setProperty('--'+k,s.th[k]);
   if(s.idle)return show('idle');
+  if(s.stat)return drawStat(s.stat);
   if(s.win)return drawWin(s.win);
   $('gn').textContent=s.game;$('tag').textContent=s.tag;$('a').textContent=s.a;$('b').textContent=(s.who?s.who+' · ':'')+s.b;
   var slots=document.querySelectorAll('.slot');
@@ -165,6 +183,28 @@ function draw(){
   });
   all.forEach(function(r){r.style.fontSize=min+'px'}); // alle gleich gross
 }
+// Statistik: Baum vom Tablet neu aufbauen. Nur bekannte Tags und Zeichen-Werte, Text immer als Text
+var HT=['div','span','b','small','p','h2','h3','h4','table','tbody','tr','td','th','br','i'],SV=['svg','g','line','text','polyline','circle'],anch=[],colr=/^(#[0-9a-f]{3,8}|rgba?\([\d., ]+\))$/i;
+function build(o,par){
+  if(typeof o==='string'){par.appendChild(document.createTextNode(o));return}
+  if(!o||typeof o!=='object')return;
+  var e,k;
+  if(o.t==='img'){if(!photos[o.ph])return;e=el('img','av',null,par);e.src=photos[o.ph];return}
+  if(SV.indexOf(o.t)>=0)e=document.createElementNS('http://www.w3.org/2000/svg',o.t);else e=document.createElement(HT.indexOf(o.t)>=0?o.t:'div');
+  if(o.c)e.setAttribute('class',String(o.c));
+  for(k in o.a||{})if(/^(viewBox|[xy][12]?|c[xy]|r|points|fill|stroke|stroke-width|stroke-dasharray|opacity|text-anchor|font-size|colspan)$/.test(k)&&/^[\w#.,%() -]*$/.test(o.a[k])&&!/url/i.test(o.a[k]))e.setAttribute(k,o.a[k]);
+  if(o.b&&colr.test(o.b))e.style.background=o.b;
+  par.appendChild(e);if(o.n)anch.push(e);
+  (o.k||[]).forEach(function(c){build(c,e)})}
+function drawStat(o){var b=clear($('sb')),keep=b.getAttribute('data-h')===(o.k&&JSON.stringify(o.k[0])||'')?b.scrollTop:0;
+  b.setAttribute('data-h',o.k&&JSON.stringify(o.k[0])||'');anch=[];build(o,b);show('stat');
+  // So gross wie möglich ohne Scrollen, aber nie kleiner als gut lesbar. Dann scrollt der TV mit dem Tablet mit
+  var H=innerHeight,f=H*.05,lo=H*.03;b.style.fontSize=f+'px';
+  while(f>lo&&b.scrollHeight>b.clientHeight+1){f*=.95;b.style.fontSize=f+'px'}
+  for(var g=0;g<12&&b.scrollWidth>b.clientWidth+1;g++){f*=.94;b.style.fontSize=f+'px'}
+  b.scrollTop=keep}
+function follow(i){var b=$('sb');if(!cur||!cur.stat)return;
+  b.scrollTop=i<0?0:i>=1e6?b.scrollHeight:anch[i]?b.scrollTop+anch[i].getBoundingClientRect().top-innerHeight*.03:b.scrollTop}
 function drawWin(w){var W=$('win'),L=$('wl'),R=$('wr'),x;
   $('wt').textContent=w.t;$('wn').textContent=w.n;x=clear($('wd'));if(w.dur){x.textContent='⏱ Spieldauer: ';el('b','',w.dur,x)}
   var p=clear($('pics'));p.className=w.pics.length>1?'many':'';w.pics.forEach(function(q){pic(q,p)});

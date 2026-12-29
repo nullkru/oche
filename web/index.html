@@ -1890,9 +1890,36 @@ let tv=LS.get('oche.tv',null),tvLive=false,tvMsg='',tvT=0,tvBusy=false,tvAgain=f
 const plain=h=>{const t=document.createElement('template');t.innerHTML=String(h??'');return t.content.textContent.trim()};
 const phKey=p=>{const f=p.photo!==undefined?p.photo:players.find(x=>x.id===p.id)?.photo;if(!okPhoto(f))return null;
   let h=0;for(let i=0;i<f.length;i+=7)h=(h*31+f.charCodeAt(i))|0;return [String(p.id).slice(0,40)+'.'+f.length+'.'+(h>>>0),f]};
+// Statistik-Ansichten: der sichtbare Inhalt als Baum {t:Tag,c:Klassen,a:SVG-Werte,k:Kinder}, ohne Knöpfe und Hilfetexte.
+// n=1 markiert Zeilen und Kästen (tvAnch), an denen sich der TV beim Mitscrollen orientiert
+const TVSKIP='.chips,.box>small.muted,.wrap>p.muted,.nerd>p.muted,.step,input,title,button:not(.srow):not(.trendbtn),.srow>.n,.trendbtn>span',TVANCH='.box,tr,.srow,.pl,.duel,.nerd,.ngrp,.bests>div',
+  TVATTR=['viewBox','x1','x2','y1','y2','x','y','cx','cy','r','points','fill','stroke','stroke-width','stroke-dasharray','opacity','text-anchor','font-size','colspan'];
+let tvAnch=[];
+function tvTree(e,ph){
+  if(e.nodeType===3)return e.data.trim()?e.data.replace(/\s+/g,' '):e.data===' '?' ':null;
+  if(e.nodeType!==1||e.matches(TVSKIP))return null;
+  if(e.matches('img.av')){const h=[...e.src].reduce((a,c,i)=>i%7?a:(a*31+c.charCodeAt(0))|0,0),k='s.'+e.src.length+'.'+(h>>>0);if(okPhoto(e.src))ph[k]=e.src;return {t:'img',ph:k}}
+  const o={t:e.tagName.toLowerCase(),c:(e.getAttribute('class')||''),k:[]},a={};
+  if(o.t==='button'||o.t==='details'||o.t==='summary')o.t='div';
+  if(o.c.split(' ').includes('av'))o.b=e.style.background;
+  if(e.style.background&&e.parentNode.closest('.legend'))o.b=getComputedStyle(e).backgroundColor;
+  TVATTR.forEach(x=>{const v=e.getAttribute(x);if(v!=null)a[x]=v});if(Object.keys(a).length)o.a=a;
+  if(e.matches(TVANCH)){o.n=1;tvAnch.push(e)}
+  const shut=e.tagName==='DETAILS'&&!e.open;
+  for(const x of e.childNodes){if(shut&&x.nodeName!=='SUMMARY')continue;const y=tvTree(x,ph);if(y)o.k.push(y)}
+  return o}
+// Der TV scrollt mit dem Tablet mit: oberste sichtbare Zeile, -1 = Anfang, 1e6 = Ende
+let tvScT=0,tvScL=null;
+addEventListener('scroll',()=>{if(tvLive&&!tvScT&&['stats','player','cmp'].includes(view))tvScT=setTimeout(()=>{tvScT=0;tvScroll()},250)},{passive:true});
+function tvScroll(){if(!tv||!tvLive||!tvAnch.length)return;const d=document.documentElement,y=scrollY;
+  const i=y<8?-1:y+innerHeight>=d.scrollHeight-8?1e6:tvAnch.findIndex(e=>e.isConnected&&!e.matches('.box,.nerd,.ngrp')&&e.getBoundingClientRect().bottom>30);
+  if(i===tvScL)return;tvScL=i;api('tv/'+tv.code,'POST',{sc:i}).catch(()=>{})}
+document.addEventListener('toggle',()=>tvSoon(),true);
 function tvModel(){
   const cs=getComputedStyle(document.documentElement),th={},ph={};
   ['bg','panel','panel2','line','fg','mute','accent','red','gold','ink'].forEach(k=>th[k]=cs.getPropertyValue('--'+k).trim());
+  if(['stats','player','cmp'].includes(view)&&!editing){const trend=confirmQ?.trend!=null&&modal.querySelector('.trendbox');
+    tvAnch=[];return {st:{v:1,b:BUILD,th,stat:tvTree(trend||app,ph)},ph}}
   if(view!=='game'||!G)return {st:{v:1,b:BUILD,th,idle:1},ph};
   const pic=p=>{const k=phKey(p);if(k)ph[k[0]]=k[1];return {n:p.name,c:col(p.color),ph:k?k[0]:''}};
   const g=GAMES[G.type],[a,b]=g.info(G),L=leader(),cur=curMem(G.ps[G.cur]),T=document.createElement('template');
@@ -1929,7 +1956,7 @@ async function tvPush(){
     const nw=Object.keys(ph).filter(k=>!tvSent[k]);if(nw.length)b.ph=Object.fromEntries(nw.map(k=>[k,ph[k]]));
     if(tvEv){b.ev=tvEv;tvEv=null}
     const r=await api('tv/'+code,'POST',b);
-    if(tv?.code===code){tvLast=j;nw.forEach(k=>tvSent[k]=1);tvFail=0;
+    if(tv?.code===code){if(b.st)tvScL=null;tvLast=j;nw.forEach(k=>tvSent[k]=1);tvFail=0;
       if(r.n)tvSet(true,'● Verbunden. Der TV zeigt die Resultate.');
       else{tvSet(false,'Warte auf den TV …')}}
   }catch(e){if(tv?.code===code){
@@ -2234,6 +2261,7 @@ function playerInfo(i){
    <div class="row" style="justify-content:flex-end"><button class="primary" data-a="no">Schliessen</button></div></div></div>`;
 }
 function renderModal(){
+  tvSoon();
   if(confirmQ?.re&&G){const g=GAMES[G.type],O=confirmQ.re.o;
     modal.innerHTML=`<div class="modal"><div class="box"><h3>Revanche: ${esc(g.name)}</h3>${g.reOpts.map(k=>{const op=g.opts.find(x=>x[0]===k);return `<div class="opt"><label>${op[1]}</label><div class="chips">${op[2].map((v,i)=>`<button class="${O[k]===v?'on':''}" data-a="reopt" data-v="${k}|${i}">${v}</button>`).join('')}</div></div>`}).join('')}
     <div class="row" style="justify-content:flex-end"><button data-a="recancel">Zurück</button><button class="primary" data-a="rematch">Revanche starten</button></div></div></div>`;return}
