@@ -152,6 +152,11 @@ th.now,td.now{background:var(--panel2)}
 button{transition:filter .3s ease-out,transform .12s ease-out}
 button:active:not(:disabled){transform:scale(.96);filter:brightness(var(--tap,1.2));transition:none}
 :root[data-theme=weiss],:root[data-theme=party]{--tap:.9}
+/* Nur ältere, langsame Geräte (siehe OLD im Script) */
+:root[data-old] button,:root[data-old] .prow{transition:none}
+:root[data-old] button:active:not(:disabled),:root[data-old] #board [data-d]:active{filter:none;opacity:.7}
+:root[data-old] .playing{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+@supports (height:1dvh){:root[data-old] .playing .boardbox,:root[data-old] .playing .act-row,:root[data-old] .playing .boardbox button,:root[data-old] .playing .act-row button,:root[data-old] .playing #board{touch-action:none}}
 .slot .dicon{width:1.6em;height:.56em;margin-right:.25em;opacity:.85}
 .slot{grid-auto-flow:column;align-items:center;justify-content:center;background:var(--panel);border:1px dashed var(--line);border-radius:14px;min-height:64px;display:grid;place-items:center;font:700 32px var(--disp);color:var(--mute)}
 .slot.f{border-style:solid;color:var(--fg);background:var(--panel2)}
@@ -513,14 +518,32 @@ let runs=LS.get('oche.games',[]);
 {const s=LS.get('oche.active',null); if(s&&s.G){s.G.id=s.G.id||newId();runs.push(s);LS.set('oche.active',null);LS.set('oche.games',runs)}}
 function persist(){
   if(G){G.tu=Date.now();const e={G,hist:hist.slice(-60)},i=runs.findIndex(r=>r.G.id===G.id);if(i<0)runs.push(e);else runs[i]=e}
+  if(OLD)return saveSoon();
   LS.set('oche.games',runs);
 }
+/* ---------- Ältere, langsame Geräte ----------
+   OLD ist nur dort an, wo es nötig ist: Browser ohne Container Queries, oder Tippen dauert wiederholt über 60 ms.
+   Alles, was daran hängt (hier, setGame, Tipp-Ersatz, CSS :root[data-old]), lässt schnelle Geräte unberührt. */
+let OLD=LS.get('oche.old',null)??!window.CSS?.supports?.('container-type','size');
+const setOld=()=>{document.documentElement.toggleAttribute('data-old',OLD)};setOld();
+// Tippen bis Bild fertig messen; 5 der letzten 8 Darts zu langsam = OLD, wird auf dem Gerät gemerkt
+const taps=[];
+function tapTime(t0){if(OLD)return;requestAnimationFrame(()=>setTimeout(()=>{if(document.hidden)return;taps.push(performance.now()-t0);if(taps.length>8)taps.shift();
+  if(taps.filter(x=>x>60).length>=5){OLD=true;LS.set('oche.old',true);setOld()}},0))}
+// Speichern kurz nach dem Tippen statt mittendrin. Verlauf und andere Spiele ändern sich nicht mehr: ihren Text nur einmal erzeugen
+const jsonOf=new WeakMap(),frozen=o=>{let j=jsonOf.get(o);if(!j)jsonOf.set(o,j=JSON.stringify(o));return j};
+let saveT=0,saveBy=0,glDirty=new Set();
+function saveSoon(){const n=Date.now();if(!saveT)saveBy=n+3000;clearTimeout(saveT);saveT=setTimeout(saveNow,Math.max(0,Math.min(700,saveBy-n)))}
+function saveNow(){if(!saveT)return;clearTimeout(saveT);saveT=0;
+  try{localStorage.setItem('oche.games','['+runs.map(e=>e.G!==G?frozen(e):'{"G":'+JSON.stringify(e.G)+',"hist":['+e.hist.map(frozen).join(',')+']}').join(',')+']')}catch(e){}
+  glDirty.forEach(id=>{if(GL[id])LS.set('oche.glog.'+id,GL[id])});glDirty.clear()}
+addEventListener('pagehide',saveNow);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});
 function dropRun(id){runs=runs.filter(r=>r.G.id!==id);LS.set('oche.games',runs);try{localStorage.removeItem('oche.glog.'+id)}catch(e){}delete GL[id]}
 // Spielprotokoll: jede Aufnahme mit allen Darts und Zeitpunkten, Undos, Startzustand.
 // Liegt ausserhalb von G (kein Ballast im Undo-Verlauf) und wird beim Speichern mitgeschickt.
 const GL={};
 function glog(){if(!G)return null;return GL[G.id]||(GL[G.id]=LS.get('oche.glog.'+G.id,null)||{v:1,s0:null,t:[],u:[]})}
-function glSave(){if(G&&GL[G.id])LS.set('oche.glog.'+G.id,GL[G.id])}
+function glSave(){if(OLD&&G){glDirty.add(G.id);return saveSoon()}if(G&&GL[G.id])LS.set('oche.glog.'+G.id,GL[G.id])}
 const gms=()=>G&&G.t0?Date.now()-G.t0:null;
 const enc=d=>d.t!=null?'='+d.t:d.m===0?(d.r==='miss'?'-':'M'):['','S','D','T'][d.m]+d.n;
 function openRun(id){const r=runs.find(x=>x.G.id===id);if(!r)return;G=r.G;hist=r.hist||[];sumStr='';mul=1;view='game';render();Oche.emit('game:resume',{game:G.id,gameType:G.type})}
@@ -659,7 +682,7 @@ function startSync(){
     const upd=()=>{if(view!=='game'&&view!=='user'&&!editing&&!document.activeElement?.matches('input'))render()};
     remote.collection('players').onSnapshot(s=>{players=s.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>String(a.name).localeCompare(String(b.name)));upd()});
     remote.collection('matches').onSnapshot(s=>{matches=s.docs.map(x=>({id:x.id,...x.data()}));upd()});
-    setInterval(()=>{if(!document.hidden)refresh()},30000);
+    setInterval(()=>{if(!document.hidden&&!(OLD&&view==='game'&&!outbox.length))refresh()},30000); // OLD: nicht mitten im Spiel alle Daten laden
     addEventListener('online',refresh);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
   }
@@ -1327,7 +1350,7 @@ function throwDart(d){
   if(G.darts.length>=3)G.over=true;
   track(d);mul=1;cheer();
   if(navigator.vibrate)try{navigator.vibrate(15)}catch(e){}
-  persist();render();
+  if(!(OLD&&inMiss)){persist();render()} // OLD: bei «Daneben» nur einmal am Schluss
   Oche.emit('dart',{game:G.id,player:G.ps[G.cur].id,dart:{n:d.n,m:d.m,r:d.r,src:d.src||'ui'},index:G.darts.length-1,msg:G.msg});
   endCheck();if(!inMiss)autoNext();
 }
@@ -1339,6 +1362,7 @@ function missRest(){
   if(G?.pick!=null)return;
   if(!G||G.winners)return;const h0=hist.length;
   inMiss=true;try{while(!G.over&&!G.winners&&G.darts.length<3)throwDart({n:0,m:0,r:'miss'})}finally{inMiss=false}
+  if(OLD&&G.winners){persist();render()}
   if(!G.winners)nextTurn();
   hist.splice(h0+1);persist();
 }
@@ -1599,6 +1623,7 @@ function party(big,small,diss,force){
     :fx==='burst'?Array.from({length:40},()=>{const a=R(0,6.283),d=R(18,46);return `<i style="--dx:${(Math.cos(a)*d).toFixed(1)}vw;--dy:${(Math.sin(a)*d).toFixed(1)}vh;--d:${R(0,.35).toFixed(2)}s;background:${C()}"></i>`})
     :fx==='rise'?Array.from({length:26},()=>`<i style="--x:${R(0,100)|0}%;--w:${R(-60,60)|0}px;--d:${R(0,.6).toFixed(2)}s;background:${C()}"></i>`)
     :Array.from({length:fx==='emoji'?22:fx==='e420'?34:28},()=>`<i style="--x:${(Math.random()*100).toFixed(0)}%;--d:${(Math.random()*.5).toFixed(2)}s;--r:${(Math.random()*720-360)|0}deg;background:${C()}">${fx==='emoji'?rnd(EMO):fx==='e420'?rnd(EMO420):''}</i>`);
+  if(OLD)parts.splice(10);
   e.innerHTML='<b></b><span></span>'+parts.join('');
   e.querySelector('b').textContent=big;e.querySelector('span').textContent=small;
   document.body.appendChild(e);cheerT=setTimeout(()=>e.remove(),diss?4200:3400);
@@ -1867,6 +1892,28 @@ function pwEyes(root){root.querySelectorAll('input[type=password]:not([data-eye]
 new MutationObserver(()=>pwEyes(document.body)).observe(document.documentElement,{childList:true,subtree:true});
 document.addEventListener('click',e=>{const b=e.target.closest('.pwwrap .eye');if(!b)return;e.preventDefault();e.stopPropagation();
   const i=b.parentNode.querySelector('input'),show=i.type==='password';i.type=show?'text':'password';b.innerHTML=show?EYEOFF:EYE;b.setAttribute('aria-label',show?'Passwort verbergen':'Passwort anzeigen');i.focus()},true);
+// OLD: nur ändern, was wirklich anders ist. Tasten bleiben dieselben Elemente, Fotos werden nicht neu geladen
+function morph(a,b){
+  if(a.isEqualNode(b))return;
+  if(a.nodeType!==1){a.data=b.data;return}
+  for(const x of [...a.attributes])if(!b.hasAttribute(x.name))a.removeAttribute(x.name);
+  for(const x of b.attributes)if(a.getAttribute(x.name)!==x.value)a.setAttribute(x.name,x.value);
+  morphKids(a,b)}
+function morphKids(a,b){const B=[...b.childNodes];
+  B.forEach((n,i)=>{const o=a.childNodes[i];if(!o)a.appendChild(n);else if(o.nodeName!==n.nodeName)a.replaceChild(n,o);else morph(o,n)});
+  while(a.childNodes.length>B.length)a.lastChild.remove()}
+function setGame(h){
+  if(!OLD||!app.firstElementChild?.classList.contains('game')){app.innerHTML=h;return}
+  const t=document.createElement('template');t.innerHTML=h;morphKids(app,t.content)}
+// OLD: Tipp im Spiel selber erkennen. Der Browser verwirft ihn, wenn der Finger lange liegt, leicht rutscht oder sich das Bild inzwischen ändert
+let tp=null,eatClick=false;
+document.addEventListener('pointerdown',e=>{eatClick=false;tp=null;if(!OLD||view!=='game'||e.pointerType==='mouse')return;
+  const t=e.target.closest?.('.game [data-a],#board [data-d]');if(t)tp={id:e.pointerId,t,x:e.clientX,y:e.clientY}},{passive:true});
+document.addEventListener('pointercancel',()=>{tp=null});
+document.addEventListener('pointerup',e=>{const p=tp;if(!p||p.id!==e.pointerId)return;tp=null;
+  if(Math.hypot(e.clientX-p.x,e.clientY-p.y)>24||!p.t.isConnected||p.t.disabled)return;
+  eatClick=true;p.t.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,clientX:p.x,clientY:p.y}))});
+document.addEventListener('click',e=>{if(eatClick&&e.isTrusted){eatClick=false;e.stopImmediatePropagation();e.preventDefault()}},true);
 function render(){
   app.classList.toggle('playing',!!token&&view==='game');
   if(!token&&view!=='help'){modal.innerHTML='';return authView()}
@@ -1943,7 +1990,7 @@ function render(){
     </div></div>`;
   }else{
     const g=GAMES[G.type],p=G.ps[G.cur],[a,b0]=g.info(G),b=curMem(p)?'Am Wurf: '+esc(curMem(p).name)+' · '+b0:b0;
-    app.innerHTML=`<div class="game g-${G.type}"><div class="side">
+    setGame(`<div class="game g-${G.type}"><div class="side">
       <div class="top"><button data-a="home" aria-label="Menü">☰ Menü</button><h2${varOf(G.type,G.o)?' class="hv"':''}>${g.name}${vTag(G.type,G.o)}</h2><button data-a="rules" aria-label="Regeln">?</button></div>
       <div class="info"><b>${a}</b><span>${b}</span></div>
       <div class="mid"><div class="scores">${G.ps.map((q,i)=>`<div class="sc${i===G.cur?' act':''}${g.alive&&!g.alive(q)?' out':''}" style="--c:${col(q.color)}" data-a="pinfo" data-v="${i}">${av(curMem(q)||q)}<div class="who"><b>${esc(q.name)}${i===leader()?CROWN:''}${G.type==='cricket'&&q.team&&i===G.cur?`<span class="now">${esc(curMem(q).name)}</span>`:''}</b>${q.team?`<small class="tm">${q.mem.map((m,k)=>k===q.mi%q.mem.length?'<b>▶ '+esc(m.name)+'</b>':esc(m.name)).join(' · ')}</small>`:''}<span class="avg">${avgOf(q)}</span><small>${G.type==='cricket'?'':g.sub(G,q)}</small>${G.type==='cricket'?g.sub(G,q):''}</div><span class="big">${g.big(q,G)}</span></div>`).join('')}</div>
@@ -1952,7 +1999,7 @@ function render(){
       <div class="darts">${[0,1,2].map(i=>G.darts[i]?`<div class="slot f">${lab(G.darts[i])}</div>`:`<div class="slot"><svg class="dicon" viewBox="0 0 34 12" aria-hidden="true"><g fill="currentColor"><path d="M.9 .6L7 .6Q7.5 .6 7.8 1L11.4 5.3L11.4 6.7L7.8 11Q7.5 11.4 7 11.4L.9 11.4Q.1 11.4 .1 10.6L.1 1.4Q.1 .6 .9 .6Z"/><rect x="11.4" y="5.2" width="6.4" height="1.6" rx=".3" opacity=".6"/><rect x="18.2" y="5" width="5.6" height="2"/><rect x="17.8" y="4.3" width=".6" height="3.4" rx=".2"/><rect x="18.40" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="19.15" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="19.90" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="20.65" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="21.40" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="22.15" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="22.90" y="4.4" width=".5" height="3.2" rx=".1"/><path d="M23.6 4.4L26.3 4.5L27.6 5.3L27.6 6.7L26.3 7.5L23.6 7.6Z"/><path d="M27.6 5.45L34 5.9L34 6.1L27.6 6.55Z"/></g></svg>${i+1}</div>`).join('')}</div>
       <div class="msg${G.bad?' bad':''}" aria-live="polite">${esc(G.msg)}${turnSum()}</div>
       <div class="act-row"><button class="undo" data-a="undo" ${hist.length?'':'disabled'}>${UNDO}Zurück</button><button data-a="miss" ${G.over?'disabled':''} title="Restliche Darts daneben, nächster Spieler">Daneben →</button><button class="primary" data-a="next" ${G.darts.length?'':'disabled'}>${G.setEnd?'Nächstes Set':G.legEnd?'Nächstes Leg':'Weiter →'}</button></div>
-    </div><div class="boardbox">${inputArea(g)}</div></div>`;
+    </div><div class="boardbox">${inputArea(g)}</div></div>`);
     document.querySelector('.sc.act')?.scrollIntoView({block:'nearest'});
   }
   renderModal();
@@ -1977,7 +2024,7 @@ function renderModal(){
     <div class="opt"><label>Ton</label><div class="chips">${ch('snd','aus','Aus')}${ch('snd','ein','Ein')}</div><small class="muted">Mit Ansage.</small></div>
     <div class="opt"><label>Sprüche bei Fehlwürfen</label><div class="chips">${ch('diss','aus','Aus')}${ch('diss','moderat','Moderat')}${ch('diss','oft','Oft')}</div><small class="muted">Moderat: nur bei einigen Spielen, ab dem 2. Mal. Oft: bei jedem Spiel, ab dem 1. Mal (X01 ab dem 2.).</small></div>
     <div class="opt"><label>Farben</label><div class="chips">${THEMES.map(([k,l])=>ch('theme',k,l)).join('')}</div></div>
-    <small class="muted">Gilt nur auf diesem Gerät.</small>
+    <small class="muted">Gilt nur auf diesem Gerät.${OLD?' Modus für ältere Geräte ist aktiv: schnellere Eingabe, weniger Effekte.':''}</small>
     <div class="row" style="justify-content:flex-end"><button class="primary" data-a="no">Fertig</button></div></div></div>`;return}
   if(confirmQ?.cam){modal.innerHTML=`<div class="modal"><div class="box"><h3>Video-System (in Vorbereitung)</h3>
     <p style="margin:0">Später kann hier eine Kamera mit automatischer Treffererkennung angebunden werden. Erkannte Darts werden dann direkt ins laufende Spiel eingetragen, mit der gleichen Spiellogik und Statistik wie beim Tippen. Highlights wie 180 oder hohe Checkouts lassen sich später als Clip dem Spiel zuordnen.</p>
@@ -1995,12 +2042,12 @@ function renderModal(){
 }
 document.addEventListener('click',e=>{
   const seg=e.target.closest('#board [data-d]');
-  if(seg){const [n,m,r]=seg.dataset.d.split(','),svg=seg.closest('svg'),pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+  if(seg){tapTime(performance.now());const [n,m,r]=seg.dataset.d.split(','),svg=seg.closest('svg'),pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
     throwDart({n:+n,m:+m,r,x:+pt.x.toFixed(1),y:+pt.y.toFixed(1)});return}
   const b=e.target.closest('[data-a]');if(!b||b.disabled)return;
   const v=b.dataset.v;
   switch(b.dataset.a){
-    case'home':leaveGame();view='home';render();break;
+    case'home':{const g=OLD&&view==='game';leaveGame();view='home';render();if(g&&db)refresh();break}
     case'authmode':authMode=v;authErr='';pendingCred=null;render();break;
     case'logout':ask('Ausloggen ('+me+')?',()=>{api('logout','POST').catch(()=>{});LS.set('oche.cache',null);players=[];matches=[];setSession(null,'')});break;
     case'players':case'stats':view=b.dataset.a;render();break;
@@ -2071,7 +2118,7 @@ document.addEventListener('click',e=>{
       if(setup.teams){LS.set('oche.teams',setup.teams);teams=setup.teams.map(t=>({name:t.name.trim()||'Team',ps:t.sel.map(id=>players.find(p=>p.id===id)).filter(Boolean)})).filter(t=>t.ps.length)}
       if(setup.rand){ps=shuffle(ps);if(teams)teams=shuffle(teams)}
       {const ns=GAMES[setup.type].noSave||[];LS.set('oche.opts.'+setup.type,Object.fromEntries(Object.entries(setup.o).filter(([k])=>!ns.includes(k))))}if(!teams)LS.set('oche.sel',setup.sel);startGame(setup.type,setup.o,ps,teams);break}
-    case'hit':{const [n,m,r]=v.split(',');throwDart({n:+n,m:+m,r:r||(+m===1?'out':+m===2?'D':'T')});break}
+    case'hit':{tapTime(performance.now());const [n,m,r]=v.split(',');throwDart({n:+n,m:+m,r:r||(+m===1?'out':+m===2?'D':'T')});break}
     case'inm':LS.set('oche.in.'+G.type,v);sumStr='';mul=1;render();break;
     case'mul':mul=+v;render();break;
     case'quick':submitSum(+v);break;
