@@ -1914,6 +1914,8 @@ const phKey=p=>{const f=p.photo!==undefined?p.photo:players.find(x=>x.id===p.id)
 // n=1 markiert Zeilen und Kästen (tvAnch), an denen sich der TV beim Mitscrollen orientiert
 const TVSKIP='.chips,.box>small.muted,.wrap>p.muted,.nerd>p.muted,.step,input,title,button:not(.srow):not(.trendbtn),.srow>.n,.trendbtn>span',TVANCH='.box,tr,.srow,.pl,.duel,.nerd,.ngrp,.bests>div',
   TVATTR=['viewBox','x1','x2','y1','y2','x','y','cx','cy','r','points','fill','stroke','stroke-width','stroke-dasharray','opacity','text-anchor','font-size','colspan'];
+// Kennung dieses Fensters (bleibt beim Neuladen): ein zweites offenes Oche auf der Startseite darf das laufende Spiel nicht vom TV nehmen
+let tvSrc='';try{tvSrc=sessionStorage.getItem('oche.tvsrc')||'';if(!tvSrc)sessionStorage.setItem('oche.tvsrc',tvSrc=newId())}catch(e){tvSrc=newId()}
 let tvAnch=[];
 function tvTree(e,ph){
   if(e.nodeType===3)return e.data.trim()?e.data.replace(/\s+/g,' '):e.data===' '?' ':null;
@@ -1992,7 +1994,7 @@ async function tvPush(){
   if(tvBusy){tvAgain=true;return}
   tvBusy=true;const code=tv.code,b={};
   try{
-    const {st,ph}=tvModel();st.aw=SET().wake==='aus'?0:1;const j=JSON.stringify(st);if(j!==tvLast)b.st=st;
+    const {st,ph}=tvModel();st.aw=SET().wake==='aus'?0:1;const j=JSON.stringify(st);if(j!==tvLast){b.st=st;b.src=tvSrc}
     const nw=Object.keys(ph).filter(k=>!tvSent[k]);if(nw.length)b.ph=Object.fromEntries(nw.map(k=>[k,ph[k]]));
     if(tvEv){b.ev=tvEv;tvEv=null}
     const r=await api('tv/'+code,'POST',b);

@@ -54,7 +54,7 @@ export class TvRoom extends DurableObject {
     // Zahlen-Codes gibt es nur, solange ein TV sie anzeigt. Beim Casten kann das Tablet schneller sein als der TV.
     if (code[0] !== 'c' && !(await S.get('key'))) return { known: false, n: 0 };
     if (b.off) {
-      await S.delete('st');
+      await S.delete(['st', 'by']);
       this.send({ off: 1 });
       return { known: true, n: this.alive() };
     }
@@ -66,8 +66,17 @@ export class TvRoom extends DurableObject {
         this.send({ ph: { [k]: v } });
       }
     }
-    if (b.st && typeof b.st === 'object') {
+    // «Kein Spiel» von einem anderen Fenster oder Gerät zählt nicht, solange das spielende Tablet aktiv ist
+    const src = typeof b.src === 'string' ? b.src.slice(0, 40) : '';
+    let skip = false;
+    if (b.st && b.st.idle) {
+      const by = await S.get('by');
+      skip = !!(by && src && by.src !== src && Date.now() - by.t < 30 * 60e3);
+    }
+    if (b.st && typeof b.st === 'object' && !skip) {
       await S.put('st', b.st);
+      if (b.st.ps && src) await S.put('by', { src, t: Date.now() });
+      else await S.delete('by');
       await S.setAlarm(Date.now() + IDLE);
       this.send({ st: b.st });
     }

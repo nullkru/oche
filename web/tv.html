@@ -97,7 +97,7 @@ table{border-collapse:collapse;margin:0 auto}td,th{padding:.12em .55em;border-bo
 <body>
 <!-- Läuft stumm hinter der Anzeige: der TV startet keinen Bildschirmschoner, solange ein Video spielt -->
 <video id="wach" muted loop playsinline preload="none"><source src="/video/wach.mp4" type="video/mp4"><source src="/video/wach.webm" type="video/webm"></video>
-<div class="scr on" id="pair"><svg class="logo" viewBox="-2 -2 330 128"><circle cx="50" cy="50" r="42.5" fill="none" stroke="currentColor" stroke-width="15"/><circle cx="50" cy="50" r="6.5" fill="#e0463e"/><rect x="0" y="112" width="100" height="11" rx="5.5" fill="currentColor"/><text x="108" y="100" font-size="140" font-weight="700" font-family="Barlow Condensed,Arial Narrow,sans-serif" fill="currentColor">CHE<tspan fill="#e0463e">.</tspan></text></svg><div>Auf dem Tablet: Zahnrad ⚙ antippen, bei «TV-Anzeige» diesen Code eintippen</div><b id="code">······</b><div class="m">Danach erscheint hier das Spiel.</div></div>
+<div class="scr" id="pair"><svg class="logo" viewBox="-2 -2 330 128"><circle cx="50" cy="50" r="42.5" fill="none" stroke="currentColor" stroke-width="15"/><circle cx="50" cy="50" r="6.5" fill="#e0463e"/><rect x="0" y="112" width="100" height="11" rx="5.5" fill="currentColor"/><text x="108" y="100" font-size="140" font-weight="700" font-family="Barlow Condensed,Arial Narrow,sans-serif" fill="currentColor">CHE<tspan fill="#e0463e">.</tspan></text></svg><div>Auf dem Tablet: Zahnrad ⚙ antippen, bei «TV-Anzeige» diesen Code eintippen</div><b id="code">······</b><div class="m">Danach erscheint hier das Spiel.</div></div>
 <div class="scr" id="idle"><svg class="logo" viewBox="-2 -2 330 128"><circle cx="50" cy="50" r="42.5" fill="none" stroke="currentColor" stroke-width="15"/><circle cx="50" cy="50" r="6.5" fill="#e0463e"/><rect x="0" y="112" width="100" height="11" rx="5.5" fill="currentColor"/><text x="108" y="100" font-size="140" font-weight="700" font-family="Barlow Condensed,Arial Narrow,sans-serif" fill="currentColor">CHE<tspan fill="#e0463e">.</tspan></text></svg></div>
 <div class="scr" id="stat"><div id="sb"></div></div>
 <div class="scr" id="game">
@@ -122,20 +122,25 @@ function get(k){try{return localStorage.getItem(k)}catch(e){return mem[k]||null}
 function put(k,v){mem[k]=v;try{localStorage.setItem(k,v)}catch(e){}}
 function rnd(n,abc){var a=new Uint8Array(n),s='';crypto.getRandomValues(a);for(var i=0;i<n;i++)s+=abc.charAt(a[i]%abc.length);return s}
 // Hat das Tablet eine neue Version der App, lädt sich auch die TV-Seite neu
-var ver='',photos={},cur=null,ws=null,wait=1000,evT=0,pingT=0,pongAt=0;
+var ver='',renew=false,born=Date.now(),got=false,idleT=0,photos={},cur=null,ws=null,wait=1000,evT=0,pingT=0,pongAt=0;
 // Beim Casten steht der Code in der Adresse (#c…), sonst wird einer erfunden und angezeigt
 var m=/^#(c[0-9a-f]{24})$/.exec(location.hash),casted=!!m,code=casted?m[1]:get('oche.tvcode'),key=casted?m[1]:get('oche.tvkey');
 function fresh(){code=rnd(6,'0123456789');key=rnd(20,'abcdefghijklmnopqrstuvwxyz234567');put('oche.tvcode',code);put('oche.tvkey',key)}
 if(!casted&&!(/^\d{6}$/.test(code||'')&&key))fresh();
-function pairView(){if(casted)return show('idle');$('code').textContent=code.slice(0,3)+' '+code.slice(3);show('pair')}
+// Das Logo erst nach einem Moment zeigen: kommt gleich wieder ein Spielstand, flackert nichts
+function later(s){clearTimeout(idleT);if(s.idle&&$('idle').className.indexOf(' on')<0)idleT=setTimeout(function(){if(cur&&cur.idle)draw()},2500);else draw()}
+function pairView(){clearTimeout(idleT);if(casted){if(got)return show('idle');show('');idleT=setTimeout(function(){if(!cur)show('idle')},6000);return}$('code').textContent=code.slice(0,3)+' '+code.slice(3);show('pair')}
 
 function connect(){
   var base=(window.OCHE_API||location.origin).replace(/^http/,'ws'),s=ws=new WebSocket(base+'/api/tv/'+code+'?k='+key),bad=false;
   s.onopen=function(){wait=1000;pongAt=Date.now();$('net').style.display='none'};
   s.onmessage=function(e){pongAt=Date.now();if(e.data==='pong')return;var d;try{d=JSON.parse(e.data)}catch(x){return}
     if(d.ph)for(var k in d.ph)if(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(d.ph[k]))photos[k]=d.ph[k];
-    if(d.st){if(ver&&d.st.b!==ver)return location.reload();ver=d.st.b;cur=d.st;draw();awake()}else if(d.ph&&cur)draw();
-    if(d.off){cur=null;pairView();awake()}
+    if(d.st){if(ver&&d.st.b!==ver)renew=true;ver=d.st.b;
+      // Neue Version nur zwischen den Spielen laden, nie mitten im Spiel, und höchstens einmal pro Minute
+      if(renew&&!d.st.ps&&Date.now()-born>60000)return location.reload();
+      cur=d.st;got=true;later(cur);awake()}else if(d.ph&&cur&&!cur.idle)draw();
+    if(d.off){cur=null;got=true;pairView();awake()}
     if(typeof d.sc==='number')follow(d.sc);
     if(d.ev)cheer(d.ev)};
   s.onclose=function(e){if(ws!==s)return;ws=null;
