@@ -255,6 +255,12 @@ td.cbest,b.cbest{color:var(--accent);font-weight:700}
 .big1 .bk small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.25}
 @media (max-width:599px),(max-height:500px){.big1 .bk{flex:1 1 0}.big1 .bk button{flex-direction:row;gap:6px}.big1 .bk small{margin:0}}
 .big1 .m1{background:var(--panel2)} .big1 .m2{background:#157a49} .big1 .m3{background:#b8332c}
+.big1.golf button{position:relative}
+.big1 .st{position:absolute;right:clamp(8px,3%,20px);top:50%;transform:translateY(-50%);width:76px;padding:6px 0;border-radius:12px;background:rgba(0,0,0,.26);display:flex;flex-direction:column;align-items:center;font:500 13px/1.1 var(--body)}
+.big1 .st b{font:700 36px/1 var(--disp)}
+.big1 .m0 .st{color:var(--fg)}
+:is([data-theme=weiss],[data-theme=party]) .big1 :is(.m0,.m1) .st{background:rgba(0,0,0,.08)}
+@media (max-width:599px),(max-height:500px){.big1 .st{flex-direction:row;align-items:baseline;justify-content:center;gap:4px;width:84px;padding:3px 0;font-size:12px}.big1 .st b{font-size:24px}}
 img.av{object-fit:cover;background:var(--panel2)}
 .av.xl{width:96px;height:96px;font-size:48px}
 .badge.red{background:var(--red);color:#fff}
@@ -1500,9 +1506,18 @@ function boardOld(t){
     [[34,92,1,'in'],[92,122,3,'T'],[122,166,1,'out'],[166,198,2,'D']].forEach(([r1,r2,m,k])=>{hit+=`<path d="${arc(r1,r2,a1,a2)}" data-d="${n},${m},${k}"/>`;if(aim(n,m,k))glow+=part(k,i)});
     txt+=`<text x="${214*Math.sin(a)}" y="${-214*Math.cos(a)}" fill="${on?'var(--gold)':t?'#6f7572':'#eef1ef'}" style="${on?'font-size:25px':''}">${n}</text>`});
   if(aim(25,1,'out'))glow+=part('out',25);if(aim(25,2,'D'))glow+=part('D',25);if(t&&!t.includes(25))s+=part('off',25);
-  s+=`<circle r="229" data-d="0,0,miss"/>${hit}<circle r="34" data-d="25,1,out"/><circle r="16" data-d="25,2,D"/>${txt}${glow}`;
+  s+=`<circle r="229" data-d="0,0,miss"/>${hit}<circle r="34" data-d="25,1,out"/><circle r="16" data-d="25,2,D"/>${txt}${glow}${golfMarks()}`;
   G.darts.forEach(d=>{if(d.x!=null)s+=part('dot',0,d.x,d.y)});
   return s+'</svg>';
+}
+// Golf: Schläge direkt auf die Felder der Zielzahl schreiben, unten links der Wert für alles andere. Nur Text, der klappt auch auf alten Grafikchips
+function golfMarks(){
+  if(G.type!=='golf')return '';
+  const g=GAMES.golf,n=g.tg(G),i=ORDER.indexOf(n),a=i*Math.PI/10,v=(m,r)=>g.strokes(G,{n,m,r});
+  const T=(x,y,k,z,c)=>`<text class="gst" x="${x.toFixed(1)}" y="${y.toFixed(1)}" fill="${c}" style="font-size:${z}px;font-weight:700">${k}</text>`;
+  return (n===25?T(0,0,v(2,'D'),24,'#fff')+T(0,-25,v(1,'out'),17,'#fff')+T(0,25,v(1,'out'),17,'#fff')
+    :[[68,1,'in',24],[107,3,'T',26],[144,1,'out',32],[182,2,'D',28]].map(([q,m,r,z])=>T(q*Math.sin(a),-q*Math.cos(a),v(m,r),z,m===1&&i%2?'#171717':'#fff')).join(''))
+    +`<text class="gst" x="-228" y="216" fill="var(--mute)" style="text-anchor:start;font-size:15px">Daneben <tspan fill="var(--fg)" style="font-size:24px;font-weight:700">${g.strokes(G,{n:0,m:0})}</tspan></text>`;
 }
 function boardSVG(t){
   if(OLD){if(boardImg)return boardOld(t);setTimeout(paintBoard,0)}
@@ -1528,6 +1543,7 @@ function boardSVG(t){
   for(let i=0;i<20;i++){const a=(i+.5)*Math.PI/10,x=Math.sin(a),y=-Math.cos(a);s+=`<line x1="${34*x}" y1="${34*y}" x2="${198*x}" y2="${198*y}" stroke-width=".9"/>`}
   s+='</g>';
   if(glow)s+=`<g class="aim">${glow}</g>`;
+  s+=golfMarks();
   G.darts.forEach(d=>{if(d.x!=null)s+=`<circle class="hit" cx="${d.x}" cy="${d.y}" r="6" fill="var(--gold)"/>`});
   return s+'</svg>';
 }
@@ -1583,12 +1599,14 @@ function sumPad(){
 // Grosse Tasten für Spiele, in denen gerade nur eine Zahl zählt. Andere Zahlen = «Miss» (1 Dart).
 function bigPad(n){
   const off=G.over||G.darts.length>=3?'disabled':'';
-  const b=(m,r,t,l)=>`<button class="m${m}" data-a="hit" data-v="${n},${m},${r}" ${off}>${t}<small>${l}</small></button>`;
+  // Golf: rechts auf jeder Taste, wie viele Schläge dieser Treffer ergibt (Mirko 29.12.)
+  const golf=G.type==='golf',st=(m,r)=>{if(!golf)return '';const k=GAMES.golf.strokes(G,{n:m?n:0,m,r});return `<span class="st"><b>${k}</b>${k===1?'Schlag':'Schläge'}</span>`};
+  const b=(m,r,t,l)=>`<button class="m${m}" data-a="hit" data-v="${n},${m},${r}" ${off}>${t}<small>${l}</small>${st(m,r)}</button>`;
   const pd=typeof GAMES[G.type].padD==='function'?GAMES[G.type].padD(G):GAMES[G.type].padD;
   const rows=pd?[b(2,'D',n===25?'Bull':'D'+n,'Treffer')]:n===25?[b(2,'D','Bull','50'),b(1,'out','25','Single Bull')]
     :[b(3,'T','T'+n,'Triple'),b(2,'D','D'+n,'Double'),...(G.type==='golf'?[b(1,'in',n,'Single innen'),b(1,'out',n,'Single aussen')]:[b(1,'out',n,'Single')])];
-  rows.push(`<button class="m0" data-a="hit" data-v="0,0,miss" ${off}>Miss<small>1 Dart verfehlt</small></button>`);
-  return `<div class="big1"><div class="bt">Ziel: <b>${n===25?'Bull':pd?'D'+n:n}</b></div>${rows.join('')}</div>`;
+  rows.push(`<button class="m0" data-a="hit" data-v="0,0,miss" ${off}>Miss<small>1 Dart verfehlt</small>${st(0,'miss')}</button>`);
+  return `<div class="big1${golf?' golf':''}"><div class="bt">Ziel: <b>${n===25?'Bull':pd?'D'+n:n}</b></div>${rows.join('')}</div>`;
 }
 function submitSum(x,nd){
   const p=G.ps[G.cur];if(G.over||G.winners||G.darts.length||!p.open)return;
