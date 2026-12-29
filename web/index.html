@@ -1375,7 +1375,7 @@ function mprTg(G){if(NOMPR.includes(G.type)||G.pick!=null)return null;if(G.type=
 function throwDart(d){
   if(G.pick!=null){if(d.n>=1&&d.n<=20||d.n===25)pickNum(d.n);return}
   if(G.over||G.winners||G.darts.length>=3)return;
-  hist.push(clone(G));G.msg='';G.bad=false;d={...d,ms:gms()};const tg0=mprTg(G);G.darts.push(d); // Ziel vor dem Eintragen lesen: bei JDC hängt es von der Dart-Nummer ab
+  hist.push(clone(G));G.msg='';G.bad=false;d={...d,ms:gms()};if(G.type==='cricket'&&d.m&&crDone(d.n))d={...d,n:0,m:0,r:'miss'};const tg0=mprTg(G);G.darts.push(d); // Ziel vor dem Eintragen lesen: bei JDC hängt es von der Dart-Nummer ab
   {const p=G.ps[G.cur],i0=p.i,a0=p.a,s0=p.s||0,pts0=p.pts||0;GAMES[G.type].dart(G,p,d);
    const mb=curMem(p);if(mb){mb.nd=(mb.nd||0)+1;mb.sc=(mb.sc||0)+(G.type==='x01'?(p.pts||0)-pts0:val(d))}
    if(G.type!=='x01'){p.nd=(p.nd||0)+1;p.tp=(p.tp||0)+val(d);
@@ -1695,6 +1695,8 @@ function autoNext(){if(!SET().auto||!G||G.winners||G.legEnd||G.pick!=null)return
   setTimeout(()=>{if(G===g0&&hist.length===h&&(G.over||early)&&!G.winners&&!G.legEnd&&!confirmQ)nextTurn()},(+SET().ad||1500)*(early?2:1))}
 // Cricket: Zeile mit Zahl und Stand des Spielers am Wurf. Bei «Grosse Tasten» folgen die Tasten, neben der Scheibe steht nur die Zahl
 const crDead=n=>G.ps.every(q=>q.k[n]>=3);
+// Bringt dem Spieler am Wurf nichts mehr: Treffer zählt als Miss, ohne Marks und Jubel (Mirko 29.12.). Bei «Ohne Punkte» reicht es, wenn er selber zu hat
+const crDone=n=>n in G.ps[G.cur].k&&(crDead(n)||G.o.mode==='Ohne Punkte'&&G.ps[G.cur].k[n]>=3);
 function crRow(n,btns=''){
   const k=G.ps[G.cur].k[n],dead=crDead(n);
   const st=dead?'zu':k>=3?(G.o.mode==='Ohne Punkte'?'fertig':G.o.mode==='Cut Throat'?'austeilen':'punkten'):'noch '+(3-k);
