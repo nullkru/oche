@@ -35,7 +35,7 @@ b,h1,h2,.d{font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:
 .cr{color:var(--gold);margin-left:.3em}
 .s{font-size:.5em;line-height:1.35;color:var(--mute)}.s .on{color:var(--gold);font-weight:600}
 .av2{font-size:.52em;line-height:1.35;color:var(--gold)}.av2 span{margin-right:1em}
-.big{font-size:2.3em;line-height:1;margin-left:.3em;flex:none}
+.big{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:2.3em;line-height:1;margin-left:.3em;flex:none}
 .act .big{color:var(--gold)}
 .mk{display:flex;flex:none;margin-left:.4em}
 .mk div{width:1.5em;text-align:center;color:var(--mute);line-height:1.1}
@@ -145,6 +145,7 @@ function pic(p,par){var u=p.ph&&photos[p.ph],e;
   return e}
 // Cricket-Treffer gezeichnet, weil alte TV die Zeichen nicht in der Schrift haben
 var MARK=['','M5 19L19 5','M5 19L19 5M5 5L19 19','M7.5 16.5L16.5 7.5M7.5 7.5L16.5 16.5M12 2a10 10 0 1 0 .01 0'];
+function textW(e){var q=document.createRange();q.selectNodeContents(e);return q.getBoundingClientRect().width} // scrollWidth rundet, dann fehlt der letzte Buchstabe
 function mark(n,par){var N='http://www.w3.org/2000/svg',v=document.createElementNS(N,'svg'),q=document.createElementNS(N,'path');v.setAttribute('viewBox','0 0 24 24');q.setAttribute('d',MARK[Math.min(n,3)]);v.appendChild(q);par.appendChild(v)}
 function table(rows,par){var t=el('table','',null,clear(par));(rows||[]).forEach(function(r,i){var tr=el('tr','',null,t);r.forEach(function(c){if(c.l){var z=el('td','',null,tr);c.l.forEach(function(m){var q=el('div','av2'+(m[2]?' h':''),m[0],z);el('b','',m[1],q)});return}el(i?'td':'th',c.h?'h':'',c.t,tr)})})}
 function draw(){
@@ -177,11 +178,19 @@ function draw(){
     if(card){var hc=el('div','mk sm',null,r);s.tb[0].slice(1).forEach(function(x,j){var c=el('div',x.h?'cl':'',null,hc);el('small','',x.t,c);el('span','d',(s.tb[i+1][j+1]||{}).t||'',c)})}
     if(p.big!=='')el('b','big',p.big,r);
     // Schrift so gross wie möglich: von der Höhe her, dann kleiner bis Name und Zahlen in die Breite passen
-    var fs=h/(small&&!p.mem?2.3:p.mem&&p.sub?3.5:3);r.style.fontSize=fs+'px';
-    for(var g=0;g<14&&(nm.scrollWidth>nm.clientWidth+1||r.scrollWidth>r.clientWidth+1||av.scrollWidth>av.clientWidth+1);g++){fs*=.93;r.style.fontSize=fs+'px'}
-    all.push(r);min=Math.min(min,fs);
+    var fs=h/(small&&!p.mem?2.3:p.mem&&p.sub?3.5:3);r.style.fontSize=fs+'px';all.push([r,nm,av,fs]);
   });
-  all.forEach(function(r){r.style.fontSize=min+'px'}); // alle gleich gross
+  // Punktzahl bei allen gleich breit (bei Cricket mindestens 3 Stellen), damit die Spalten genau übereinander stehen
+  var bigs=box.querySelectorAll('.big'),bw=0;
+  function wide(e){var em=parseFloat(getComputedStyle(e).fontSize);bw=Math.max(bw,Math.ceil(e.getBoundingClientRect().width/em*100)/100)}
+  for(i=0;i<bigs.length;i++)wide(bigs[i]);
+  if(bigs.length&&s.ps[0].mk){var tx=bigs[0].textContent;bigs[0].textContent='888';wide(bigs[0]);bigs[0].textContent=tx}
+  for(i=0;i<bigs.length;i++)bigs[i].style.width=bw+'em';
+  all.forEach(function(x){var r=x[0],nm=x[1],av=x[2],fs=x[3];
+    for(var g=0;g<14&&(textW(nm)>nm.clientWidth-1||r.scrollWidth>r.clientWidth+1||av.scrollWidth>av.clientWidth+1);g++){fs*=.93;r.style.fontSize=fs+'px'}
+    min=Math.min(min,fs);
+  });
+  all.forEach(function(x){x[0].style.fontSize=min+'px'}); // alle gleich gross
 }
 // Statistik: Baum vom Tablet neu aufbauen. Nur bekannte Tags und Zeichen-Werte, Text immer als Text
 var HT=['div','span','b','small','p','h2','h3','h4','table','tbody','tr','td','th','br','i'],SV=['svg','g','line','text','polyline','circle'],anch=[],colr=/^(#[0-9a-f]{3,8}|rgba?\([\d., ]+\))$/i;
