@@ -154,7 +154,12 @@ button:active:not(:disabled){transform:scale(.96);filter:brightness(var(--tap,1.
 :root[data-theme=weiss],:root[data-theme=party]{--tap:.9}
 /* Nur ältere, langsame Geräte (siehe OLD im Script) */
 :root[data-old] button,:root[data-old] .prow{transition:none}
-:root[data-old] button:active:not(:disabled),:root[data-old] #board [data-d]:active{filter:none;opacity:.7}
+:root[data-old] button:active:not(:disabled){filter:none;opacity:.7}
+:root[data-old] #board [data-d]:active{filter:none}
+#board.img [data-d]{fill:#0b0c0b;fill-opacity:0}
+#board.img .off{fill-opacity:.7;opacity:1}
+#board.img [data-d]:not([data-d="0,0,miss"]):active{fill:#fff;fill-opacity:.4}
+#board.img .aim{filter:none}
 :root[data-old] .playing{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 @supports (height:1dvh){:root[data-old] .playing .boardbox,:root[data-old] .playing .act-row,:root[data-old] .playing .boardbox button,:root[data-old] .playing .act-row button,:root[data-old] .playing #board{touch-action:none}}
 .slot .dicon{width:1.6em;height:.56em;margin-right:.25em;opacity:.85}
@@ -1433,7 +1438,40 @@ function aims(){
   }
   return[];
 }
+// OLD: Scheibe einmal als Bild zeichnen (von der CPU, alte Grafikchips verlieren sonst Farben) und nur noch durchsichtige Felder darüberlegen
+let boardImg='',boardBusy=false;
+function paintBoard(){
+  if(boardImg||boardBusy)return;boardBusy=true;
+  try{const S=1200,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d',{willReadFrequently:true});x.scale(S/460,S/460);x.translate(230,230);
+    const circ=(q,f,st,w)=>{x.beginPath();x.arc(0,0,q,0,7);if(f){x.fillStyle=f;x.fill()}if(st){x.strokeStyle=st;x.lineWidth=w;x.stroke()}};
+    const grad=(g,l)=>{l.forEach(([o,k])=>g.addColorStop(o,k));return g};
+    circ(229,grad(x.createRadialGradient(-91.6,-137.4,0,-91.6,-137.4,458),[[0,'#2b2e2c'],[.55,'#0b0c0b'],[1,'#000']]));circ(228,null,'#3a3e3c',1);
+    ORDER.forEach((n,i)=>{const a1=(i-.5)*Math.PI/10,a2=(i+.5)*Math.PI/10;
+      [[34,92,1],[92,122,3],[122,166,1],[166,198,2]].forEach(([r1,r2,m])=>{x.fillStyle=m===1?(i%2?'#eee0b6':'#171717'):(i%2?'#009a49':'#e3262e');x.fill(new Path2D(arc(r1,r2,a1,a2)))})});
+    circ(34,'#009a49');circ(16,'#e3262e');
+    const st=[[0,'#f4f6f5'],[.45,'#8e9693'],[.7,'#e3e7e5'],[1,'#7d8582']],steel=q=>grad(x.createLinearGradient(-q,-q,q,q),st);
+    circ(198,grad(x.createRadialGradient(0,0,0,0,0,198),[[.55,'rgba(255,255,255,.05)'],[.9,'rgba(0,0,0,0)'],[1,'rgba(0,0,0,.32)']]),steel(198),1.3);
+    [16,34,92,122,166].forEach(q=>circ(q,null,steel(q),1));
+    x.strokeStyle=steel(198);x.lineWidth=.9;for(let i=0;i<20;i++){const a=(i+.5)*Math.PI/10,u=Math.sin(a),v=-Math.cos(a);x.beginPath();x.moveTo(34*u,34*v);x.lineTo(198*u,198*v);x.stroke()}
+    c.toBlob(b=>{if(!b)return;const u=URL.createObjectURL(b),im=new Image();im.onload=()=>{boardImg=u;if(view==='game'&&G&&token&&document.getElementById('board'))render()};im.src=u},'image/png');
+  }catch(e){}
+}
+setTimeout(()=>{if(OLD)paintBoard()},800); // schon vor dem ersten Spiel bereit
+function boardOld(t){
+  const A=aims(),off=n=>t&&!t.includes(n)?' class="off"':'';let glow='',
+    s=`<svg id="board" class="img" viewBox="-230 -230 460 460" role="img" aria-label="Dartscheibe"><image href="${boardImg}" x="-230" y="-230" width="460" height="460" pointer-events="none"/><circle r="229" data-d="0,0,miss"/>`;
+  const add=(shape,n,m,k)=>{if(A.some(x=>x.n===n&&(x.m===m||x.m===0)&&(!x.r||x.r===k)))glow+=shape};
+  ORDER.forEach((n,i)=>{const a1=(i-.5)*Math.PI/10,a2=(i+.5)*Math.PI/10,a=i*Math.PI/10,on=t&&t.includes(n);
+    [[34,92,1,'in'],[92,122,3,'T'],[122,166,1,'out'],[166,198,2,'D']].forEach(([r1,r2,m,k])=>{const d=arc(r1,r2,a1,a2);s+=`<path d="${d}" data-d="${n},${m},${k}"${off(n)}/>`;add(`<path d="${d}"/>`,n,m,k)});
+    s+=`<text x="${214*Math.sin(a)}" y="${-214*Math.cos(a)}" fill="${on?'var(--gold)':t?'#6f7572':'#eef1ef'}" style="${on?'font-size:25px':''}">${n}</text>`});
+  s+=`<circle r="34" data-d="25,1,out"${off(25)}/><circle r="16" data-d="25,2,D"/>`;
+  add('<circle r="34"/>',25,1,'out');add('<circle r="16"/>',25,2,'D');
+  if(glow)s+=`<g class="aim">${glow}</g>`;
+  G.darts.forEach(d=>{if(d.x!=null)s+=`<circle class="hit" cx="${d.x}" cy="${d.y}" r="6" fill="var(--gold)"/>`});
+  return s+'</svg>';
+}
 function boardSVG(t){
+  if(OLD){if(boardImg)return boardOld(t);setTimeout(paintBoard,0)}
   // Blade look; rings stay wider than on a real board so fingers can hit them
   const R=[[34,92,1,'in'],[92,122,3,'T'],[122,166,1,'out'],[166,198,2,'D']],A=aims();
   let s=`<svg id="board" viewBox="-230 -230 460 460" role="img" aria-label="Dartscheibe"><defs>
