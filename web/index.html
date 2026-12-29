@@ -272,7 +272,7 @@ tr.nowrow td{color:var(--gold)}
 select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:12px;min-height:48px;padding:8px 12px;font:inherit}
 .team{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:4px}
 .team.act{border-color:var(--gold)} .team .tsel{width:48px;padding:0;font-size:22px;color:var(--gold)}
-.sc .who small.tm{display:block;font-size:13px;color:var(--mute)} .sc .who small.tm b{display:inline;font-size:inherit;color:var(--gold)}
+.sc .who small.tm{display:block;font-size:calc(13px*(.4 + .6*var(--z,1)));color:var(--mute)} .sc .who small.tm b{display:inline;font-size:inherit;color:var(--gold)}
 .pwshow{font:600 20px ui-monospace,monospace;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-right:auto;user-select:all}
 .logrow{padding:5px 0;border-bottom:1px solid #ffffff14;line-height:1.35}#logsel{margin-bottom:6px}
 .clog ul{margin:4px 0 0;padding-left:20px;color:var(--mute)}.clog li{margin:2px 0}
@@ -290,17 +290,23 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
 .playing .top h2{font-size:24px}
 .playing .info{padding:5px 12px;border-radius:12px}
 .playing .info b{font-size:22px} .playing .info span{font-size:14px}
-.playing .mid{flex:1 1 0;min-height:48px;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+.playing .mid{flex:1 1 0;min-height:48px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:flex;flex-direction:column;gap:6px}
+/* --z: Grösse der Spielerkarten, setzt fitScores() je nach Platz und Anzahl Spieler */
 .playing .scores{max-height:none;overflow:visible;gap:6px}
-.playing .sc{padding:5px 9px;gap:8px;border-radius:12px}
-.playing .sc .av{width:30px;height:30px;font-size:17px}
-.playing .sc .who b{font-size:16px;line-height:1.15}
-.playing .sc .who small{font-size:12px} .playing .sc .who small:empty{display:none}
-.playing .sc .big{font-size:36px} .playing .sc:not(.act) .big{font-size:28px}
-.sc .who .avg{display:flex;flex-wrap:wrap;gap:0 9px;margin:0;padding:0;background:none;border-radius:0;font-size:14px;white-space:normal}
+.playing .sc{padding:calc(5px*var(--z,1)) calc(9px*var(--z,1));gap:8px;border-radius:12px}
+.playing .sc .av{width:calc(30px*var(--z,1));height:calc(30px*var(--z,1));font-size:calc(17px*var(--z,1))}
+.playing .sc .who b{font-size:calc(16px*var(--z,1));line-height:1.15}
+.playing .sc .who small{font-size:calc(12px*(.4 + .6*var(--z,1)))} .playing .sc .who small:empty{display:none}
+.playing .sc .big{font-size:calc(36px*var(--z,1))} .playing .sc:not(.act) .big{font-size:calc(28px*var(--z,1))}
+.sc .who .avg{display:flex;flex-wrap:wrap;gap:0 9px;margin:0;padding:0;background:none;border-radius:0;font-size:calc(14px*(.4 + .6*var(--z,1)));white-space:normal}
 .sc .who .avg i{font-style:normal;white-space:nowrap}
-.playing .marks{gap:3px;margin-top:3px}
-.playing .marks span{font:700 18px/1.1 var(--disp);padding:2px 0 3px;border-radius:7px;color:var(--fg)} .playing .marks span i{font-size:30px;min-height:30px;font-weight:700}
+.playing .marks{--zm:var(--z,1);grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:calc(3px*var(--z,1))}
+/* Cricket: Striche über die ganze Kartenbreite, unter Bild, Name und Punkten */
+.playing .g-cricket .sc{display:grid;grid-template-columns:auto minmax(0,1fr) auto;row-gap:0}
+.playing .g-cricket .sc .who{display:contents}
+.playing .g-cricket .sc .av{grid-column:1;grid-row:1/span 3}.playing .g-cricket .sc .who>*{grid-column:2}
+.playing .g-cricket .sc .big{grid-column:3;grid-row:1/span 3}.playing .g-cricket .sc .who .marks{grid-column:1/-1;grid-row:4}
+.playing .marks span{font:700 calc(18px*var(--zm))/1.1 var(--disp);padding:calc(2px*var(--zm)) 0 calc(3px*var(--zm));border-radius:7px;color:var(--fg)} .playing .marks span i{font-size:calc(30px*var(--zm));min-height:calc(30px*var(--zm));font-weight:700}
 .marks span.hit i{color:var(--gold)}
 /* Gelbe Striche (1 und 2 Treffer) dicker, der Kreis bei «zu» bleibt wie er ist */
 .marks span.hit i,.g-cricket .prow:not(.mine):not(.dead) .num i{-webkit-text-stroke:.06em currentColor}
@@ -431,15 +437,15 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
   .playing .info b{font-size:18px} .playing .info span{font-size:12px}
   .playing .mid{flex:none;max-height:34dvh;min-height:0}
   .playing .scores{gap:4px}
-  .playing .sc{padding:4px 8px;gap:7px;border-width:2px}
-  .playing .sc .av{width:24px;height:24px;font-size:14px}
-  .playing .sc .who b{font-size:15px}
-  .sc .who .avg{font-size:12px;gap:0 7px}
-  .playing .sc .who small{font-size:11px}
-  .playing .sc .big{font-size:28px} .playing .sc:not(.act) .big{font-size:22px}
-  .playing .marks{gap:2px;margin-top:2px}
-  .playing .marks span{font-size:12px;padding:1px 0 2px;border-radius:5px} .playing .marks span i{font-size:19px;min-height:19px}
-  .playing .sc:not(.act) .marks span i{font-size:15px;min-height:15px}
+  .playing .sc{padding:calc(4px*var(--z,1)) calc(8px*var(--z,1));gap:7px;border-width:2px}
+  .playing .sc .av{width:calc(24px*var(--z,1));height:calc(24px*var(--z,1));font-size:calc(14px*var(--z,1))}
+  .playing .sc .who b{font-size:calc(15px*var(--z,1))}
+  .sc .who .avg{font-size:calc(12px*(.4 + .6*var(--z,1)));gap:0 7px}
+  .playing .sc .who small{font-size:calc(11px*(.4 + .6*var(--z,1)))}
+  .playing .sc .big{font-size:calc(28px*var(--z,1))} .playing .sc:not(.act) .big{font-size:calc(22px*var(--z,1))}
+  .playing .marks{gap:2px;margin-top:calc(2px*var(--z,1))}
+  .playing .marks span{font-size:calc(12px*var(--zm));padding:calc(1px*var(--zm)) 0 calc(2px*var(--zm));border-radius:5px} .playing .marks span i{font-size:calc(19px*var(--zm));min-height:calc(19px*var(--zm))}
+  .playing .sc:not(.act) .marks span i{font-size:calc(15px*var(--zm));min-height:calc(15px*var(--zm))}
   .playing .fin{padding:4px 10px;gap:2px} .playing .fin small{font-size:11px}
   .playing .darts{gap:6px}
   .playing .slot{min-height:34px;font-size:19px;border-radius:10px}
@@ -461,11 +467,11 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
   .playing .side .top button{min-height:32px;padding:3px 9px;font-size:14px}
   .playing .info{padding:2px 9px} .playing .info b{font-size:16px} .playing .info span{font-size:12px}
   .playing .mid{min-height:60px}
-  .playing .sc{padding:3px 7px;gap:6px}
-  .playing .sc .av{width:22px;height:22px;font-size:13px}
-  .playing .sc .who b{font-size:14px} .sc .who .avg{font-size:11px}
-  .playing .sc .big{font-size:24px} .playing .sc:not(.act) .big{font-size:20px}
-  .playing .marks span{font-size:11px} .playing .marks span i{font-size:16px;min-height:16px}
+  .playing .sc{padding:calc(3px*var(--z,1)) calc(7px*var(--z,1));gap:6px}
+  .playing .sc .av{width:calc(22px*var(--z,1));height:calc(22px*var(--z,1));font-size:calc(13px*var(--z,1))}
+  .playing .sc .who b{font-size:calc(14px*var(--z,1))} .sc .who .avg{font-size:calc(11px*(.4 + .6*var(--z,1)))}
+  .playing .sc .big{font-size:calc(24px*var(--z,1))} .playing .sc:not(.act) .big{font-size:calc(20px*var(--z,1))}
+  .playing .marks span{font-size:calc(11px*var(--zm))} .playing .marks span i{font-size:calc(16px*var(--zm));min-height:calc(16px*var(--zm))}
   .playing .fin{padding:3px 8px} .playing .fin small{font-size:11px}
   .playing .slot{min-height:30px;font-size:17px}
   .playing .msg{min-height:14px;font-size:13px;line-height:14px}
@@ -1914,6 +1920,32 @@ document.addEventListener('pointerup',e=>{const p=tp;if(!p||p.id!==e.pointerId)r
   if(Math.hypot(e.clientX-p.x,e.clientY-p.y)>24||!p.t.isConnected||p.t.disabled)return;
   eatClick=true;p.t.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,clientX:p.x,clientY:p.y}))});
 document.addEventListener('click',e=>{if(eatClick&&e.isTrusted){eatClick=false;e.stopImmediatePropagation();e.preventDefault()}},true);
+// Spielerkarten so gross wie möglich, ohne dass gescrollt werden muss. Haben bei der kleinsten Grösse nicht alle Platz, ist die Liste scrollbar.
+// Gesucht wird nur einmal pro Spiel und Bildschirmgrösse. Danach werden die Karten höchstens kleiner, damit nichts hin und her springt.
+let fit={};
+function fitScores(top){
+  const mid=document.querySelector('.playing .mid'),sc=mid?.querySelector('.scores');if(!sc)return;
+  const w=innerWidth,h=innerHeight,ph=w<600,land=!ph&&h<=500,min=ph||land?1.1:1.2,max=ph?1.4:land?1.6:2;
+  const key=[G.id,w,h,ph?inMode(G.type):''].join(),set=z=>{fit.z=z;sc.setAttribute('style','--z:'+z)};
+  const fin=G.type==='x01'&&!ph?document.querySelector('.side>.fin'):null,res=fin?Math.max(0,(land?64:88)-fin.offsetHeight):0; // Platz für den Profi-Weg freihalten
+  const names=[...sc.querySelectorAll('.who>b')],lines=()=>names.map(b=>Math.round(b.offsetHeight/parseFloat(getComputedStyle(b).fontSize)/1.15));
+  const over=()=>{const m=mid.lastElementChild.getBoundingClientRect().bottom-mid.getBoundingClientRect().top+mid.scrollTop;
+    if(mid.scrollWidth>mid.clientWidth+1)return true;
+    const mk=sc.querySelector('.act .marks span');if(mk&&parseFloat(getComputedStyle(mk.querySelector('i')).fontSize)*1.2>mk.clientWidth)return true; // Striche müssen ins Feld passen
+    if(!ph)return m>mid.clientHeight-res+1;
+    const box=document.querySelector('.boardbox').clientHeight;
+    return mid.scrollHeight>mid.clientHeight+1||box<(inMode(G.type)==='board'?Math.min(w+24,h*.56):h*.52)};
+  if(fit.key!==key){
+    fit={id:G.id,key,z:1,cur:-1};set(1);const l0=lines();let lo=Math.round(min*20),hi=Math.round(max*20);
+    while(lo<hi){const m=(lo+hi+1)>>1;set(m/20);if(over()||lines().some((n,i)=>n>l0[i]))hi=m-1;else lo=m}
+    set(lo/20);
+  }else while(fit.z>min&&over())set(Math.max(min,Math.round(fit.z*20-1)/20));
+  // Beim Spielerwechsel den aktuellen Spieler in die Mitte holen, sonst die Scroll-Position behalten
+  if(top==null)fit.cur=-1;else mid.scrollTop=top;
+  if(fit.cur!==G.cur){fit.cur=G.cur;const a=sc.querySelector('.act');if(a){const r=a.getBoundingClientRect(),m=mid.getBoundingClientRect();mid.scrollTop+=r.top-m.top-(m.height-r.height)/2}}
+}
+addEventListener('resize',()=>{if(view==='game'&&G&&token)fitScores(document.querySelector('.playing .mid')?.scrollTop||0)});
+document.fonts?.ready.then(()=>{if(view==='game'&&G&&token){fit.key='';fitScores(document.querySelector('.playing .mid')?.scrollTop||0)}});
 function render(){
   app.classList.toggle('playing',!!token&&view==='game');
   if(!token&&view!=='help'){modal.innerHTML='';return authView()}
@@ -1990,17 +2022,18 @@ function render(){
     </div></div>`;
   }else{
     const g=GAMES[G.type],p=G.ps[G.cur],[a,b0]=g.info(G),b=curMem(p)?'Am Wurf: '+esc(curMem(p).name)+' · '+b0:b0;
+    const midTop=document.querySelector('.playing .mid')?.scrollTop??null; // null: Spiel wird neu geöffnet
     setGame(`<div class="game g-${G.type}"><div class="side">
       <div class="top"><button data-a="home" aria-label="Menü">☰ Menü</button><h2${varOf(G.type,G.o)?' class="hv"':''}>${g.name}${vTag(G.type,G.o)}</h2><button data-a="rules" aria-label="Regeln">?</button></div>
       <div class="info"><b>${a}</b><span>${b}</span></div>
-      <div class="mid"><div class="scores">${G.ps.map((q,i)=>`<div class="sc${i===G.cur?' act':''}${g.alive&&!g.alive(q)?' out':''}" style="--c:${col(q.color)}" data-a="pinfo" data-v="${i}">${av(curMem(q)||q)}<div class="who"><b>${esc(q.name)}${i===leader()?CROWN:''}${G.type==='cricket'&&q.team&&i===G.cur?`<span class="now">${esc(curMem(q).name)}</span>`:''}</b>${q.team?`<small class="tm">${q.mem.map((m,k)=>k===q.mi%q.mem.length?'<b>▶ '+esc(m.name)+'</b>':esc(m.name)).join(' · ')}</small>`:''}<span class="avg">${avgOf(q)}</span><small>${G.type==='cricket'?'':g.sub(G,q)}</small>${G.type==='cricket'?g.sub(G,q):''}</div><span class="big">${g.big(q,G)}</span></div>`).join('')}</div>
+      <div class="mid"><div class="scores" style="--z:${fit.id===G.id?fit.z:1}">${G.ps.map((q,i)=>`<div class="sc${i===G.cur?' act':''}${g.alive&&!g.alive(q)?' out':''}" style="--c:${col(q.color)}" data-a="pinfo" data-v="${i}">${av(curMem(q)||q)}<div class="who"><b>${esc(q.name)}${i===leader()?CROWN:''}${G.type==='cricket'&&q.team&&i===G.cur?`<span class="now">${esc(curMem(q).name)}</span>`:''}</b>${q.team?`<small class="tm">${q.mem.map((m,k)=>k===q.mi%q.mem.length?'<b>▶ '+esc(m.name)+'</b>':esc(m.name)).join(' · ')}</small>`:''}<span class="avg">${avgOf(q)}</span><small>${G.type==='cricket'?'':g.sub(G,q)}</small>${G.type==='cricket'?g.sub(G,q):''}</div><span class="big">${g.big(q,G)}</span></div>`).join('')}</div>
       ${g.extra&&G.type!=='x01'?g.extra(G):''}${panels.map(f=>{try{return f(clone(G))||''}catch(e){return ''}}).join('')}</div>
       ${G.type==='x01'?g.extra(G):''}
       <div class="darts">${[0,1,2].map(i=>G.darts[i]?`<div class="slot f">${lab(G.darts[i])}</div>`:`<div class="slot"><svg class="dicon" viewBox="0 0 34 12" aria-hidden="true"><g fill="currentColor"><path d="M.9 .6L7 .6Q7.5 .6 7.8 1L11.4 5.3L11.4 6.7L7.8 11Q7.5 11.4 7 11.4L.9 11.4Q.1 11.4 .1 10.6L.1 1.4Q.1 .6 .9 .6Z"/><rect x="11.4" y="5.2" width="6.4" height="1.6" rx=".3" opacity=".6"/><rect x="18.2" y="5" width="5.6" height="2"/><rect x="17.8" y="4.3" width=".6" height="3.4" rx=".2"/><rect x="18.40" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="19.15" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="19.90" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="20.65" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="21.40" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="22.15" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="22.90" y="4.4" width=".5" height="3.2" rx=".1"/><path d="M23.6 4.4L26.3 4.5L27.6 5.3L27.6 6.7L26.3 7.5L23.6 7.6Z"/><path d="M27.6 5.45L34 5.9L34 6.1L27.6 6.55Z"/></g></svg>${i+1}</div>`).join('')}</div>
       <div class="msg${G.bad?' bad':''}" aria-live="polite">${esc(G.msg)}${turnSum()}</div>
       <div class="act-row"><button class="undo" data-a="undo" ${hist.length?'':'disabled'}>${UNDO}Zurück</button><button data-a="miss" ${G.over?'disabled':''} title="Restliche Darts daneben, nächster Spieler">Daneben →</button><button class="primary" data-a="next" ${G.darts.length?'':'disabled'}>${G.setEnd?'Nächstes Set':G.legEnd?'Nächstes Leg':'Weiter →'}</button></div>
     </div><div class="boardbox">${inputArea(g)}</div></div>`);
-    document.querySelector('.sc.act')?.scrollIntoView({block:'nearest'});
+    fitScores(midTop);
   }
   renderModal();
 }
