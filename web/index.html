@@ -1898,12 +1898,12 @@ const phKey=p=>{const f=p.photo!==undefined?p.photo:players.find(x=>x.id===p.id)
 function tvModel(){
   const cs=getComputedStyle(document.documentElement),th={},ph={};
   ['bg','panel','panel2','line','fg','mute','accent','red','gold','ink'].forEach(k=>th[k]=cs.getPropertyValue('--'+k).trim());
-  if(view!=='game'||!G)return {st:{v:1,th,idle:1},ph};
+  if(view!=='game'||!G)return {st:{v:1,b:BUILD,th,idle:1},ph};
   const pic=p=>{const k=phKey(p);if(k)ph[k[0]]=k[1];return {n:p.name,c:col(p.color),ph:k?k[0]:''}};
   const g=GAMES[G.type],[a,b]=g.info(G),L=leader(),cur=curMem(G.ps[G.cur]),T=document.createElement('template');
   T.innerHTML=g.extra?g.extra(G):'';const X=T.content;
   const rows=t=>[...t.querySelectorAll('tr:not(.memr)')].map(r=>[...r.children].map(c=>({t:c.textContent.trim(),h:/top1|now/.test(c.className)?1:0})));
-  const st={v:1,th,id:G.id,game:g.name,tag:varOf(G.type,G.o),a:plain(a),b:plain(b),who:cur?cur.name:'',
+  const st={v:1,b:BUILD,th,id:G.id,game:g.name,tag:varOf(G.type,G.o),a:plain(a),b:plain(b),who:cur?cur.name:'',
     ps:G.ps.map((q,i)=>({...pic(curMem(q)||q),n:q.name,mem:q.team?q.mem.map((m,k)=>({n:m.name,on:k===q.mi%q.mem.length?1:0})):null,
       act:i===G.cur?1:0,out:g.alive&&!g.alive(q)?1:0,lead:i===L?1:0,big:plain(g.big(q,G)),sub:G.type==='cricket'?'':plain(g.sub(G,q)),
       avg:avgOf(q).split('</i>').map(plain).filter(Boolean),
@@ -1913,7 +1913,11 @@ function tvModel(){
     tg:[...X.querySelectorAll('.tgs span')].map(x=>[x.firstChild?.textContent||'',x.className,x.querySelector('.hico')?1:0]),tb:X.querySelector('table')?rows(X):null};
   if(G.winners){T.innerHTML=summary();const d=gDur(G);
     st.win={t:G.winners.length>1?'Unentschieden':'Gewonnen hat',n:G.winners.map(i=>G.ps[i].name).join(' & '),
-      pics:G.winners.flatMap(i=>G.ps[i].team?G.ps[i].mem:[G.ps[i]]).map(pic),dur:d?fDur(d):'',tb:rows(T.content.querySelector('.sumtable'))}}
+      pics:G.winners.flatMap(i=>G.ps[i].team?G.ps[i].mem:[G.ps[i]]).map(pic),dur:d?fDur(d):'',
+      // gleicher Inhalt wie auf dem Tablet: Rekorde, Spielerkarten, ganze Tabelle (bei Teams mit den Werten der Mitglieder: l)
+      pr:[...T.content.querySelectorAll('.prbox>div')].map(e=>[e.children[0].textContent,e.childNodes[1].textContent.trim(),e.children[1].textContent,e.children[2].textContent]),
+      cards:[...T.content.querySelectorAll('.shine>div')].map((e,i)=>({...pic(G.ps[i]),win:G.winners.includes(i)?1:0,pr:e.querySelector('b [title]')?1:0,x:e.querySelector('small').textContent})),
+      tb:[...T.content.querySelectorAll('.sumtable tr')].map(r=>[...r.children].map(c=>r.className==='memr'&&c.children.length?{l:[...c.children].map(m=>[m.children[0].textContent,m.children[1].textContent,m.className?1:0])}:{t:c.textContent.trim(),h:/top1/.test(c.className)?1:0}))}}
   return {st,ph};
 }
 function tvSoon(){if(tv&&token&&!tvT)tvT=setTimeout(()=>{tvT=0;tvPush()},OLD?120:30)}

@@ -54,9 +54,19 @@ table{border-collapse:collapse;margin:0 auto}td,th{padding:.12em .55em;border-bo
 #sum{font-size:7vh;margin:0 2vw 0 1vw;color:var(--gold);white-space:nowrap}
 #msg{flex:1;min-width:0;overflow:hidden;max-height:12vh;line-height:1.2}#msg.bad{color:var(--red);font-size:8vh;font-weight:700}
 #fin{white-space:nowrap;color:var(--mute)}#fin b{display:inline-block;margin-left:1vh;padding:.1em .35em;border-radius:.25em;background:var(--panel2);color:var(--fg);font-size:6vh}#fin b.now{background:var(--gold);color:var(--ink)}
-#win{align-items:center;justify-content:center;text-align:center;font-size:3.4vh}
-#win h1{font-size:11vh;line-height:1.05;margin:1vh 0 2vh;color:var(--gold)}
-#pics{display:flex;justify-content:center;font-size:9vh}#pics .av{margin:0 .15em;border:.05em solid var(--gold)}
+#win{flex-direction:row;align-items:stretch;text-align:center;font-size:3vh}
+#wl,#wr{display:flex;flex-direction:column;justify-content:center;min-width:0;min-height:0}
+#wl{width:37%;margin-right:2.5vw}#wr{flex:1}
+#wl>*,#wr>*{flex:none}
+#win h1{font-size:3.2em;line-height:1.05;margin:.1em 0;color:var(--gold);text-transform:uppercase;overflow-wrap:break-word}
+#pics{display:flex;flex-wrap:wrap;justify-content:center;font-size:4.4em}#pics.many{font-size:2.4em}#pics .av{margin:.05em;border:.05em solid var(--gold)}
+#wd{margin:.2em 0}#wd b{color:var(--gold);font-size:1.2em}
+#wp{margin-top:.7em;border:2px solid var(--gold);border-radius:.6em;padding:.4em .6em;line-height:1.35;display:none}
+#wp>b{color:var(--gold);font-size:1.25em}#wp small,.wc small{font-size:.8em}#wp small{color:var(--mute)}
+#wc{display:flex;flex-wrap:wrap;justify-content:center;margin:0 0 .6em}
+.wc{flex:1 1 22%;min-width:22%;margin:.2em;padding:.35em .5em;background:var(--panel2);border:2px solid var(--c);border-radius:.6em;line-height:1.25}
+.wc .av{margin:0 auto;font-size:1.1em}.wc b{font-family:inherit;font-weight:600}.wc small{display:block;color:var(--gold)}
+#wtab table{width:100%}#wtab .av2{display:inline-block;margin:0 .5em;color:var(--mute);font-size:.8em}#wtab .av2 b{margin-left:.5em;color:var(--fg)}#wtab .av2.h b{color:var(--gold)}
 #ev{position:absolute;top:0;left:0;right:0;bottom:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.72);text-align:center;color:#fff}
 #ev.on{display:flex;animation:pop .35s ease-out}
 #ev b{font-size:26vh;line-height:1;color:#f2b840}#ev span{font-size:6vh;margin-top:2vh;padding:0 4vw}#ev.diss b{color:#ff6b61;font-size:18vh}
@@ -72,7 +82,7 @@ table{border-collapse:collapse;margin:0 auto}td,th{padding:.12em .55em;border-bo
   <div id="ps"></div><div id="ex"></div>
   <div id="foot"><b class="slot"></b><b class="slot"></b><b class="slot"></b><b id="sum"></b><div id="msg"></div><div id="fin"></div></div>
 </div>
-<div class="scr" id="win"><div id="wt" class="m"></div><div id="pics"></div><h1 id="wn"></h1><div id="wtab"></div><p id="wd" class="m"></p></div>
+<div class="scr" id="win"><div id="wl"><div id="wt" class="m"></div><div id="pics"></div><h1 id="wn"></h1><div id="wd" class="m"></div><div id="wp"></div></div><div id="wr"><div id="wc"></div><div id="wtab"></div></div></div>
 <div id="ev"><b></b><span></span></div>
 <div id="net">Verbindung unterbrochen …</div>
 <script src="/config.js"></script>
@@ -88,7 +98,8 @@ var mem={};
 function get(k){try{return localStorage.getItem(k)}catch(e){return mem[k]||null}}
 function put(k,v){mem[k]=v;try{localStorage.setItem(k,v)}catch(e){}}
 function rnd(n,abc){var a=new Uint8Array(n),s='';crypto.getRandomValues(a);for(var i=0;i<n;i++)s+=abc.charAt(a[i]%abc.length);return s}
-var photos={},cur=null,ws=null,wait=1000,evT=0,pingT=0,pongAt=0;
+// Hat das Tablet eine neue Version der App, lädt sich auch die TV-Seite neu
+var ver='',photos={},cur=null,ws=null,wait=1000,evT=0,pingT=0,pongAt=0;
 // Beim Casten steht der Code in der Adresse (#c…), sonst wird einer erfunden und angezeigt
 var m=/^#(c[0-9a-f]{24})$/.exec(location.hash),casted=!!m,code=casted?m[1]:get('oche.tvcode'),key=casted?m[1]:get('oche.tvkey');
 function fresh(){code=rnd(6,'0123456789');key=rnd(20,'abcdefghijklmnopqrstuvwxyz234567');put('oche.tvcode',code);put('oche.tvkey',key)}
@@ -100,7 +111,7 @@ function connect(){
   s.onopen=function(){wait=1000;pongAt=Date.now();$('net').style.display='none'};
   s.onmessage=function(e){pongAt=Date.now();if(e.data==='pong')return;var d;try{d=JSON.parse(e.data)}catch(x){return}
     if(d.ph)for(var k in d.ph)if(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(d.ph[k]))photos[k]=d.ph[k];
-    if(d.st){cur=d.st;draw()}else if(d.ph&&cur)draw();
+    if(d.st){if(ver&&d.st.b!==ver)return location.reload();ver=d.st.b;cur=d.st;draw()}else if(d.ph&&cur)draw();
     if(d.off){cur=null;pairView()}
     if(d.ev)cheer(d.ev)};
   s.onclose=function(e){if(ws!==s)return;ws=null;
@@ -118,7 +129,7 @@ function pic(p,par){var u=p.ph&&photos[p.ph],e;
 // Cricket-Treffer gezeichnet, weil alte TV die Zeichen nicht in der Schrift haben
 var MARK=['','M5 19L19 5','M5 19L19 5M5 5L19 19','M7.5 16.5L16.5 7.5M7.5 7.5L16.5 16.5M12 2a10 10 0 1 0 .01 0'];
 function mark(n,par){var N='http://www.w3.org/2000/svg',v=document.createElementNS(N,'svg'),q=document.createElementNS(N,'path');v.setAttribute('viewBox','0 0 24 24');q.setAttribute('d',MARK[Math.min(n,3)]);v.appendChild(q);par.appendChild(v)}
-function table(rows,par){var t=el('table','',null,clear(par));(rows||[]).forEach(function(r,i){var tr=el('tr','',null,t);r.forEach(function(c){el(i?'td':'th',c.h?'h':'',c.t,tr)})})}
+function table(rows,par){var t=el('table','',null,clear(par));(rows||[]).forEach(function(r,i){var tr=el('tr','',null,t);r.forEach(function(c){if(c.l){var z=el('td','',null,tr);c.l.forEach(function(m){var q=el('div','av2'+(m[2]?' h':''),m[0],z);el('b','',m[1],q)});return}el(i?'td':'th',c.h?'h':'',c.t,tr)})})}
 function draw(){
   var s=cur,k;
   for(k in s.th||{})if(/^[a-z0-9]+$/.test(k)&&/^#[0-9a-f]{3,8}$/i.test(s.th[k]))document.documentElement.style.setProperty('--'+k,s.th[k]);
@@ -154,11 +165,17 @@ function draw(){
   });
   all.forEach(function(r){r.style.fontSize=min+'px'}); // alle gleich gross
 }
-function drawWin(w){$('wt').textContent=w.t;$('wn').textContent=w.n;$('wd').textContent=w.dur?'Spieldauer: '+w.dur:'';
-  var p=clear($('pics'));w.pics.forEach(function(x){pic(x,p)});
+function drawWin(w){var W=$('win'),L=$('wl'),R=$('wr'),x;
+  $('wt').textContent=w.t;$('wn').textContent=w.n;x=clear($('wd'));if(w.dur){x.textContent='⏱ Spieldauer: ';el('b','',w.dur,x)}
+  var p=clear($('pics'));p.className=w.pics.length>1?'many':'';w.pics.forEach(function(q){pic(q,p)});
+  var pr=clear($('wp'));pr.style.display=w.pr&&w.pr.length?'block':'none';
+  if(w.pr&&w.pr.length){el('b','','🏆 Persönlicher Rekord!',pr);w.pr.forEach(function(q){var d=el('div','',null,pr);el('b','',q[0],d);d.appendChild(document.createTextNode(' '+q[1]+' '));el('b','',q[2],d);d.appendChild(document.createTextNode(' '));el('small','',q[3],d)})}
+  var c=clear($('wc'));(w.cards||[]).forEach(function(q){var d=el('div','wc',null,c);d.style.setProperty('--c',q.c);pic(q,d);el('b','',q.n+(q.win?' 👑':'')+(q.pr?' 🏆':''),d);el('small','',q.x,d)});
   table(w.tb,$('wtab'));show('win');
-  var fs=innerHeight*.036,t=$('wtab'),W=$('win');t.style.fontSize=fs+'px';
-  for(var g=0;g<25&&($('wt').offsetTop<innerHeight*.025||W.scrollHeight>W.clientHeight+1||t.scrollWidth>W.clientWidth*.94);g++){fs*=.94;t.style.fontSize=fs+'px'}}
+  // Am TV kann niemand scrollen: jede Hälfte so gross wie möglich, aber immer ganz sichtbar
+  [L,R].forEach(function(b){var f=innerHeight*.034,g=0;
+    function over(){var h=0,i;for(i=0;i<b.children.length;i++)h+=b.children[i].offsetHeight+(b.children[i].id==='wc'||b.children[i].id==='wp'?f:0);return h>b.clientHeight||b.scrollWidth>b.clientWidth+1}
+    b.style.fontSize=f+'px';while(g++<40&&over()){f*=.96;b.style.fontSize=f+'px'}})}
 function cheer(e){var b=$('ev');clearTimeout(evT);b.children[0].textContent=e.big;b.children[1].textContent=e.small;b.className='';void b.offsetWidth;b.className='on'+(e.diss?' diss':'');
   evT=setTimeout(function(){b.className=''},e.diss?3800:3000)}
 addEventListener('resize',function(){if(cur)draw()});
