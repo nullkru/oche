@@ -158,8 +158,10 @@ button:active:not(:disabled){transform:scale(.96);filter:brightness(var(--tap,1.
 :root[data-old] #board [data-d]:active{filter:none}
 #board.img [data-d]{fill:#0b0c0b;fill-opacity:0}
 #board.img .off{fill-opacity:.7;opacity:1}
-#board.img [data-d]:not([data-d="0,0,miss"]):active{fill:#fff;fill-opacity:.4}
 #board.img .aim{filter:none}
+/* Text mit Kontur und sehr grosse Schrift zeichnet der Grafikchip auch als Flächen */
+:root[data-old] .marks span.hit i,:root[data-old] .g-cricket .prow:not(.mine):not(.dead) .num i{-webkit-text-stroke:0;text-shadow:.03em 0,-.03em 0}
+:root[data-old] .cheer b{font-size:clamp(54px,11vw,104px)}
 :root[data-old] .playing{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 @supports (height:1dvh){:root[data-old] .playing .boardbox,:root[data-old] .playing .act-row,:root[data-old] .playing .boardbox button,:root[data-old] .playing .act-row button,:root[data-old] .playing #board{touch-action:none}}
 .slot .dicon{width:1.6em;height:.56em;margin-right:.25em;opacity:.85}
@@ -415,6 +417,23 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
 .playing .g-cricket .crb .prow .num{font-size:clamp(17px,4.4cqh,34px);gap:0 5px}
 .playing .g-cricket .crb .prow .num i{font-size:clamp(16px,3.8cqh,28px)}
 .playing .g-cricket .crb .prow.dead .num{font-size:clamp(14px,3cqh,22px)}
+.seg2 .segm{display:none}
+@media (min-width:600px) and (min-height:501px){
+:root[data-small] .playing .boardbox{position:relative}
+:root[data-small] .playing .seg2{position:absolute;right:0;top:0;z-index:6;flex-direction:column;align-items:stretch;gap:6px}
+:root[data-small] .playing .seg2 button{display:none;min-height:48px!important;padding:6px 16px;font-size:17px}
+:root[data-small] .playing .seg2 .segm{display:grid;place-items:center;width:44px;min-height:44px!important;padding:0;margin-left:auto;font:700 26px/1 var(--body);background:var(--panel)}
+:root[data-small] .playing .seg2.open{padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+:root[data-small] .playing .seg2.open button:not(.segm){display:flex;align-items:center;justify-content:center;gap:8px}
+:root[data-small] .playing .seg2 button.gear{position:static;border-color:var(--line);color:var(--fg)}
+:root[data-small] .playing .seg2 button.gear::after{content:'Einstellungen'}
+:root[data-small] .playing .seg2~#board{width:min(100cqw,100cqh)}
+:root[data-small] .crb{--bs:min(100cqw - var(--cw) - 8px,100cqh)}
+:root[data-small] .playing .seg2~.pad>.prow:first-child{padding-right:52px;min-height:44px}
+:root[data-small] .playing .seg2~.keys>.muls{padding-right:52px;min-height:44px}
+:root[data-small] .playing .seg2~.sum>.disp{margin-right:52px}
+:root[data-small] .playing .seg2~div>.bt{min-height:44px;padding:0 52px;display:flex;align-items:center;justify-content:center;gap:6px}
+}
 @media (max-width:599px),(max-height:500px){.crb{--cw:54px;gap:6px}.playing .crb .pad{gap:4px}.playing .crb .prow.dead{min-height:20px}
   .playing .g-cricket .crb .prow .num{gap:3px;border-radius:8px}}
 /* Tactics auf ganz kleinen Displays: elf Zahlen in zwei Spalten */
@@ -541,6 +560,8 @@ function persist(){
    OLD ist nur dort an, wo es nötig ist: Browser ohne Container Queries, oder Tippen dauert wiederholt über 60 ms.
    Alles, was daran hängt (hier, setGame, Tipp-Ersatz, CSS :root[data-old]), lässt schnelle Geräte unberührt. */
 let OLD=LS.get('oche.old',null)??!window.CSS?.supports?.('container-type','size');
+// Kleinere Tablets (kurze Seite 600 bis 800 px): Eingabe-Auswahl als Menü in der Ecke statt als Zeile
+{const m=Math.min(screen.width,screen.height);document.documentElement.toggleAttribute('data-small',m>=600&&m<=800&&matchMedia('(pointer:coarse)').matches)}
 const setOld=()=>{document.documentElement.toggleAttribute('data-old',OLD)};setOld();
 // Tippen bis Bild fertig messen; 5 der letzten 8 Darts zu langsam = OLD, wird auf dem Gerät gemerkt
 const taps=[];
@@ -1445,7 +1466,9 @@ function aims(){
   return[];
 }
 // OLD: Scheibe einmal als Bild zeichnen (von der CPU, alte Grafikchips verlieren sonst Farben) und nur noch durchsichtige Felder darüberlegen
-let boardImg='',boardBusy=false;
+let boardImg='',boardBusy=false,boardPart={};
+// Zeichenfläche als fertig geladenes Bild (Blob-Adresse)
+const toUrl=c=>new Promise((ok,no)=>c.toBlob(b=>{if(!b)return no();const u=URL.createObjectURL(b),im=new Image();im.onload=()=>ok(u);im.onerror=no;im.src=u},'image/png'));
 function paintBoard(){
   if(boardImg||boardBusy)return;boardBusy=true;
   try{const S=1200,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d',{willReadFrequently:true});x.scale(S/460,S/460);x.translate(230,230);
@@ -1459,20 +1482,24 @@ function paintBoard(){
     circ(198,grad(x.createRadialGradient(0,0,0,0,0,198),[[.55,'rgba(255,255,255,.05)'],[.9,'rgba(0,0,0,0)'],[1,'rgba(0,0,0,.32)']]),steel(198),1.3);
     [16,34,92,122,166].forEach(q=>circ(q,null,steel(q),1));
     x.strokeStyle=steel(198);x.lineWidth=.9;for(let i=0;i<20;i++){const a=(i+.5)*Math.PI/10,u=Math.sin(a),v=-Math.cos(a);x.beginPath();x.moveTo(34*u,34*v);x.lineTo(198*u,198*v);x.stroke()}
-    c.toBlob(b=>{if(!b)return;const u=URL.createObjectURL(b),im=new Image();im.onload=()=>{boardImg=u;if(view==='game'&&G&&token&&document.getElementById('board'))render()};im.src=u},'image/png');
+    // Ein Feldstreifen (Zahl 20), wird für die anderen Zahlen gedreht: dunkel = zählt nicht, gold = Ziel
+    const part=f=>{const k=document.createElement('canvas'),z=3;k.width=72*z;k.height=172*z;const y=k.getContext('2d',{willReadFrequently:true});y.scale(z,z);y.translate(36,202);f(y);return toUrl(k)};
+    const w=Math.PI/20,ring=([a,b])=>part(y=>{const q=new Path2D(arc(a,b,-w,w));y.fillStyle='rgba(242,184,64,.42)';y.fill(q);y.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--gold').trim()||'#f2b840';y.lineWidth=3.5;y.stroke(q)});
+    Promise.all([toUrl(c),part(y=>{y.fillStyle='rgba(11,12,11,.7)';y.fill(new Path2D(arc(34,198,-w,w)))}),...[[34,92],[92,122],[122,166],[166,198]].map(ring)]).then(([b,off,...R])=>{
+      boardPart={off,in:R[0],T:R[1],out:R[2],D:R[3]};boardImg=b;if(view==='game'&&G&&token&&document.getElementById('board'))render()}).catch(()=>{});
   }catch(e){}
 }
 setTimeout(()=>{if(OLD)paintBoard()},800); // schon vor dem ersten Spiel bereit
 function boardOld(t){
-  const A=aims(),off=n=>t&&!t.includes(n)?' class="off"':'';let glow='',
-    s=`<svg id="board" class="img" viewBox="-230 -230 460 460" role="img" aria-label="Dartscheibe"><image href="${boardImg}" x="-230" y="-230" width="460" height="460" pointer-events="none"/><circle r="229" data-d="0,0,miss"/>`;
-  const add=(shape,n,m,k)=>{if(A.some(x=>x.n===n&&(x.m===m||x.m===0)&&(!x.r||x.r===k)))glow+=shape};
+  const A=aims(),spin=(u,i)=>`<image href="${u}" x="-36" y="-202" width="72" height="172" transform="rotate(${i*18})" pointer-events="none"/>`;let glow='',txt='',hit='',
+    s=`<svg id="board" class="img" viewBox="-230 -230 460 460" role="img" aria-label="Dartscheibe"><image href="${boardImg}" x="-230" y="-230" width="460" height="460" pointer-events="none"/>`;
+  const aim=(n,m,k)=>A.some(x=>x.n===n&&(x.m===m||x.m===0)&&(!x.r||x.r===k));
   ORDER.forEach((n,i)=>{const a1=(i-.5)*Math.PI/10,a2=(i+.5)*Math.PI/10,a=i*Math.PI/10,on=t&&t.includes(n);
-    [[34,92,1,'in'],[92,122,3,'T'],[122,166,1,'out'],[166,198,2,'D']].forEach(([r1,r2,m,k])=>{const d=arc(r1,r2,a1,a2);s+=`<path d="${d}" data-d="${n},${m},${k}"${off(n)}/>`;add(`<path d="${d}"/>`,n,m,k)});
-    s+=`<text x="${214*Math.sin(a)}" y="${-214*Math.cos(a)}" fill="${on?'var(--gold)':t?'#6f7572':'#eef1ef'}" style="${on?'font-size:25px':''}">${n}</text>`});
-  s+=`<circle r="34" data-d="25,1,out"${off(25)}/><circle r="16" data-d="25,2,D"/>`;
-  add('<circle r="34"/>',25,1,'out');add('<circle r="16"/>',25,2,'D');
-  if(glow)s+=`<g class="aim">${glow}</g>`;
+    if(t&&!on)s+=spin(boardPart.off,i);
+    [[34,92,1,'in'],[92,122,3,'T'],[122,166,1,'out'],[166,198,2,'D']].forEach(([r1,r2,m,k])=>{hit+=`<path d="${arc(r1,r2,a1,a2)}" data-d="${n},${m},${k}"/>`;if(aim(n,m,k))glow+=spin(boardPart[k],i)});
+    txt+=`<text x="${214*Math.sin(a)}" y="${-214*Math.cos(a)}" fill="${on?'var(--gold)':t?'#6f7572':'#eef1ef'}" style="${on?'font-size:25px':''}">${n}</text>`});
+  if(aim(25,1,'out'))glow+='<circle class="aim" r="34"/>';if(aim(25,2,'D'))glow+='<circle class="aim" r="16"/>';
+  s+=`<circle r="229" data-d="0,0,miss"/>${hit}<circle r="34" data-d="25,1,out"${t&&!t.includes(25)?' class="off"':''}/><circle r="16" data-d="25,2,D"/>${txt}${glow}`;
   G.darts.forEach(d=>{if(d.x!=null)s+=`<circle class="hit" cx="${d.x}" cy="${d.y}" r="6" fill="var(--gold)"/>`});
   return s+'</svg>';
 }
@@ -1615,7 +1642,30 @@ function play(k){if(SET().snd!=='ein')return;loadSnd();const a=audio();
 const CALLS=[100,120,140,180],call=n=>{if(CALLS.includes(n))play(String(n))};
 setTimeout(loadSnd,1500);
 const THEMES=[['dunkel','Dunkel','#0e1210'],['hell','Heller','#2b3430'],['wald','Wald/Holz','#1c150f'],['weiss','Weiss','#f3f2ee'],['garage','Garage','#1d1e20'],['party','Party','#fff3fa'],['retro','80/90er','#140a26'],['weed','Weed 🌿','#0e180c']];
-function applyTheme(){const t=THEMES.find(x=>x[0]===SET().theme)||THEMES[0];document.documentElement.dataset.theme=t[0]==='dunkel'?'':t[0];document.querySelector('meta[name=theme-color]')?.setAttribute('content',t[2])}
+// OLD: alte Grafikchips zeichnen SVG-Linien und -Flächen teils gar nicht (Zahnrad, Flights usw. fehlen).
+// Darum jedes Symbol einmal von der CPU als Bild zeichnen und anstelle der Linien einsetzen. Texte in Grafiken bleiben Text.
+const icoUrl={};
+function icons(){
+  if(!OLD)return;
+  document.querySelectorAll('#app svg:not(#board),#modal svg').forEach(v=>{
+    const src=v._ico||v.outerHTML,cs=getComputedStyle(v),w=Math.ceil(v.getBoundingClientRect().width/8)*8;if(!w)return;
+    const key=cs.color+w+document.documentElement.dataset.theme+src;if(v._key===key)return;
+    if(v._ico){const t=document.createElement('template');t.innerHTML=src;v.replaceChildren(...t.content.firstChild.childNodes);v._ico=v._key=null}
+    const u=icoUrl[key],B=v.viewBox.baseVal;if(!B||!B.width)return;
+    if(u===undefined){icoUrl[key]=null;icoDraw(v,w).then(x=>{icoUrl[key]=x;icons()}).catch(()=>{});return}
+    if(!u)return;
+    const keep=[...v.querySelectorAll('text')],im=document.createElementNS('http://www.w3.org/2000/svg','image');
+    for(const [k,x] of [['href',u],['x',B.x],['y',B.y],['width',B.width],['height',B.height]])im.setAttribute(k,x);
+    v.replaceChildren(im,...keep);v._ico=src;v._key=key});
+}
+function icoDraw(v,w){
+  const c=v.cloneNode(true),L=[v,...v.querySelectorAll('*')],C=[c,...c.querySelectorAll('*')],B=v.viewBox.baseVal,h=w*B.height/B.width,z=Math.min(3,Math.max(2,devicePixelRatio||1));
+  L.forEach((e,i)=>{const cs=getComputedStyle(e);['fill','stroke','stroke-width','stroke-linecap','stroke-linejoin','stroke-dasharray','fill-opacity','stroke-opacity',...(i?['opacity']:[])].forEach(k=>C[i].setAttribute(k,cs.getPropertyValue(k)));C[i].removeAttribute('style');C[i].removeAttribute('class')});
+  c.querySelectorAll('text').forEach(t=>t.remove());c.setAttribute('xmlns','http://www.w3.org/2000/svg');c.setAttribute('width',w*z);c.setAttribute('height',h*z);
+  return new Promise((ok,no)=>{const im=new Image();im.onerror=no;im.onload=()=>{const k=document.createElement('canvas');k.width=Math.ceil(w*z);k.height=Math.ceil(h*z);k.getContext('2d',{willReadFrequently:true}).drawImage(im,0,0,k.width,k.height);const u=k.toDataURL(),pre=new Image();pre.onload=()=>ok(u);pre.onerror=no;pre.src=u};
+    im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(c))})}
+new MutationObserver(icons).observe(document.body,{childList:true,subtree:true});
+function applyTheme(){setTimeout(icons,0);const t=THEMES.find(x=>x[0]===SET().theme)||THEMES[0];document.documentElement.dataset.theme=t[0]==='dunkel'?'':t[0];document.querySelector('meta[name=theme-color]')?.setAttribute('content',t[2])}
 applyTheme();
 // Auto weiter: nach dem dritten Dart kurz warten, dann zum nächsten Spieler (wenn nichts anderes passiert ist)
 function autoNext(){if(!SET().auto||!G||G.winners||G.legEnd||G.pick!=null||!G.over)return;const h=hist.length,g0=G;
@@ -1630,7 +1680,7 @@ function crRow(n,btns=''){
 function inputArea(g){
   if(G.pick!=null)return pickPad();
   const t=G.type,o=IN[t]||IN._,mo=inMode(t),tg=g.targets?g.targets(G):null;
-  const sw='<div class="seg2">'+o.map(([k,l])=>`<button data-a="inm" data-v="${k}" class="${mo===k?'on':''}">${l}</button>`).join('')+GEAR+'</div>';
+  const sw='<div class="seg2"><button class="segm" data-a="inmenu" title="Eingabe und Einstellungen" aria-label="Eingabe und Einstellungen">⋮</button>'+o.map(([k,l])=>`<button data-a="inm" data-v="${k}" class="${mo===k?'on':''}">${l}</button>`).join('')+GEAR+'</div>';
   if(mo==='board'){const b=boardSVG(t==='x01'?null:tg);
     return sw+(t==='cricket'?`<div class="crb"><div class="pad${crN(G).length>7?' tac':''}">${crN(G).map(n=>crRow(n)).join('')}</div>${b}</div>`:b)}
   if(mo==='keys')return sw+keysPad();
@@ -2027,7 +2077,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('.pwwrap .eye');i
   const i=b.parentNode.querySelector('input'),show=i.type==='password';i.type=show?'text':'password';b.innerHTML=show?EYEOFF:EYE;b.setAttribute('aria-label',show?'Passwort verbergen':'Passwort anzeigen');i.focus()},true);
 // OLD: nur ändern, was wirklich anders ist. Tasten bleiben dieselben Elemente, Fotos werden nicht neu geladen
 function morph(a,b){
-  if(a.isEqualNode(b))return;
+  if(a.isEqualNode(b)||a._ico&&a._ico===b.outerHTML)return;
+  if(a._ico)a._ico=a._key=null;
   if(a.nodeType!==1){a.data=b.data;return}
   for(const x of [...a.attributes])if(!b.hasAttribute(x.name))a.removeAttribute(x.name);
   for(const x of b.attributes)if(a.getAttribute(x.name)!==x.value)a.setAttribute(x.name,x.value);
@@ -2203,6 +2254,7 @@ function renderModal(){
   modal.innerHTML='';
 }
 document.addEventListener('click',e=>{
+  {const m=document.querySelector('.seg2.open');if(m&&!e.target.closest('.seg2')){m.classList.remove('open');return}} // Tipp daneben schliesst nur das Menü
   const seg=e.target.closest('#board [data-d]');
   if(seg){tapTime(performance.now());const [n,m,r]=seg.dataset.d.split(','),svg=seg.closest('svg'),pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
     throwDart({n:+n,m:+m,r,x:+pt.x.toFixed(1),y:+pt.y.toFixed(1)});return}
@@ -2300,7 +2352,8 @@ document.addEventListener('click',e=>{
     case'finish':saveMatch();dropRun(G.id);G=null;hist=[];view='home';render();break;
     case'no':confirmQ=null;renderModal();break;
     case'trend':confirmQ={trend:+v};renderModal();break;
-    case'settings':confirmQ={set:1};renderModal();castInit();break;
+    case'inmenu':b.parentNode.classList.toggle('open');icons();break;
+    case'settings':document.querySelector('.seg2.open')?.classList.remove('open');confirmQ={set:1};renderModal();castInit();break;
     case'tvcast':castGo();break;
     case'tvcode':tvJoin(document.getElementById('tvcode')?.value);break;
     case'tvoff':tvOff();break;
