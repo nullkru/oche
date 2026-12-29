@@ -6,7 +6,7 @@
 <title>Oche TV</title>
 <meta name="robots" content="noindex">
 <link rel="icon" type="image/png" href="/icons/icon-192.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;800&family=Barlow+Condensed:wght@600;700&display=swap">
 <style>
 /* Läuft auch in alten TV-Browsern: kein flex-gap, kein clamp/inset, Script ohne neue Syntax. Alles in vh/em. */
 :root{--bg:#0e1210;--panel:#19201c;--panel2:#232d27;--line:#34413a;--fg:#f1ecdd;--mute:#9aa89e;--accent:#1fa463;--red:#e0463e;--gold:#f2b840;--ink:#0b0e0c}
@@ -38,6 +38,8 @@ b,h1,h2,.d{font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:
 .av2{font-size:.52em;line-height:1.35;color:var(--gold)}.av2 span{margin-right:1em}
 .big{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:2.3em;line-height:1;margin-left:.3em;flex:none}
 .act .big{color:var(--gold)}
+/* Am Wurf: Name grösser, fett und golden */
+.act .nm{font-size:1.28em;font-weight:800;color:var(--gold)}.act .s .on{font-weight:800}
 .mk{display:flex;flex:none;margin-left:.4em}
 .mk div{width:1.5em;text-align:center;color:var(--mute);line-height:1.1}
 .mk small{display:block;font-size:.55em;font-weight:600}
@@ -192,7 +194,8 @@ function draw(){
     if(card){var hc=el('div','mk sm',null,r);s.tb[0].slice(1).forEach(function(x,j){var c=el('div',x.h?'cl':'',null,hc);el('small','',x.t,c);el('span','d',(s.tb[i+1][j+1]||{}).t||'',c)})}
     if(p.big!=='')el('b','big',p.big,r);
     // Schrift so gross wie möglich: von der Höhe her, dann kleiner bis Name und Zahlen in die Breite passen
-    var fs=h/(small&&!p.mem?2.3:p.mem&&p.sub?3.5:3);r.style.fontSize=fs+'px';all.push([r,nm,av,fs]);
+    var fs=h/(small&&!p.mem?2.3:p.mem&&p.sub?3.5:3);r.style.fontSize=fs+'px';all.push([r,nm,av,fs,p.act]); // Platz für den grösseren Namen bei allen einrechnen, damit die Schrift beim Wechsel nicht springt
+
   });
   // Punktzahl bei allen gleich breit (bei Cricket mindestens 3 Stellen), damit die Spalten genau übereinander stehen
   var bigs=box.querySelectorAll('.big'),bw=0;
@@ -201,7 +204,7 @@ function draw(){
   if(bigs.length&&s.ps[0].mk){var tx=bigs[0].textContent;bigs[0].textContent='888';wide(bigs[0]);bigs[0].textContent=tx}
   for(i=0;i<bigs.length;i++)bigs[i].style.width=bw+'em';
   all.forEach(function(x){var r=x[0],nm=x[1],av=x[2],fs=x[3];
-    for(var g=0;g<14&&(textW(nm)>nm.clientWidth-1||r.scrollWidth>r.clientWidth+1||av.scrollWidth>av.clientWidth+1);g++){fs*=.93;r.style.fontSize=fs+'px'}
+    for(var g=0;g<14&&(textW(nm)*(x[4]?1:1.28)>nm.clientWidth-1||r.scrollWidth>r.clientWidth+1||av.scrollWidth>av.clientWidth+1);g++){fs*=.93;r.style.fontSize=fs+'px'}
     min=Math.min(min,fs);
   });
   all.forEach(function(x){x[0].style.fontSize=min+'px'}); // alle gleich gross
