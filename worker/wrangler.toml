@@ -25,3 +25,12 @@ binding = "DB"
 database_name = "oche"
 database_id = "5fdc7908-3d71-4923-99dd-c4ebf4483c8e"
 migrations_dir = "migrations"
+
+# TV-Anzeige: ein Raum pro gekoppeltem TV, reicht den Spielstand vom Tablet an den TV weiter (worker/src/tv.js)
+[[durable_objects.bindings]]
+name = "TV"
+class_name = "TvRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["TvRoom"]

@@ -1,4 +1,6 @@
 // Oche API: Cloudflare Worker + D1
+import { TV_CODE, TV_MAX } from './tv.js';
+export { TvRoom } from './tv.js';
 const SESSION_DAYS = 90;
 const enc = new TextEncoder();
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -351,6 +353,19 @@ async function route(req, env) {
     return pub({ ...u, name, photo, admin, player_id: player });
   }
 
+  // TV-Anzeige: Spielstand vom Tablet an den gekoppelten TV
+  if (path.startsWith('/api/tv/') && m === 'POST') {
+    const code = path.slice(8);
+    if (!TV_CODE.test(code)) throw new Err(400, 'invalid', 'Der Code hat 6 Ziffern.');
+    const raw = await req.text();
+    if (raw.length > TV_MAX) throw new Err(413, 'invalid', 'Zu viele Daten.');
+    let b; try { b = JSON.parse(raw); } catch { b = null; }
+    if (!b || typeof b !== 'object') throw new Err(400, 'invalid', 'Ungültige Daten.');
+    const r = await env.TV.get(env.TV.idFromName(code)).push(code, b);
+    if (!r.known) throw new Err(404, 'tv_unknown', 'Diesen Code zeigt gerade kein TV an.');
+    return { n: r.n };
+  }
+
   if (path === '/api/logout' && m === 'POST') {
     await env.DB.prepare('DELETE FROM sessions WHERE token=?').bind(h).run();
     return { ok: true };
@@ -563,6 +578,12 @@ export default {
         res.headers.set('Cache-Control', 'no-cache, must-revalidate');
       if (scheme === 'https') res.headers.set('Strict-Transport-Security', 'max-age=31536000');
       return res;
+    }
+    // TV holt sich den Spielstand (ohne Login, der Code ist der Schlüssel)
+    if (url.pathname.startsWith('/api/tv/') && req.headers.get('Upgrade') === 'websocket') {
+      const code = url.pathname.slice(8);
+      if (!TV_CODE.test(code)) return new Response('Code ungültig', { status: 400 });
+      return env.TV.get(env.TV.idFromName(code)).fetch(req);
     }
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     try {

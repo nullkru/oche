@@ -64,6 +64,12 @@ Ohne Secrets wird er einfach übersprungen.
 Dashboard → Workers & Pages → `oche` → **Settings → Domains & Routes → Add → Custom Domain**,
 z.B. `dart.deinedomain.ch` (die Domain muss bei Cloudflare liegen).
 
+## TV-Anzeige
+
+Zahnrad → «TV-Anzeige». Der TV zeigt `web/tv.html` (Adresse `/tv`), das Tablet schickt den Spielstand über den Worker
+(`worker/src/tv.js`, ein Durable Object pro gekoppeltem TV, im Gratis-Plan enthalten). Gekoppelt wird per Google Cast oder per Code.
+Fürs Casten wird der öffentliche Empfänger DashCast benutzt (`OCHE_CAST_APP` in `web/config.js`), der nur die Adresse der TV-Seite bekommt.
+
 ## 4. Google-Login (optional)
 
 1. https://console.cloud.google.com/auth/clients → OAuth-Client vom Typ **Web application**.
