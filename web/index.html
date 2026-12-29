@@ -1668,9 +1668,11 @@ function icoDraw(v,w){
 new MutationObserver(icons).observe(document.body,{childList:true,subtree:true});
 function applyTheme(){setTimeout(icons,0);const t=THEMES.find(x=>x[0]===SET().theme)||THEMES[0];document.documentElement.dataset.theme=t[0]==='dunkel'?'':t[0];document.querySelector('meta[name=theme-color]')?.setAttribute('content',t[2])}
 applyTheme();
-// Auto weiter: nach dem dritten Dart kurz warten, dann zum nächsten Spieler (wenn nichts anderes passiert ist)
-function autoNext(){if(!SET().auto||!G||G.winners||G.legEnd||G.pick!=null||!G.over)return;const h=hist.length,g0=G;
-  setTimeout(()=>{if(G===g0&&hist.length===h&&G.over&&!G.winners&&!G.legEnd&&!confirmQ)nextTurn()},+SET().ad||1500)}
+// Auto weiter: nach dem dritten Dart kurz warten, dann zum nächsten Spieler (wenn nichts anderes passiert ist).
+// Golf (Mirko 29.12.): schon ab dem ersten Dart. Solange noch Darts übrig sind, doppelte Wartezeit; jeder weitere Dart startet sie neu
+function autoNext(){if(!SET().auto||!G||G.winners||G.legEnd||G.pick!=null)return;
+  const early=!G.over;if(early&&!(G.type==='golf'&&G.darts.length))return;const h=hist.length,g0=G;
+  setTimeout(()=>{if(G===g0&&hist.length===h&&(G.over||early)&&!G.winners&&!G.legEnd&&!confirmQ)nextTurn()},(+SET().ad||1500)*(early?2:1))}
 // Cricket: Zeile mit Zahl und Stand des Spielers am Wurf. Bei «Grosse Tasten» folgen die Tasten, neben der Scheibe steht nur die Zahl
 const crDead=n=>G.ps.every(q=>q.k[n]>=3);
 function crRow(n,btns=''){
@@ -2310,7 +2312,7 @@ function renderModal(){
   if(confirmQ?.trend!=null){const d=trendData[confirmQ.trend];if(d){modal.innerHTML=`<div class="modal"><div class="box trendbox"><h3>${esc(d.name)} · ${esc(d.title)}</h3><small class="muted">${esc(d.label)} · ganzer Verlauf</small>${trendChart(d)}<div class="row" style="justify-content:flex-end"><button class="primary" data-a="no">Schliessen</button></div></div></div>`;return}}
   if(confirmQ?.set){const S=SET(),ch=(k,v,l)=>`<button class="${(k==='auto'?(S.auto?'1':'0'):S[k])===v?'on':''}" data-a="setopt" data-v="${k},${v}">${l}</button>`;
     modal.innerHTML=`<div class="modal"><div class="box"><h3>Einstellungen</h3>
-    <div class="opt"><label>Auto weiter</label><div class="chips">${ch('auto','0','Aus')}${ch('auto','1','Ein')}${S.auto?`<span class="chipsep" aria-hidden="true"></span>${ch('ad','1000','1 s')}${ch('ad','1500','1,5 s')}${ch('ad','2500','2,5 s')}`:''}</div><small class="muted">Ein: nach dem dritten Dart geht es automatisch zum nächsten Spieler${S.auto?', nach der gewählten Wartezeit':''}.</small></div>
+    <div class="opt"><label>Auto weiter</label><div class="chips">${ch('auto','0','Aus')}${ch('auto','1','Ein')}${S.auto?`<span class="chipsep" aria-hidden="true"></span>${ch('ad','1000','1 s')}${ch('ad','1500','1,5 s')}${ch('ad','2500','2,5 s')}`:''}</div><small class="muted">Ein: nach dem dritten Dart geht es automatisch zum nächsten Spieler${S.auto?', nach der gewählten Wartezeit':''}. Golf: schon ab dem ersten Dart, mit doppelter Wartezeit für weitere Darts.</small></div>
     <div class="opt"><label>Ton</label><div class="chips">${ch('snd','aus','Aus')}${ch('snd','ein','Ein')}</div><small class="muted">Mit Ansage.</small></div>
     <div class="opt"><label>Sprüche bei Fehlwürfen</label><div class="chips">${ch('diss','aus','Aus')}${ch('diss','moderat','Moderat')}${ch('diss','oft','Oft')}</div><small class="muted">Moderat: nur bei einigen Spielen, ab dem 2. Mal. Oft: bei jedem Spiel, ab dem 1. Mal (X01 ab dem 2.).</small></div>
     <div class="opt"><label>Bildschirm an lassen</label><div class="chips">${ch('wake','aus','Aus')}${ch('wake','tv','Mit TV')}${ch('wake','immer','Immer')}</div><small class="muted">Mit TV: kein Bildschirmschoner, solange der TV verbunden ist. Immer: solange Oche offen ist (braucht mehr Akku).</small></div>
