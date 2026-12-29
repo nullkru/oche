@@ -415,23 +415,14 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
 .playing .g-cricket .crb .prow .num{font-size:clamp(17px,4.4cqh,34px);gap:0 5px}
 .playing .g-cricket .crb .prow .num i{font-size:clamp(16px,3.8cqh,28px)}
 .playing .g-cricket .crb .prow.dead .num{font-size:clamp(14px,3cqh,22px)}
-.seg2 .segm{display:none}
-@media (min-width:600px) and (min-height:501px){
-:root[data-small] .playing .boardbox{position:relative}
-:root[data-small] .playing .seg2{position:absolute;right:0;top:0;z-index:6;flex-direction:column;align-items:stretch;gap:6px}
-:root[data-small] .playing .seg2 button{display:none;min-height:48px!important;padding:6px 16px;font-size:17px}
-:root[data-small] .playing .seg2 .segm{display:grid;place-items:center;width:44px;min-height:44px!important;padding:0;margin-left:auto;font:700 26px/1 var(--body);background:var(--panel)}
-:root[data-small] .playing .seg2.open{padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
-:root[data-small] .playing .seg2.open button:not(.segm){display:flex;align-items:center;justify-content:center;gap:8px}
-:root[data-small] .playing .seg2 button.gear{position:static;border-color:var(--line);color:var(--fg)}
-:root[data-small] .playing .seg2 button.gear::after{content:'Einstellungen'}
-:root[data-small] .playing .seg2~#board{width:min(100cqw,100cqh)}
 :root[data-small] .crb{--bs:min(100cqw - var(--cw) - 8px,100cqh)}
-:root[data-small] .playing .seg2~.pad>.prow:first-child{padding-right:52px;min-height:44px}
-:root[data-small] .playing .seg2~.keys>.muls{padding-right:52px;min-height:44px}
-:root[data-small] .playing .seg2~.sum>.disp{margin-right:52px}
-:root[data-small] .playing .seg2~div>.bt{min-height:44px;padding:0 52px;display:flex;align-items:center;justify-content:center;gap:6px}
-}
+:root[data-small] .playing .side .top{flex-wrap:nowrap}:root[data-small] .playing .side .top h2{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inmenu{position:relative;z-index:10;flex:none}
+.inmenu .segm{width:44px;padding:0;font:700 26px/1 var(--body)}
+.inmenu>div{display:none;position:absolute;right:0;top:calc(100% + 6px);width:190px;flex-direction:column;gap:6px;padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.inmenu.open>div{display:flex}
+.playing .side .inmenu>div button{min-height:50px;padding:6px 14px;font-size:17px;opacity:1}
+.inmenu .gear{display:flex;align-items:center;justify-content:center;gap:8px}.inmenu .gear::after{content:'Einstellungen'}
 @media (max-width:599px),(max-height:500px){.crb{--cw:54px;gap:6px}.playing .crb .pad{gap:4px}.playing .crb .prow.dead{min-height:20px}
   .playing .g-cricket .crb .prow .num{gap:3px;border-radius:8px}}
 /* Tactics auf ganz kleinen Displays: elf Zahlen in zwei Spalten */
@@ -558,7 +549,7 @@ function persist(){
    OLD ist nur dort an, wo es nötig ist: Browser ohne Container Queries, oder Tippen dauert wiederholt über 60 ms.
    Alles, was daran hängt (hier, setGame, Tipp-Ersatz, CSS :root[data-old]), lässt schnelle Geräte unberührt. */
 let OLD=LS.get('oche.old',null)??!window.CSS?.supports?.('container-type','size');
-// Kleinere Tablets (kurze Seite 600 bis 800 px): Eingabe-Auswahl als Menü in der Ecke statt als Zeile
+// Kleinere Tablets (kurze Seite 600 bis 800 px): Eingabe-Auswahl als Menü in der Kopfzeile statt als Zeile
 {const m=Math.min(screen.width,screen.height);document.documentElement.toggleAttribute('data-small',m>=600&&m<=800&&matchMedia('(pointer:coarse)').matches)}
 const setOld=()=>{document.documentElement.toggleAttribute('data-old',OLD)};setOld();
 // Tippen bis Bild fertig messen; 5 der letzten 8 Darts zu langsam = OLD, wird auf dem Gerät gemerkt
@@ -1686,10 +1677,14 @@ function crRow(n,btns=''){
   const st=dead?'zu':k>=3?(G.o.mode==='Ohne Punkte'?'fertig':G.o.mode==='Cut Throat'?'austeilen':'punkten'):'noch '+(3-k);
   return `<div class="prow${dead?' dead':k>=3?' mine':''}"><div class="num">${n===25?'Bull':n}<i>${dead?'':['','╱','╳','⊗'][k]}</i><em>${st}</em></div>${btns}</div>`;
 }
+const isSmall=()=>document.documentElement.hasAttribute('data-small');
+const inBtns=()=>(IN[G.type]||IN._).map(([k,l])=>`<button data-a="inm" data-v="${k}" class="${inMode(G.type)===k?'on':''}">${l}</button>`).join('')+GEAR;
+// Kleinere Tablets: Menü in der Kopfzeile, damit die Eingabe die ganze Fläche hat und die Spalten bündig sind (Mirko 29.12.)
+const inMenu=()=>isSmall()?`<div class="inmenu"><button class="segm" data-a="inmenu" title="Eingabe und Einstellungen" aria-label="Eingabe und Einstellungen">⋮</button><div>${G.pick!=null?GEAR:inBtns()}</div></div>`:'';
 function inputArea(g){
   if(G.pick!=null)return pickPad();
   const t=G.type,o=IN[t]||IN._,mo=inMode(t),tg=g.targets?g.targets(G):null;
-  const sw='<div class="seg2"><button class="segm" data-a="inmenu" title="Eingabe und Einstellungen" aria-label="Eingabe und Einstellungen">⋮</button>'+o.map(([k,l])=>`<button data-a="inm" data-v="${k}" class="${mo===k?'on':''}">${l}</button>`).join('')+GEAR+'</div>';
+  const sw=isSmall()?'':'<div class="seg2">'+inBtns()+'</div>';
   if(mo==='board'){const b=boardSVG(t==='x01'?null:tg);
     return sw+(t==='cricket'?`<div class="crb"><div class="pad${crN(G).length>7?' tac':''}">${crN(G).map(n=>crRow(n)).join('')}</div>${b}</div>`:b)}
   if(mo==='keys')return sw+keysPad();
@@ -2216,7 +2211,7 @@ function render(){
     const g=GAMES[G.type],p=G.ps[G.cur],[a,b0]=g.info(G),b=curMem(p)?'Am Wurf: '+esc(curMem(p).name)+' · '+b0:b0;
     const midTop=document.querySelector('.playing .mid')?.scrollTop??null; // null: Spiel wird neu geöffnet
     setGame(`<div class="game g-${G.type}"><div class="side">
-      <div class="top"><button data-a="home" aria-label="Menü">☰ Menü</button><h2${varOf(G.type,G.o)?' class="hv"':''}>${g.name}${vTag(G.type,G.o)}</h2><button data-a="rules" aria-label="Regeln">?</button></div>
+      <div class="top"><button data-a="home" aria-label="Menü">☰ Menü</button><h2${varOf(G.type,G.o)?' class="hv"':''}>${g.name}${vTag(G.type,G.o)}</h2><button data-a="rules" aria-label="Regeln">?</button>${inMenu()}</div>
       <div class="info"><b>${a}</b><span>${b}</span></div>
       <div class="mid"><div class="scores" style="--z:${fit.id===G.id?fit.z:1}">${G.ps.map((q,i)=>`<div class="sc${i===G.cur?' act':''}${g.alive&&!g.alive(q)?' out':''}" style="--c:${col(q.color)}" data-a="pinfo" data-v="${i}">${av(curMem(q)||q)}<div class="who"><b>${esc(q.name)}${i===leader()?CROWN:''}${G.type==='cricket'&&q.team&&i===G.cur?`<span class="now">${esc(curMem(q).name)}</span>`:''}</b>${q.team?`<small class="tm">${q.mem.map((m,k)=>k===q.mi%q.mem.length?'<b>▶ '+esc(m.name)+'</b>':esc(m.name)).join(' · ')}</small>`:''}<span class="avg">${avgOf(q)}</span><small>${G.type==='cricket'?'':g.sub(G,q)}</small>${G.type==='cricket'?g.sub(G,q):''}</div><span class="big">${g.big(q,G)}</span></div>`).join('')}</div>
       ${g.extra&&G.type!=='x01'?g.extra(G):''}${panels.map(f=>{try{return f(clone(G))||''}catch(e){return ''}}).join('')}</div>
@@ -2267,7 +2262,7 @@ function renderModal(){
   modal.innerHTML='';
 }
 document.addEventListener('click',e=>{
-  {const m=document.querySelector('.seg2.open');if(m&&!e.target.closest('.seg2')){m.classList.remove('open');return}} // Tipp daneben schliesst nur das Menü
+  {const m=document.querySelector('.inmenu.open');if(m&&!e.target.closest('.inmenu')){m.classList.remove('open');return}} // Tipp daneben schliesst nur das Menü
   const seg=e.target.closest('#board [data-d]');
   if(seg){tapTime(performance.now());const [n,m,r]=seg.dataset.d.split(','),svg=seg.closest('svg'),pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
     throwDart({n:+n,m:+m,r,x:+pt.x.toFixed(1),y:+pt.y.toFixed(1)});return}
@@ -2366,7 +2361,7 @@ document.addEventListener('click',e=>{
     case'no':confirmQ=null;renderModal();break;
     case'trend':confirmQ={trend:+v};renderModal();break;
     case'inmenu':b.parentNode.classList.toggle('open');icons();break;
-    case'settings':document.querySelector('.seg2.open')?.classList.remove('open');confirmQ={set:1};renderModal();castInit();break;
+    case'settings':document.querySelector('.inmenu.open')?.classList.remove('open');confirmQ={set:1};renderModal();castInit();break;
     case'tvcast':castGo();break;
     case'tvcode':tvJoin(document.getElementById('tvcode')?.value);break;
     case'tvoff':tvOff();break;
