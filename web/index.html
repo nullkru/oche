@@ -387,6 +387,7 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
 @keyframes slam{from{transform:scale(3);opacity:0}}
 .cheer.wob b{animation:wob .7s ease-out both}
 @keyframes wob{0%{transform:scale(.3) rotate(-12deg);opacity:0}50%{transform:scale(1.15) rotate(6deg);opacity:1}75%{transform:rotate(-3deg)}100%{transform:none}}
+.wachvid{position:fixed;left:0;top:0;width:100%;height:100%;opacity:.01;pointer-events:none;z-index:-1}
 /* TV verbunden: Tablet zeigt nur Eingabe und wer am Wurf ist */
 .tvon .sc:not(.act),.tvon .mid>:not(.scores),.tvon .side>.fin,.tvon .sc .avg,.tvon .sc .marks{display:none!important}
 @media (min-width:600px) and (orientation:landscape){.playing.tvon .game{grid-template-columns:minmax(270px,.5fr) minmax(0,1fr)}}
@@ -1607,7 +1608,7 @@ function submitSum(x,nd){
 }
 const GEAR='<button class="gear" data-a="settings" title="Einstellungen" aria-label="Einstellungen"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>';
 // Einstellungen pro Gerät (Zahnrad neben der Eingabe-Auswahl)
-const SET=()=>Object.assign({auto:false,ad:'1500',theme:'dunkel',diss:'moderat',snd:'aus'},LS.get('oche.set',{}));
+const SET=()=>Object.assign({auto:false,ad:'1500',theme:'dunkel',diss:'moderat',snd:'aus',wake:'tv'},LS.get('oche.set',{}));
 // Ton (Standard aus, funktioniert offline): Ansage per Sprachausgabe des Geräts, Geräusche werden im Browser erzeugt (keine Dateien)
 let actx=null;
 function audio(){if(SET().snd!=='ein')return null;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(e){return null}return actx}
@@ -1882,6 +1883,25 @@ const app=document.getElementById('app'),modal=document.getElementById('modal');
 // Bild des Siegers, bei Teams alle Mitglieder, bei Unentschieden alle Sieger
 function winPics(){const W=G.winners.flatMap(i=>G.ps[i].team?G.ps[i].mem:[G.ps[i]]);
   return `<div class="winpics">${W.map(p=>`<span style="--c:${col(p.color)}">${av(p,W.length>1?'xl':'xxl')}</span>`).join('')}</div>`}
+/* ---------- Bildschirm an lassen ----------
+   Wake Lock des Browsers. Kann er das nicht, hält ein unsichtbares, stummes Video das Gerät wach. */
+let wlock=null,wbusy=false,wvid=null;
+const wakeOn=()=>{const w=SET().wake;return !!token&&(w==='immer'||w==='tv'&&!!tv&&tvLive)};
+function wakeVideo(on){
+  if(!on){if(wvid){wvid.pause();wvid.remove();wvid=null}return}
+  if(!wvid){wvid=document.createElement('video');wvid.muted=true;wvid.loop=true;wvid.setAttribute('muted','');wvid.setAttribute('playsinline','');wvid.setAttribute('aria-hidden','true');wvid.className='wachvid';
+    wvid.innerHTML='<source src="/video/wach.mp4" type="video/mp4"><source src="/video/wach.webm" type="video/webm">';document.body.appendChild(wvid)}
+  wvid.play()?.catch(()=>{})}
+async function stayAwake(){
+  if(wbusy)return;
+  if(!wakeOn()){wakeVideo(false);const l=wlock;wlock=null;l?.release().catch(()=>{});return}
+  if(document.hidden||wlock&&!wlock.released)return;
+  if(!navigator.wakeLock)return wakeVideo(true);
+  wbusy=true;
+  try{wlock=await navigator.wakeLock.request('screen');wakeVideo(false)}catch(e){wlock=null;if(!document.hidden)wakeVideo(true)}
+  wbusy=false;if(!wakeOn())stayAwake()}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)stayAwake()});
+document.addEventListener('click',()=>{if(wakeOn()&&(!wlock||wlock.released))stayAwake()});
 /* ---------- TV-Anzeige ----------
    Das Tablet schickt den Spielstand als reine Daten (nur Text) an den Server, der TV (tv.html) zeichnet ihn.
    Kopplung per Google Cast oder per Code, den oche.figg.ch/tv anzeigt. tvLive = TV ist wirklich da:
@@ -1915,6 +1935,26 @@ function tvScroll(){if(!tv||!tvLive||!tvAnch.length)return;const d=document.docu
   const i=y<8?-1:y+innerHeight>=d.scrollHeight-8?1e6:tvAnch.findIndex(e=>e.isConnected&&!e.matches('.box,.nerd,.ngrp')&&e.getBoundingClientRect().bottom>30);
   if(i===tvScL)return;tvScL=i;api('tv/'+tv.code,'POST',{sc:i}).catch(()=>{})}
 document.addEventListener('toggle',()=>tvSoon(),true);
+// Ziel des Spielers am Wurf für die grosse Anzeige auf dem TV: t = gross, s = klein darunter. null = Spiel ohne festes Ziel
+function tvGoal(){
+  const p=G.ps[G.cur],t=G.type,g=GAMES[t],N=n=>n===25?'Bull':String(n),D=n=>n===25?{t:'Bull',s:'nur 50'}:{t:'D'+n,s:'Double'};
+  if(G.winners||G.pick!=null||p.done)return null;
+  const F=x=>!x?null:x.n===25?(x.any?{t:'Bull',s:'25 oder 50'}:x.m===2?D(25):{t:'25',s:'Single Bull'}):x.any?{t:String(x.n)}:x.m===2?D(x.n):x.m===3?{t:'T'+x.n,s:'Triple'}:{t:String(x.n),s:x.r==='out'?'Feld aussen':'Feld innen'};
+  switch(t){
+    case'golf':return {t:N(g.tg(G))};
+    case'across':case'dragon':case'gn':return F(G.path[p.i]);
+    case'clock':return p.i>20||p.l===0?null:{t:N(p.i<20?p.i+1:25),s:G.o.hit==='Alles'?'':G.o.hit};
+    case'shanghai':return {t:N(G.round)};
+    case'zehn':return p.s>=8?D(G.num):{t:N(G.num)};
+    case'halve':{const x=g.tg(G);return x==='D'?{t:'Double',s:'beliebig'}:x==='T'?{t:'Triple',s:'beliebig'}:{t:N(x)}}
+    case'killer':return p.kill?{t:g.targets(G).map(n=>n===25?'Bull':'D'+n).join(' '),s:'Doubles der Gegner'}:p.num?(G.o.become==='Eigene Zahl'?{t:N(p.num),s:'eigene Zahl'}:D(p.num)):null;
+    case'hare':{const x=g.tgt(G,0);return x&&{t:String(x.n)}}
+    case'fb':return p.ball?{t:'Double',s:G.o.tri==='Ja'?'oder Triple':'beliebig'}:{t:'Bull',s:G.o.ko==='Bull (50)'?'nur 50':''};
+    case'bob27':return D(g.tg(G));
+    case'jdc':{const x=g.tg(G,Math.min(G.darts.length,2));return x&&(x.sh?{t:String(x.n)}:D(x.n))}
+    case'dbl':return G.seq[p.i]?D(G.seq[p.i]):null;
+  }
+  return null}
 function tvModel(){
   const cs=getComputedStyle(document.documentElement),th={},ph={};
   ['bg','panel','panel2','line','fg','mute','accent','red','gold','ink'].forEach(k=>th[k]=cs.getPropertyValue('--'+k).trim());
@@ -1931,7 +1971,7 @@ function tvModel(){
       avg:avgOf(q).split('</i>').map(plain).filter(Boolean),
       mk:G.type==='cricket'?crN(G).map(n=>[n===25?'B':String(n),q.k[n],crDead(n)?1:0]):null})),
     darts:G.darts.map(lab),sum:plain(turnSum()),msg:G.msg||'',bad:G.bad?1:0,
-    fin:[...X.querySelectorAll('.fin b')].map(x=>x.textContent),hint:X.querySelector('.fin.none')?.textContent||'',
+    goal:tvGoal(),fin:[...X.querySelectorAll('.fin b')].map(x=>x.textContent),hint:X.querySelector('.fin.none')?.textContent||'',
     tg:[...X.querySelectorAll('.tgs span')].map(x=>[x.firstChild?.textContent||'',x.className,x.querySelector('.hico')?1:0]),tb:X.querySelector('table')?rows(X):null};
   if(G.winners){T.innerHTML=summary();const d=gDur(G);
     st.win={t:G.winners.length>1?'Unentschieden':'Gewonnen hat',n:G.winners.map(i=>G.ps[i].name).join(' & '),
@@ -1944,7 +1984,7 @@ function tvModel(){
 }
 function tvSoon(){if(tv&&token&&!tvT)tvT=setTimeout(()=>{tvT=0;tvPush()},OLD?120:30)}
 function tvEvent(big,small,diss){if(tv){tvEv={big,small,diss:diss?1:0};tvSoon()}}
-function tvSet(live,msg){const ch=live!==tvLive;tvLive=live;tvMsg=msg;
+function tvSet(live,msg){const ch=live!==tvLive;tvLive=live;tvMsg=msg;if(ch)stayAwake();
   const e=document.getElementById('tvstat');if(e)e.textContent=msg;
   if(ch){fit.key='';if(view==='game'&&G&&!confirmQ)render();else app.classList.toggle('tvon',live)}}
 async function tvPush(){
@@ -1952,7 +1992,7 @@ async function tvPush(){
   if(tvBusy){tvAgain=true;return}
   tvBusy=true;const code=tv.code,b={};
   try{
-    const {st,ph}=tvModel(),j=JSON.stringify(st);if(j!==tvLast)b.st=st;
+    const {st,ph}=tvModel();st.aw=SET().wake==='aus'?0:1;const j=JSON.stringify(st);if(j!==tvLast)b.st=st;
     const nw=Object.keys(ph).filter(k=>!tvSent[k]);if(nw.length)b.ph=Object.fromEntries(nw.map(k=>[k,ph[k]]));
     if(tvEv){b.ev=tvEv;tvEv=null}
     const r=await api('tv/'+code,'POST',b);
@@ -1965,7 +2005,7 @@ async function tvPush(){
   tvBusy=false;if(tvAgain){tvAgain=false;tvSoon()}
 }
 // Regelmässig nachfragen, ob der TV noch da ist. Kurz nach dem Verbinden öfter
-function tvTimer(){clearTimeout(tvPoll);if(!tv)return;tvPoll=setTimeout(()=>{if(!document.hidden)tvPush();tvTimer()},Date.now()<tvFast||tvFail?3000:20000)}
+function tvTimer(){clearTimeout(tvPoll);if(!tv)return;tvPoll=setTimeout(()=>{if(!document.hidden){tvPush();stayAwake()}tvTimer()},Date.now()<tvFast||tvFail?3000:20000)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)tvSoon()});
 function tvOn(code,cast){tv={code,cast:!!cast};LS.set('oche.tv',tv);tvSent={};tvLast='';tvFail=0;tvFast=Date.now()+60000;tvMsg='Verbinde …';tvPush();tvTimer();tvOptDraw()}
 function tvForget(){tv=null;LS.set('oche.tv',null);clearTimeout(tvPoll);tvSet(false,'');tvOptDraw()}
@@ -2271,6 +2311,7 @@ function renderModal(){
     <div class="opt"><label>Auto weiter</label><div class="chips">${ch('auto','0','Aus')}${ch('auto','1','Ein')}${S.auto?`<span class="chipsep" aria-hidden="true"></span>${ch('ad','1000','1 s')}${ch('ad','1500','1,5 s')}${ch('ad','2500','2,5 s')}`:''}</div><small class="muted">Ein: nach dem dritten Dart geht es automatisch zum nächsten Spieler${S.auto?', nach der gewählten Wartezeit':''}.</small></div>
     <div class="opt"><label>Ton</label><div class="chips">${ch('snd','aus','Aus')}${ch('snd','ein','Ein')}</div><small class="muted">Mit Ansage.</small></div>
     <div class="opt"><label>Sprüche bei Fehlwürfen</label><div class="chips">${ch('diss','aus','Aus')}${ch('diss','moderat','Moderat')}${ch('diss','oft','Oft')}</div><small class="muted">Moderat: nur bei einigen Spielen, ab dem 2. Mal. Oft: bei jedem Spiel, ab dem 1. Mal (X01 ab dem 2.).</small></div>
+    <div class="opt"><label>Bildschirm an lassen</label><div class="chips">${ch('wake','aus','Aus')}${ch('wake','tv','Mit TV')}${ch('wake','immer','Immer')}</div><small class="muted">Mit TV: kein Bildschirmschoner, solange der TV verbunden ist. Immer: solange Oche offen ist (braucht mehr Akku).</small></div>
     <div class="opt" id="tvopt">${tvOpt()}</div>
     <div class="opt"><label>Farben</label><div class="chips">${THEMES.map(([k,l])=>ch('theme',k,l)).join('')}</div></div>
     <small class="muted">Gilt nur auf diesem Gerät.${OLD?' Modus für ältere Geräte ist aktiv: schnellere Eingabe, weniger Effekte.':''}</small>
@@ -2393,7 +2434,7 @@ document.addEventListener('click',e=>{
     case'tvcast':castGo();break;
     case'tvcode':tvJoin(document.getElementById('tvcode')?.value);break;
     case'tvoff':tvOff();break;
-    case'setopt':{const [k,x]=v.split(','),S=SET();S[k]=k==='auto'?x==='1':x;LS.set('oche.set',S);applyTheme();renderModal();if(k==='snd'&&x==='ein'){audio();loadSnd();play('gameon')}break}
+    case'setopt':{const [k,x]=v.split(','),S=SET();S[k]=k==='auto'?x==='1':x;LS.set('oche.set',S);applyTheme();renderModal();if(k==='wake'){stayAwake();tvSoon()}if(k==='snd'&&x==='ein'){audio();loadSnd();play('gameon')}break}
     case'caminfo':confirmQ={cam:1};renderModal();break;
     case'fact':{let i;do{i=Math.random()*FACTS.length|0}while(i===lastFact&&FACTS.length>1);lastFact=i;alertBox('🎯 Dart-Fakt\n\n'+FACTS[i]);break}
     case'appupdate':appUpdate();break;
@@ -2518,7 +2559,9 @@ document.addEventListener('submit',e=>{e.preventDefault();
   if(players.some(p=>String(p.name).toLowerCase()===n.toLowerCase())){alertBox('Diesen Namen gibt es schon.');return}
   i.value='';i.blur();addPlayer(n);
 });
-render();boot();tvTimer();
+render();boot();tvTimer();stayAwake();
+// Nach dem Neuladen wieder in die laufende Cast-Sitzung, sonst beendet der TV sie irgendwann, weil kein Gerät mehr verbunden ist
+if(tv?.cast)castInit();
 </script>
 
 </body>
