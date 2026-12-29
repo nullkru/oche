@@ -282,7 +282,9 @@ tr.nowrow td{color:var(--gold)}
 .sc{cursor:pointer}
 select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:12px;min-height:48px;padding:8px 12px;font:inherit}
 .team{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:4px}
+.team .tmix{width:48px;padding:0;font-size:20px;flex:none}
 .team.act{border-color:var(--gold)} .team .tsel{width:48px;padding:0;font-size:22px;color:var(--gold)}
+@media (max-width:599px){.team .row{gap:5px;flex-wrap:nowrap}.team .row button{width:40px;padding:0;flex:none}.team .row input{padding-left:8px;padding-right:4px;min-width:0}}
 .sc .who small.tm{display:block;font-size:calc(13px*(.4 + .6*var(--z,1)));color:var(--mute)} .sc .who small.tm b{display:inline;font-size:inherit;color:var(--gold)}
 .pwshow{font:600 20px ui-monospace,monospace;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-right:auto;user-select:all}
 .logrow{padding:5px 0;border-bottom:1px solid #ffffff14;line-height:1.35}#logsel{margin-bottom:6px}
@@ -2285,7 +2287,7 @@ function render(){
     <div class="two"><div class="box"><div class="chips"><button data-a="tmode" data-v="" class="${setup.teams?'':'on'}">Einzeln</button><button data-a="tmode" data-v="1" class="${setup.teams?'on':''}">Teams</button></div>
       ${setup.draw?drawView():setup.teams?`<button data-a="draw">🎲 Teams auslosen</button>${setup.drawn?'<button class="primary" data-a="dmix">🔀 Neu mischeln</button>':''}
       <h3>Teams (Spieler antippen = ins markierte Team)</h3>
-      ${setup.teams.map((t,ti)=>`<div class="team${ti===setup.ti?' act':''}"><div class="row"><button class="tsel" data-a="tact" data-v="${ti}" aria-label="Team auswählen">${ti===setup.ti?'●':'○'}</button><input type="text" data-tn="${ti}" maxlength="30" value="${esc(t.name)}">${setup.teams.length>1?`<button class="danger" data-a="tdel" data-v="${ti}" aria-label="Team entfernen">✕</button>`:''}</div><small class="muted">${t.sel.length?t.sel.map((id,k)=>(k+1)+'. '+esc(players.find(p=>p.id===id)?.name||'?')).join(' · '):'Noch niemand'}</small></div>`).join('')}
+      ${setup.teams.map((t,ti)=>`<div class="team${ti===setup.ti?' act':''}"><div class="row"><button class="tsel" data-a="tact" data-v="${ti}" aria-label="Team auswählen">${ti===setup.ti?'●':'○'}</button><input type="text" data-tn="${ti}" maxlength="30" value="${esc(t.name)}"><button class="tmix" data-a="tname" data-v="${ti}" aria-label="Neuer Teamname" title="Neuer Teamname">🔀</button>${setup.teams.length>1?`<button class="danger" data-a="tdel" data-v="${ti}" aria-label="Team entfernen">✕</button>`:''}</div><small class="muted">${t.sel.length?t.sel.map((id,k)=>(k+1)+'. '+esc(players.find(p=>p.id===id)?.name||'?')).join(' · '):'Noch niemand'}</small></div>`).join('')}
       <button data-a="tadd">+ Team</button>
       ${players.map(p=>{const ti=setup.teams.findIndex(t=>t.sel.includes(p.id));return `<button class="pick${ti>=0?' on':''}" data-a="pick" data-v="${esc(p.id)}">${av(p)}${esc(p.name)}<span class="n">${ti>=0?esc(setup.teams[ti].name):''}</span></button>`}).join('')}`
       :`<h3>Wer spielt? (Antippen = Reihenfolge)</h3>
@@ -2428,6 +2430,7 @@ document.addEventListener('click',e=>{
     case'dmix':grabSetup();dealTeams(setup.teams,setup.teams.flatMap(t=>t.sel));render();break;
     case'tact':grabSetup();setup.ti=+v;render();break;
     case'tadd':grabSetup();setup.teams.push({name:teamName(setup.teams),sel:[]});setup.ti=setup.teams.length-1;render();break;
+    case'tname':grabSetup();setup.teams[+v].name=teamName(setup.teams);render();break;
     case'tdel':grabSetup();setup.teams.splice(+v,1);setup.ti=Math.min(setup.ti,setup.teams.length-1);render();break;
     case'opt':grabSetup();{const [oi,vi]=v.split(',').map(Number),[k,,vs]=GAMES[setup.type].opts[oi];setup.o[k]=vs[vi];render();break}
     case'start':{grabSetup();let ps=setup.sel.map(id=>players.find(p=>p.id===id)).filter(Boolean),teams=null;
