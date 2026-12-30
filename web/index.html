@@ -1105,7 +1105,7 @@ clock:{name:'Around the Clock',vars:'Variante: Nine Lives',k:'1 BIS 20',desc:'Al
   opts:[['hit','Gültig',['Alles','Nur Double','Nur Triple'],'Alles'],['skip','Double/Triple überspringt',['Nein','Ja'],'Nein'],['bull','Bull am Schluss',['Ja','Nein'],'Ja'],['nl','Variante',['Ohne','Nine Lives'],'Ohne'],['lv','Leben',[3,6,9],3,o=>o.nl==='Nine Lives']],
   init(G){const L=G.o.nl&&G.o.nl!=='Ohne';G.ps.forEach(p=>{p.i=0;p.l=L?+(G.o.lv||3):null})},
   next(G){if(G.winners||!G.o.nl||G.o.nl==='Ohne')return;const p=G.ps[G.cur];
-    if(p.i===G.ts.i){p.l--;G.bad=true;party(p.l?'Leben weg!':'Raus!',blame(p)+(p.l?' hat noch '+p.l+' Leben':' ist raus'),true)}
+    if(p.i===G.ts.i){p.l--;G.bad=true;news(p.l?'Leben weg!':'Raus!',blame(p)+(p.l?' hat noch '+p.l+' Leben':' ist raus'))}
     const al=G.ps.flatMap((q,i)=>q.l>0?[i]:[]);
     if(G.ps.length>1&&al.length===1)G.winners=al;else if(!al.length){const b=Math.max(...G.ps.map(q=>q.i));G.winners=G.ps.flatMap((q,i)=>q.i===b?[i]:[])}},
   alive:p=>p.l!==0,
@@ -1164,7 +1164,7 @@ halve:{name:'Halve-It',k:'AUCH SPLIT SCORE',desc:'Jede Runde ein Ziel. Kein Tref
   ok(G,d){const t=this.tg(G);return t==='D'?d.m===2:t==='T'?d.m===3:d.m>0&&d.n===t},
   dart(G,p,d){if(this.ok(G,d)){p.s+=val(d);G.msg='+'+val(d)}},
   next(G){const p=G.ps[G.cur];
-    if(!G.darts.some(d=>this.ok(G,d))){p.s=Math.floor(p.s/2);p.halved++;party('Halbiert!',blame(p)+' hat noch '+p.s,true)}
+    if(!G.darts.some(d=>this.ok(G,d))){p.s=Math.floor(p.s/2);p.halved++;news('Halbiert!',blame(p)+' hat noch '+p.s)}
     if(G.round>=G.seq.length&&G.cur===G.ps.length-1)G.winners=best(G)},
   info(G){const t=this.tg(G);return ['Runde '+G.round+'/'+G.seq.length,'Ziel: '+(t==='D'?'beliebiges Double':t==='T'?'beliebiges Triple':t===25?'Bull':'die '+t)]},
   targets(G){const t=this.tg(G);return typeof t==='number'?[t]:null},
@@ -1204,7 +1204,7 @@ gn:{name:'Grand National',vars:'Varianten: Profi · Hürden',one:1,k:'PFERDERENN
     G.ps.forEach(p=>{p.i=0;p.done=false;p.fin=0;p.l=+G.o.lives})},
   dart(G,p,d){pathDart(G,p,d)},
   next(G){const p=G.ps[G.cur];
-    if(!p.done&&p.i===G.ts.i){p.l--;G.bad=true;party(p.l?'Gestürzt!':'Raus!',blame(p)+(p.l?' hat noch '+p.l+' Leben':' ist aus dem Rennen'),true)}
+    if(!p.done&&p.i===G.ts.i){p.l--;G.bad=true;news(p.l?'Gestürzt!':'Raus!',blame(p)+(p.l?' hat noch '+p.l+' Leben':' ist aus dem Rennen'))}
     if(!G.ps.some(q=>q.l>0&&!q.done)){const b=Math.max(...G.ps.map(q=>q.i));G.winners=G.ps.flatMap((q,i)=>q.i===b?[i]:[])}},
   info(G){const p=G.ps[G.cur];return ['Ziel: '+acLab(G.path[p.i]),G.o.course+(G.o.fence!=='Keine'?' · mit Hürden':'')]},
   targets:G=>{const t=G.path[G.ps[G.cur].i];return t?[t.n]:null}, alive:p=>p.l>0&&!p.done,
@@ -1253,7 +1253,7 @@ bob27:{name:"Bob's 27",train:1,padD:1,k:'DOUBLES',desc:'D1 bis D20 und Bull. Tre
   tg:G=>G.round>20?25:G.round,
   dart(G,p,d){const t=this.tg(G);if(d.m===2&&d.n===t){p.s+=2*t;G.msg='+'+2*t}},
   next(G){const p=G.ps[G.cur],t=this.tg(G);
-    if(!G.darts.some(d=>d.m===2&&d.n===t)){p.s-=2*t;if(p.s<=0){p.out=true;party('Vorbei!',blame(p)+' fällt auf '+p.s,true)}}
+    if(!G.darts.some(d=>d.m===2&&d.n===t)){p.s-=2*t;if(p.s<=0){p.out=true;news('Vorbei!',blame(p)+' fällt auf '+p.s)}}
     const rest=G.ps.slice(G.cur+1).some(q=>!q.out);
     if(G.ps.every(q=>q.out)||(G.round>=G.last&&!rest))G.winners=best(G)},
   info(G){const t=this.tg(G);return ['Ziel: '+(t===25?'Bull':'D'+t),'Runde '+G.round+'/'+G.last]},
@@ -1420,14 +1420,14 @@ function nextTurn(){
   {const p=G.ps[G.cur],mb=curMem(p);(p.turns||(p.turns=[])).push({r:G.round,d:darts.map(lab),s:sum(darts.map(d=>d.t!=null?d.t:val(d))),b:G.bad||undefined,mb:mb?.name});
    if(mb)p.mi=(p.mi+1)%p.mem.length;
    logTurn(G.cur,mb,darts);G.lg=1}
-  judge();
+  judge();note='';
   const g=GAMES[G.type],tp=G.ps[G.cur],jump=g.next&&g.next(G);
   if(G.type==='golf'&&tp.team){const m=threw(tp);(m.h||(m.h=[])).push(tp.h[tp.h.length-1])}
   if(!G.winners&&!jump){
     let i=G.cur;do{i=(i+1)%G.ps.length;if(i===0)G.round++}while(g.alive&&!g.alive(G.ps[i]));
     G.cur=i;
   }
-  if(!G.winners){G.darts=[];G.over=false;G.msg='';G.bad=false;G.lg=0;G.ts=clone(G.ps[G.cur])}
+  if(!G.winners){G.darts=[];G.over=false;G.msg=note;G.bad=!!note;G.lg=0;G.ts=clone(G.ps[G.cur])}
   persist();render();
   Oche.emit('turn',{game:G.id,player:who,darts,next:G.winners?null:G.ps[G.cur].id,round:G.round});
   endCheck();
@@ -1635,7 +1635,7 @@ function submitSum(x,nd){
 }
 const GEAR='<button class="gear" data-a="settings" title="Einstellungen" aria-label="Einstellungen"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>';
 // Einstellungen pro Gerät (Zahnrad neben der Eingabe-Auswahl)
-const SET=()=>Object.assign({auto:false,ad:'1500',theme:'dunkel',diss:'moderat',snd:'aus',wake:'tv'},LS.get('oche.set',{}));
+const SET=()=>Object.assign({auto:false,ad:'1500',theme:'dunkel',diss:'moderat',snd:'aus',wake:'tv',ov:'ein'},LS.get('oche.set',{}));
 // Ton (Standard aus, funktioniert offline): Ansage per Sprachausgabe des Geräts, Geräusche werden im Browser erzeugt (keine Dateien)
 let actx=null;
 function audio(){if(SET().snd!=='ein')return null;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(e){return null}return actx}
@@ -1751,7 +1751,13 @@ const rnd=a=>a[Math.random()*a.length|0];
 let fxBag=[];
 function fxPick(){if(!fxBag.length){fxBag=['fall','burst','rise','emoji','ring'];for(let i=fxBag.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[fxBag[i],fxBag[j]]=[fxBag[j],fxBag[i]]}}return fxBag.pop()}
 const EMO=['🎯','🔥','🍺','💥','⭐','🏆','🚀','🙌'],EMO420=['🌿','🍃','🔥','😎','💨','🌿'];
+// Einblendungen aus (Mirko 30.12.): kein Jubel und kein «Daneben»-Hinweis. Sprüche und Ton haben eigene Einstellungen
+const quiet=()=>SET().ov==='aus';
+// Ereignis beim Spielerwechsel, das man wissen muss (Halbiert, Leben weg, raus). Ohne Einblendungen steht es in der Zeile unter den Darts, bis der nächste Dart kommt
+let note='';
+function news(big,small){if(quiet())note=big+' '+small;else party(big,small,true)}
 function party(big,small,diss,force){
+  if(!diss&&quiet())return;
   tvEvent(big,small,diss);
   document.querySelector('.cheer')?.remove();clearTimeout(cheerT);
   const fx=diss?'':force||fxPick(),e=document.createElement('div');e.className=diss?'cheer diss':'cheer '+fx+' '+rnd(['','slam','wob']);e.setAttribute('role','status');
@@ -2171,7 +2177,7 @@ function helpView(){
     <li><b>Daneben:</b> Die restlichen Darts der Aufnahme sind Fehlwürfe, dann ist der nächste Spieler dran.</li>
     <li><b>Weiter:</b> zum nächsten Spieler. Fehlen noch Darts, zählen sie als Fehlwürfe.</li>
     <li><b>Eingabe wählen:</b> Grosse Tasten, Scheibe oder Tasten. Die Wahl merkt sich das Gerät pro Spiel.</li>
-    <li><b>Zahnrad:</b> Einstellungen wie Auto weiter, Ton, Sprüche und Farben. Das Zahnrad gibt es auch auf der Startseite.</li>
+    <li><b>Zahnrad:</b> Einstellungen wie Auto weiter, Ton, Einblendungen, Sprüche und Farben. Das Zahnrad gibt es auch auf der Startseite.</li>
     <li><b>Eingabefeld:</b> Tippe das Feld, in dem der Dart steckt. Auf der Scheibe tippst du genau dorthin.</li></ol>
   <img class="helpimg" src="help/ui-wuerfe.jpg" alt="Fenster mit allen Würfen eines Spielers" loading="lazy">
   <ul class="steps"><li>Nach dem Antippen einer Spielerkarte (5) siehst du jede Aufnahme mit Darts und Punkten.</li>
@@ -2353,6 +2359,7 @@ function renderModal(){
     modal.innerHTML=`<div class="modal"><div class="box"><h3>Einstellungen</h3>
     <div class="opt"><label>Auto weiter</label><div class="chips">${ch('auto','0','Aus')}${ch('auto','1','Ein')}${S.auto?`<span class="chipsep" aria-hidden="true"></span>${ch('ad','1000','1 s')}${ch('ad','1500','1,5 s')}${ch('ad','2500','2,5 s')}`:''}</div><small class="muted">Ein: nach dem dritten Dart geht es automatisch zum nächsten Spieler${S.auto?', nach der gewählten Wartezeit':''}. Golf: schon ab dem ersten Dart, mit doppelter Wartezeit für weitere Darts.</small></div>
     <div class="opt"><label>Ton</label><div class="chips">${ch('snd','aus','Aus')}${ch('snd','ein','Ein')}</div><small class="muted">Mit Ansage.</small></div>
+    <div class="opt"><label>Einblendungen</label><div class="chips">${ch('ov','aus','Aus')}${ch('ov','ein','Ein')}</div><small class="muted">Jubel, «Daneben», «Halbiert!» und so weiter. Aus: Wichtiges steht nur noch klein unter den Darts. Sprüche und Ton stellst du separat ein.</small></div>
     <div class="opt"><label>Sprüche bei Fehlwürfen</label><div class="chips">${ch('diss','aus','Aus')}${ch('diss','moderat','Moderat')}${ch('diss','oft','Oft')}</div><small class="muted">Moderat: nur bei einigen Spielen, ab dem 2. Mal. Oft: bei jedem Spiel, ab dem 1. Mal (X01 ab dem 2.).</small></div>
     <div class="opt"><label>Bildschirm an lassen</label><div class="chips">${ch('wake','aus','Aus')}${ch('wake','tv','Mit TV')}${ch('wake','immer','Immer')}</div><small class="muted">Mit TV: kein Bildschirmschoner, solange der TV verbunden ist. Immer: solange Oche offen ist (braucht mehr Akku).</small></div>
     <div class="opt" id="tvopt">${tvOpt()}</div>
@@ -2480,7 +2487,7 @@ document.addEventListener('click',e=>{
     case'digit':if(v==='OK'){if(sumStr!=='')submitSum(+sumStr)}else{sumStr=v==='⌫'?sumStr.slice(0,-1):(sumStr+v).replace(/^0+(?=\d)/,'').slice(0,3);render()}break;
     case'sumdarts':{const x=confirmQ.darts;confirmQ=null;renderModal();submitSum(x,+v);break}
     case'miss':{if(!G||G.winners||G.pick!=null)break;const p0=G.ps[G.cur],left=G.over?0:3-G.darts.length;missRest();
-      if(G&&!G.winners)toast('↷ Daneben'+(left?' · '+left+(left===1?' Dart':' Darts')+' verfehlt':'')+' · '+G.ps[G.cur].name+' ist dran',p0.name);break}
+      if(G&&!G.winners&&!quiet())toast('↷ Daneben'+(left?' · '+left+(left===1?' Dart':' Darts')+' verfehlt':'')+' · '+G.ps[G.cur].name+' ist dran',p0.name);break}
     case'next':nextTurn();break;
     case'undo':undo();break;
     case'pknum':pickNum(+v);break;
