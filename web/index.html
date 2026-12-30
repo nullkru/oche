@@ -1350,7 +1350,7 @@ const threw=p=>p.team?p.mem[(p.mi+p.mem.length-1)%p.mem.length]:p;
 // Für «Halbiert!» usw.: Punkte und Leben gehören dem Team, schuld ist der Spieler
 const blame=p=>p.team?'Dank '+threw(p).name+': '+p.name:p.name;
 function startGame(type,o,ps,teams=null){
-  const sides=teams?teams.map((t,i)=>({id:'team'+i,name:String(t.name||'Team '+(i+1)).slice(0,30),color:COLORS[(i+4)%COLORS.length],team:1,mi:0,mem:t.ps.map(p=>({id:p.id,name:p.name,color:p.color,x:newX()}))}))
+  const sides=teams?teams.map((t,i)=>({id:'team'+i,name:String(t.name||'Team '+String.fromCharCode(65+i%26)).slice(0,30),color:COLORS[(i+4)%COLORS.length],team:1,mi:0,mem:t.ps.map(p=>({id:p.id,name:p.name,color:p.color,x:newX()}))}))
     :ps.map(p=>({id:p.id,name:p.name,color:p.color}));
   G={id:newId(),type,o:clone(o),ps:sides,cur:0,round:1,darts:[],over:false,msg:'',bad:false,winners:null,legEnd:false,hs:7,t0:Date.now()};
   GAMES[type].init(G);G.ts=clone(G.ps[0]);hist=[];
@@ -2421,22 +2421,25 @@ document.addEventListener('click',e=>{
     case'pick':grabSetup();if(setup.draw){const S=setup.draw.sel,i=S.indexOf(v);i<0?S.push(v):S.splice(i,1)}
       else if(setup.teams){const T=setup.teams,mine=T[setup.ti].sel.includes(v);T.forEach(t=>t.sel=t.sel.filter(x=>x!==v));if(!mine)T[setup.ti].sel.push(v)}
       else{const i=setup.sel.indexOf(v);i<0?setup.sel.push(v):setup.sel.splice(i,1)}render();break;
-    case'tmode':grabSetup();if(v){const T=LS.get('oche.teams',null)||[{sel:[]},{sel:[]}];T.forEach((t,i)=>{if(!t.name||/^Team \d+$/.test(t.name)){t.name='';t.name=teamName(T)}});setup.teams=T}else setup.teams=null;setup.ti=0;setup.draw=null;setup.drawn=false;render();break;
+    case'tmode':grabSetup();if(v){const T=LS.get('oche.teams',null)||[{sel:[]},{sel:[]}];
+      // Einmalig: früher automatisch vergebene Zufallsnamen werden zu Team A, B, C. Eigene Namen bleiben
+      const old=!LS.get('oche.mig.teamabc',false);T.forEach(t=>{if(!t.name||/^Team \d+$/.test(t.name)||old&&TEAMNAMES.includes(t.name))t.name=''});nameTeams(T);
+      if(old){LS.set('oche.teams',T);LS.set('oche.mig.teamabc',true)}setup.teams=T}else setup.teams=null;setup.ti=0;setup.draw=null;setup.drawn=false;render();break;
     case'draw':{grabSetup();const has=id=>players.some(p=>p.id===id),cur=setup.teams.flatMap(t=>t.sel).filter(has);
       setup.draw={n:Math.max(2,Math.min(drawMax(),setup.teams.length)),sel:cur.length?cur:setup.sel.filter(has)};render();break}
     case'dn':grabSetup();setup.draw.n=+v;render();break;
     case'dall':grabSetup();setup.draw.sel=setup.draw.sel.length<players.length?players.map(p=>p.id):[];render();break;
     case'dcancel':grabSetup();setup.draw=null;render();break;
-    case'dgo':{grabSetup();const {n,sel}=setup.draw,T=setup.teams.slice(0,n);while(T.length<n)T.push({name:teamName(T),sel:[]});
+    case'dgo':{grabSetup();const {n,sel}=setup.draw,T=setup.teams.slice(0,n);while(T.length<n)T.push({name:'',sel:[]});nameTeams(T);
       setup.teams=T;dealTeams(T,sel);setup.ti=0;setup.draw=null;setup.drawn=true;render();scrollTo(0,0);break}
     case'dmix':grabSetup();dealTeams(setup.teams,setup.teams.flatMap(t=>t.sel));render();break;
     case'tact':grabSetup();setup.ti=+v;render();break;
-    case'tadd':grabSetup();setup.teams.push({name:teamName(setup.teams),sel:[]});setup.ti=setup.teams.length-1;render();break;
+    case'tadd':grabSetup();setup.teams.push({name:'',sel:[]});nameTeams(setup.teams);setup.ti=setup.teams.length-1;render();break;
     case'tname':grabSetup();setup.teams[+v].name=teamName(setup.teams);render();break;
     case'tdel':grabSetup();setup.teams.splice(+v,1);setup.ti=Math.min(setup.ti,setup.teams.length-1);render();break;
     case'opt':grabSetup();{const [oi,vi]=v.split(',').map(Number),[k,,vs]=GAMES[setup.type].opts[oi];setup.o[k]=vs[vi];render();break}
     case'start':{grabSetup();let ps=setup.sel.map(id=>players.find(p=>p.id===id)).filter(Boolean),teams=null;
-      if(setup.teams){LS.set('oche.teams',setup.teams);teams=setup.teams.map(t=>({name:t.name.trim()||'Team',ps:t.sel.map(id=>players.find(p=>p.id===id)).filter(Boolean)})).filter(t=>t.ps.length)}
+      if(setup.teams){nameTeams(setup.teams);LS.set('oche.teams',setup.teams);teams=setup.teams.map(t=>({name:t.name.trim()||'Team',ps:t.sel.map(id=>players.find(p=>p.id===id)).filter(Boolean)})).filter(t=>t.ps.length)}
       if(setup.rand){ps=shuffle(ps);if(teams)teams=shuffle(teams)}
       {const ns=GAMES[setup.type].noSave||[];LS.set('oche.opts.'+setup.type,Object.fromEntries(Object.entries(setup.o).filter(([k])=>!ns.includes(k))))}if(!teams)LS.set('oche.sel',setup.sel);startGame(setup.type,setup.o,ps,teams);break}
     case'hit':{tapTime(performance.now());const [n,m,r]=v.split(',');throwDart({n:+n,m:+m,r:r||(+m===1?'out':+m===2?'D':'T')});break}
@@ -2474,8 +2477,10 @@ document.addEventListener('click',e=>{
       const f=confirmQ.ok;confirmQ=null;renderModal();f();break}
   }
 });
-// Lustige Standard-Teamnamen (Dart, Bier, Gras)
+// Lustige Teamnamen (Dart, Bier, Gras), nur über das Misch-Symbol. Standard ist Team A, B, C …
 const TEAMNAMES=['Bull-Shit','Hopfentorpedos','Triple Trouble','Die Bierdeckel','Feldschlössli-Flieger','Double Trouble','Bust & Busted','Die Pfeilgifte','Shot Shot Shot','Hopfen & Malz','Die Grasdackel','Joint Venture','High Finish','Die Kifferflitzer','Treble Bubble','Promille-Profis','Rauchzeichen','Die Stängeli','Chriesi-Schnaps-Crew','Oche-Kater','Die Bierbarone','180 Promille','Kein Plan, nur Pfeil','Die Krautrocker','Schnapsidee','Grüne Welle','Die Dartmänner','Pfeil & Bogen voll','Wasted Darts','Lauwarme Stange','Checkout Chillers','Pfeilspitzen','Bierathlon','Tripel-Bock','Madhouse Mafia','Bed & Breakfast','Robin Hoodies','Die Spätzünder','Hanf im Glück','Die Grashüpfer','Rauchpause','Die Schnapsdrosseln','Kafi Schnaps','Bullseye Brauerei','Die Abstauber','Feierabend-Pfeile','Nine-Dart-Nüchtern','Die Bogeys','Die Blüemli-Gärtner','Doppelkorn-Doubles','Tipsy Twenty'];
+// Teams ohne Namen bekommen den ersten freien Buchstaben
+function nameTeams(T){T.forEach(t=>{if(String(t.name||'').trim())return;let i=0;while(T.some(x=>x.name==='Team '+String.fromCharCode(65+i)))i++;t.name='Team '+String.fromCharCode(65+i)})}
 function teamName(T){const used=new Set((T||[]).map(t=>t.name));const free=TEAMNAMES.filter(n=>!used.has(n));return free.length?free[Math.random()*free.length|0]:'Team '+((T||[]).length+1)}
 // Teams auslosen: Spieler zufällig und möglichst gleichmässig verteilen. Neu mischeln ergibt wenn möglich andere Teams
 const drawMax=()=>GAMES[setup.type].max||6;
