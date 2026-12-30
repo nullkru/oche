@@ -1914,6 +1914,7 @@ function summary(){
 
 /* ---------- views ---------- */
 const app=document.getElementById('app'),modal=document.getElementById('modal');
+let popT=0,popDown=false; // Pop-up offen seit, Tipp hat auf der dunklen Fläche begonnen
 // Bild des Siegers, bei Teams alle Mitglieder, bei Unentschieden alle Sieger
 function winPics(){const W=G.winners.flatMap(i=>G.ps[i].team?G.ps[i].mem:[G.ps[i]]);
   return `<div class="winpics">${W.map(p=>`<span style="--c:${col(p.color)}">${av(p,W.length>1?'xl':'xxl')}</span>`).join('')}</div>`}
@@ -2343,7 +2344,7 @@ function playerInfo(i){
    <div class="row" style="justify-content:flex-end"><button class="primary" data-a="no">Schliessen</button></div></div></div>`;
 }
 function renderModal(){
-  tvSoon();
+  tvSoon();if(!modal.firstChild)popT=performance.now();
   if(confirmQ?.re&&G){const g=GAMES[G.type],O=confirmQ.re.o;
     modal.innerHTML=`<div class="modal"><div class="box"><h3>Revanche: ${esc(g.name)}</h3>${g.reOpts.map(k=>{const op=g.opts.find(x=>x[0]===k);return `<div class="opt"><label>${op[1]}</label><div class="chips">${op[2].map((v,i)=>`<button class="${O[k]===v?'on':''}" data-a="reopt" data-v="${k}|${i}">${v}</button>`).join('')}</div></div>`}).join('')}
     <div class="row" style="justify-content:flex-end"><button data-a="recancel">Zurück</button><button class="primary" data-a="rematch">Revanche starten</button></div></div></div>`;return}
@@ -2365,13 +2366,30 @@ function renderModal(){
     <div class="row" style="justify-content:flex-end"><button class="primary" data-a="no">OK</button></div></div></div>`;return}
   if(confirmQ?.pinfo!=null&&G){modal.innerHTML=playerInfo(confirmQ.pinfo);return}
   if(confirmQ?.darts!=null){modal.innerHTML=`<div class="modal"><div class="box"><p style="margin:0">${esc(confirmQ.t)}</p><div class="chips">${[1,2,3].filter(k=>checkout(confirmQ.darts,k)||G.o.out!=='Double').map(k=>`<button class="primary" data-a="sumdarts" data-v="${k}">${k}</button>`).join('')}<button data-a="no">Abbrechen</button></div></div></div>`;return}
-  if(confirmQ){modal.innerHTML=`<div class="modal"><div class="box"><p style="margin:0">${esc(confirmQ.t)}</p>${confirmQ.code?`<label>Falls du das wirklich willst, gib folgende Zahl ein: <b>${confirmQ.code}</b><input type="text" inputmode="numeric" id="cqcode" autocomplete="off"></label><small class="muted" id="cqerr"></small>`:''}<div class="row" style="justify-content:flex-end">${confirmQ.ok?'<button data-a="no">Abbrechen</button><button class="primary" data-a="yes">Ja</button>':'<button class="primary" data-a="no">OK</button>'}</div></div></div>`;return}
+  if(confirmQ){modal.innerHTML=`<div class="modal"><div class="box"><p style="margin:0">${esc(confirmQ.t)}</p>${confirmQ.code?`<label>Falls du das wirklich willst, gib folgende Zahl ein: <b>${confirmQ.code}</b><input type="text" inputmode="numeric" id="cqcode" autocomplete="off"></label><small class="muted" id="cqerr"></small>`:''}<div class="row" style="justify-content:flex-end">${confirmQ.ok?'<button data-a="no">Abbrechen</button><button class="primary" data-a="yes">'+(confirmQ.yes||'Ja')+'</button>':'<button class="primary" data-a="no">OK</button>'}</div></div></div>`;return}
   if(view==='game'&&G?.winners){
     modal.innerHTML=`<div class="modal"><div class="box win"><span class="muted">${G.winners.length>1?'Unentschieden':'Gewonnen hat'}</span>${winPics()}<h2>${G.winners.map(i=>esc(G.ps[i].name)).join(' & ')}</h2>
     ${summary()}
     <div class="winbtns"><button class="undo" data-a="undo">${UNDO}Vertippt?</button><button data-a="finish">Zum Menü</button><button class="primary" data-a="rematch">Revanche</button></div></div></div>`;return}
   modal.innerHTML='';
 }
+// Tipp auf die dunkle Fläche schliesst das Pop-up. Ginge dabei etwas verloren, fragt es zuerst nach.
+// Zählt nur, wenn der Tipp auch dort begonnen hat und das Pop-up schon kurz offen ist (sonst schliesst ein Doppeltipp es gleich wieder).
+// Der Listener sitzt auf #modal und nicht auf document, sonst meldet iOS den Tipp auf die Fläche nicht.
+const onDim=e=>e.target.classList.contains('modal');
+modal.addEventListener('pointerdown',e=>{const a=document.activeElement;
+  popDown=onDim(e)&&performance.now()-popT>350&&!(a?.matches('input')&&modal.contains(a)&&a.value)}); // Steht schon etwas im Feld, schliesst der erste Tipp nur die Tastatur
+modal.addEventListener('click',e=>{if(!onDim(e)||!popDown)return;popDown=false;closePop()});
+function closePop(){
+  const q=confirmQ,warn=(t,ok,back)=>{confirmQ={t,ok,yes:'OK',back};renderModal()};
+  if(!q){if(view==='game'&&G?.winners)warn('Das Spiel ist noch nicht gespeichert. Jetzt speichern und zum Menü?',finishGame);return}
+  if(q.re&&G&&GAMES[G.type].reOpts.some(k=>q.re.o[k]!==G.o[k]))return warn('Deine Änderungen werden nicht gespeichert.',()=>{},q);
+  const tc=q.set&&document.getElementById('tvcode')?.value.trim();
+  if(tc)return warn('Der TV ist noch nicht verbunden. Der eingetippte Code geht verloren.',()=>{},{...q,tc});
+  popBack()}
+// Pop-up zu, oder zurück zu dem, aus dem die Rückfrage kam
+function popBack(){confirmQ=confirmQ?.back||null;renderModal();const i=document.getElementById('tvcode');if(i&&confirmQ?.tc){i.value=confirmQ.tc;delete confirmQ.tc}}
+function finishGame(){saveMatch();dropRun(G.id);G=null;hist=[];view='home';render()}
 document.addEventListener('click',e=>{
   {const m=document.querySelector('.inmenu.open');if(m&&!e.target.closest('.inmenu')){m.classList.remove('open');return}} // Tipp daneben schliesst nur das Menü
   const seg=e.target.closest('#board [data-d]');
@@ -2472,8 +2490,8 @@ document.addEventListener('click',e=>{
       saveMatch();dropRun(G.id);const ps=[...G.ps.slice(1),G.ps[0]];startGame(G.type,o,ps,ps[0].team?ps.map(p=>({name:p.name,ps:p.mem})):null);renderModal();break}
     case'reopt':{const [k,i]=v.split('|'),op=GAMES[G.type].opts.find(x=>x[0]===k);confirmQ.re.o[k]=op[2][+i];renderModal();break}
     case'recancel':confirmQ=null;renderModal();break;
-    case'finish':saveMatch();dropRun(G.id);G=null;hist=[];view='home';render();break;
-    case'no':confirmQ=null;renderModal();break;
+    case'finish':finishGame();break;
+    case'no':popBack();break;
     case'trend':confirmQ={trend:+v};renderModal();break;
     case'inmenu':b.parentNode.classList.toggle('open');icons();break;
     case'settings':document.querySelector('.inmenu.open')?.classList.remove('open');confirmQ={set:1};renderModal();castInit();break;
