@@ -66,6 +66,13 @@ if(location.protocol==='http:'&&!/^(localhost|127\.0\.0\.1)$/.test(location.host
 body{background:var(--bg);color:var(--fg);font:17px/1.45 var(--body);
   padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));padding-block:14px}
 button,input{font:inherit;color:inherit}
+/* Touch: langes Drücken markiert keinen Text. Eingabefelder und Codes/Passwörter bleiben markierbar, die Maus auch */
+@media (any-pointer:coarse){
+  body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  input,textarea,select,code,.copy{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+  a[href]{-webkit-touch-callout:default}
+  img{-webkit-user-drag:none}
+}
 button{cursor:pointer;border:1px solid var(--line);background:var(--panel2);border-radius:12px;min-height:48px;padding:8px 16px;font-weight:500;touch-action:manipulation}
 button:active{transform:scale(.97)}
 button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
@@ -150,12 +157,12 @@ th.now,td.now{background:var(--panel2)}
 .toast b{font:700 22px var(--disp);color:var(--fg)}.toast small{color:var(--mute);font-size:13px}
 @keyframes toastin{from{opacity:0;transform:translate(-50%,16px)}}@keyframes toastout{to{opacity:0;transform:translate(-50%,10px)}}
 button{transition:filter .3s ease-out,transform .12s ease-out}
-button:active:not(:disabled){transform:scale(.96);filter:brightness(var(--tap,1.2));transition:none}
+button:is(:active,.held):not(:disabled){transform:scale(.96);filter:brightness(var(--tap,1.2));transition:none}
 :root[data-theme=weiss],:root[data-theme=party]{--tap:.9}
 /* Nur ältere, langsame Geräte (siehe OLD im Script) */
 :root[data-old] button,:root[data-old] .prow{transition:none}
-:root[data-old] button:active:not(:disabled){filter:none;opacity:.7}
-:root[data-old] #board [data-d]:active{filter:none}
+:root[data-old] button:is(:active,.held):not(:disabled){filter:none;opacity:.7}
+:root[data-old] #board [data-d]:is(:active,.held){filter:none}
 #board.img [data-d]{fill:#0b0c0b;fill-opacity:0}
 /* Text mit Kontur und sehr grosse Schrift zeichnet der Grafikchip auch als Flächen */
 :root[data-old] .marks span.hit i,:root[data-old] .g-cricket .prow:not(.mine):not(.dead) .num i{-webkit-text-stroke:0;text-shadow:.03em 0,-.03em 0}
@@ -190,7 +197,7 @@ button.undo:disabled svg{color:inherit}
 .prow .m1{background:var(--panel2)} .prow .m2{background:#157a49} .prow .m3{background:#b8332c}
 #board{width:100%;max-width:min(680px,calc(100dvh - 90px));aspect-ratio:1;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #board [data-d]{cursor:pointer;stroke:var(--wire);stroke-width:.5}
-#board [data-d]:active{filter:brightness(1.6)}
+#board [data-d]:is(:active,.held){filter:brightness(1.6)}
 #board text{font:600 17px var(--disp);text-anchor:middle;dominant-baseline:central;pointer-events:none}
 #board .dim{opacity:.38}
 #board .hit{pointer-events:none;stroke:var(--ink);stroke-width:1.5}
@@ -286,7 +293,7 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
 .team.act{border-color:var(--gold)} .team .tsel{width:48px;padding:0;font-size:22px;color:var(--gold)}
 @media (max-width:599px){.team .row{gap:5px;flex-wrap:nowrap}.team .row button{width:40px;padding:0;flex:none}.team .row input{padding-left:8px;padding-right:4px;min-width:0}}
 .sc .who small.tm{display:block;font-size:calc(13px*(.4 + .6*var(--z,1)));color:var(--mute)} .sc .who small.tm b{display:inline;font-size:inherit;color:var(--gold)}
-.pwshow{font:600 20px ui-monospace,monospace;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-right:auto;user-select:all}
+.pwshow{font:600 20px ui-monospace,monospace;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-right:auto;-webkit-user-select:all;user-select:all}
 .logrow{padding:5px 0;border-bottom:1px solid #ffffff14;line-height:1.35}#logsel{margin-bottom:6px}
 .clog ul{margin:4px 0 0;padding-left:20px;color:var(--mute)}.clog li{margin:2px 0}
 @media (max-width:760px), (orientation:portrait){
@@ -402,7 +409,7 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
 @media (min-width:600px) and (orientation:portrait){.playing.tvon .game{grid-template-rows:minmax(0,28fr) minmax(0,72fr)}}
 .tvcode{width:150px;min-height:48px}#tvopt small{display:block}#tvstat{color:var(--gold)}#tvstat:empty{display:none!important}
 @media (prefers-reduced-motion:reduce){.cheer i{display:none}.cheer b,#board .aim{animation:none}}
-@media (prefers-reduced-motion:reduce){button:active{transform:none}button,button:active:not(:disabled){transition:none;transform:none}}
+@media (prefers-reduced-motion:reduce){button:active{transform:none}button,button:is(:active,.held):not(:disabled){transition:none;transform:none}}
 
 /* Cricket auf Tablet: Zahlen-Kacheln links in der Eingabe grösser (Handy unverändert) */
 @media (min-width:600px) and (min-height:501px){
@@ -2126,7 +2133,7 @@ function helpView(){
     <li>Sonst: oben rechts auf <b>⋮</b> tippen und <b>«App installieren»</b> bzw. <b>«Zum Startbildschirm hinzufügen»</b> wählen.</li>
     <li>Bestätigen. Oche erscheint bei deinen Apps und auf dem Startbildschirm.</li></ol></div></div>
   <div class="box"><h3>Gut zu wissen</h3><ul class="steps"><li>Als App startet Oche ohne Browserleiste im Vollbild.</li><li>Neue Versionen kommen automatisch, du musst nichts neu installieren.</li><li>Laufende Spiele sind pro Gerät gespeichert.</li></ul></div>
-  ${meInfo?.invite?`<div class="box"><h3>Freunde einladen</h3><p style="margin:0">Mit diesem Einladungscode kommen neue Spieler bei der Registrierung in deinen Verein <b>${esc(meInfo.viewName||meInfo.clubName||'')}</b>:</p><p style="margin:0;font:700 28px var(--disp);color:var(--gold);letter-spacing:.04em">${esc(meInfo.invite)}</p></div>`:''}
+  ${meInfo?.invite?`<div class="box"><h3>Freunde einladen</h3><p style="margin:0">Mit diesem Einladungscode kommen neue Spieler bei der Registrierung in deinen Verein <b>${esc(meInfo.viewName||meInfo.clubName||'')}</b>:</p><p class="copy" style="margin:0;font:700 28px var(--disp);color:var(--gold);letter-spacing:.04em">${esc(meInfo.invite)}</p></div>`:''}
   <div class="box"><h3>Dart-Setup: so hängt das Board richtig</h3>
   <svg class="setupsk" viewBox="0 0 360 190" role="img" aria-label="Skizze: Board an der Wand, Höhe 1,73 m, Abstand 2,37 m, Diagonale 2,93 m">
 <line x1="40" y1="170" x2="350" y2="170" stroke="currentColor" stroke-width="2"/><line x1="40" y1="10" x2="40" y2="170" stroke="currentColor" stroke-width="3"/>
@@ -2193,12 +2200,18 @@ function morphKids(a,b){const B=[...b.childNodes];
 function setGame(h){
   if(!OLD||!app.firstElementChild?.classList.contains('game')){app.innerHTML=h;return}
   const t=document.createElement('template');t.innerHTML=h;morphKids(app,t.content)}
-// OLD: Tipp im Spiel selber erkennen. Der Browser verwirft ihn, wenn der Finger lange liegt, leicht rutscht oder sich das Bild inzwischen ändert
-let tp=null,eatClick=false;
-document.addEventListener('pointerdown',e=>{eatClick=false;tp=null;if(!OLD||view!=='game'||e.pointerType==='mouse')return;
-  const t=e.target.closest?.('.game [data-a],#board [data-d]');if(t)tp={id:e.pointerId,t,x:e.clientX,y:e.clientY}},{passive:true});
-document.addEventListener('pointercancel',()=>{tp=null});
-document.addEventListener('pointerup',e=>{const p=tp;if(!p||p.id!==e.pointerId)return;tp=null;
+// Tipp selber erkennen. Der Browser verwirft ihn, wenn der Finger lange liegt, leicht rutscht oder sich das Bild inzwischen ändert.
+// OLD: im Spiel jeder Tipp. Sonst nur langes Drücken: Der Knopf bleibt gedrückt und zählt beim Loslassen
+let tp=null,eatClick=false,touch=false;
+const HOLD=400;
+let heldT=0,heldEl=null;
+const held=t=>{clearTimeout(heldT);heldEl?.classList.remove('held');heldEl=null;if(t)heldT=setTimeout(()=>{heldEl=t;t.classList.add('held')},HOLD/2)};
+document.addEventListener('pointerdown',e=>{eatClick=false;tp=null;held();touch=e.pointerType!=='mouse';if(!touch)return;
+  const own=OLD&&view==='game'?e.target.closest?.('.game [data-a],#board [data-d]'):null,t=own||e.target.closest?.('button,#board [data-d]');
+  if(t){held(t);tp={id:e.pointerId,t,x:e.clientX,y:e.clientY,at:own?0:e.timeStamp+HOLD}}},{passive:true});
+document.addEventListener('contextmenu',e=>{if(touch&&!e.target.closest?.('input,textarea,select,code,.copy,a[href]'))e.preventDefault()});
+document.addEventListener('pointercancel',()=>{tp=null;held()});
+document.addEventListener('pointerup',e=>{held();const p=tp;if(!p||p.id!==e.pointerId)return;tp=null;if(e.timeStamp<p.at)return;
   if(Math.hypot(e.clientX-p.x,e.clientY-p.y)>24||!p.t.isConnected||p.t.disabled)return;
   eatClick=true;p.t.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,clientX:p.x,clientY:p.y}))});
 document.addEventListener('click',e=>{if(eatClick&&e.isTrusted){eatClick=false;e.stopImmediatePropagation();e.preventDefault()}},true);
