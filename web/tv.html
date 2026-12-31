@@ -187,7 +187,7 @@ function draw(){
   s.ps.forEach(function(p,i){
     var r=el('div','p'+(p.act?' act':'')+(p.out?' out':''),null,box);r.style.setProperty('--c',p.c);r.style.height=h+'px';if(i>(two?1:0))r.style.marginTop=gap+'px';
     pic(p,r);var w=el('div','w',null,r),nm=el('div','nm',p.n,w);if(p.lead)el('span','cr','★',nm);
-    if(p.mem){var ms=el('div','s',null,w);p.mem.forEach(function(x,j){if(j)ms.appendChild(document.createTextNode(' · '));el('span',x.on?'on':'',(x.on?'▶ ':'')+x.n,ms)})}
+    if(p.mem){var ms=el('div','s',null,w);p.mem.forEach(function(x,j){if(j)ms.appendChild(document.createTextNode(' · '));el('span',x.on?'on':'',(x.on&&p.act?'▶ ':'')+x.n,ms)})}
     if(p.sub&&!small)el('div','s',p.sub,w);
     var av=el('div','av2',null,w);p.avg.forEach(function(x){el('span','',x,av)});
     if(p.mk){var mk=el('div','mk',null,r);p.mk.forEach(function(x){var c=el('div',x[2]?'dead':x[1]>=3?'cl':'',null,mk);el('small','',x[0],c);mark(x[1],c)})}
