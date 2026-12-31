@@ -286,6 +286,10 @@ img.av{object-fit:cover;background:var(--panel2)}
 @media (max-width:599px),(max-height:500px){.winpics .av.xxl{width:104px;height:104px;font-size:52px}.winpics .av.xl{width:68px;height:68px;font-size:34px}}
 .pinfo h2{font-size:38px}.pinfo .row{align-items:center;gap:16px}
 .pinfo td:nth-child(2){white-space:normal;text-align:left}
+.tedrow{cursor:pointer}.tedrow td{padding-top:11px;padding-bottom:11px}.tedrow:active td{background:var(--panel2)}.pen{margin-left:10px;color:var(--mute);font-size:15px}
+.ted .slot{min-height:58px;font-size:24px;padding:4px}.ted .slot.on{border:2px solid var(--gold);color:var(--gold)}
+.ted .muls button{min-height:48px;padding:4px;color:#fff}.ted .nums{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}.ted .bulls{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}
+.ted .nums button,.ted .bulls button{min-height:48px;padding:2px;font:700 20px var(--disp)}.ted .nums button.on{border-color:var(--gold)}
 tr.nowrow td{color:var(--gold)}
 .sc{cursor:pointer}
 select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:12px;min-height:48px;padding:8px 12px;font:inherit}
@@ -1380,10 +1384,12 @@ function pickPad(){
 // Marks per Round (MPR): Treffer auf das aktuelle Ziel, Single 1, Double 2, Triple 3 (Bull 25 = 1, 50 = 2)
 const NOMPR=['x01','high','sc','c121','rco'],PROG=['clock','across','dragon','gn','hare'];
 function mprTg(G){if(NOMPR.includes(G.type)||G.pick!=null)return null;if(G.type==='halve'&&!GAMES.halve.targets(G))return 'ok';const g=GAMES[G.type];return g.targets?g.targets(G):null}
+// Beim Neurechnen (rerun) laufen dieselben Regeln, aber ohne Anzeige, Ton, Speichern und Meldungen
+let replaying=false;
 function throwDart(d){
   if(G.pick!=null){if(d.n>=1&&d.n<=20||d.n===25)pickNum(d.n);return}
   if(G.over||G.winners||G.darts.length>=3)return;
-  hist.push(clone(G));G.msg='';G.bad=false;d={...d,ms:gms()};if(G.type==='cricket'&&d.m&&crDone(d.n))d={...d,n:0,m:0,r:'miss'};const tg0=mprTg(G);G.darts.push(d); // Ziel vor dem Eintragen lesen: bei JDC hängt es von der Dart-Nummer ab
+  hist.push(clone(G));G.msg='';G.bad=false;d={...d,ms:replaying?d.ms:gms()};if(G.type==='cricket'&&d.m&&crDone(d.n))d={...d,n:0,m:0,r:'miss',w:[d.n,d.m,d.r]};const tg0=mprTg(G);G.darts.push(d); // Ziel vor dem Eintragen lesen: bei JDC hängt es von der Dart-Nummer ab
   {const p=G.ps[G.cur],i0=p.i,a0=p.a,s0=p.s||0,pts0=p.pts||0;GAMES[G.type].dart(G,p,d);
    const mb=curMem(p);if(mb){mb.nd=(mb.nd||0)+1;mb.sc=(mb.sc||0)+(G.type==='x01'?(p.pts||0)-pts0:val(d))}
    if(G.type!=='x01'){p.nd=(p.nd||0)+1;p.tp=(p.tp||0)+val(d);
@@ -1392,23 +1398,23 @@ function throwDart(d){
      const mk=G.type==='cricket'?ok:PROG.includes(G.type)?((p.i>i0||p.a>a0)?d.m:0):tg0==='ok'?(ok?d.m:0):tg0&&tg0.includes(d.n)?d.m:0;
      p.mk=(p.mk||0)+mk;if(mb)mb.mk=(mb.mk||0)+mk}}
   if(G.darts.length>=3)G.over=true;
-  track(d);mul=1;cheer();
+  track(d);if(replaying)return;mul=1;cheer();
   if(navigator.vibrate)try{navigator.vibrate(15)}catch(e){}
   if(!(OLD&&inMiss)){persist();render()} // OLD: bei «Daneben» nur einmal am Schluss
   Oche.emit('dart',{game:G.id,player:G.ps[G.cur].id,dart:{n:d.n,m:d.m,r:d.r,src:d.src||'ui'},index:G.darts.length-1,msg:G.msg});
   endCheck();if(!inMiss)autoNext();
 }
 // Ereignis "Spiel vorbei" genau einmal pro Sieg melden. «Halbiert!», «Raus!», «daneben» usw. verdecken den Siegesbildschirm nicht
-function endCheck(){if(G?.winners&&!G.ended){document.querySelector('.cheer.diss')?.remove();G.ended=true;G.t1=Date.now();persist();Oche.emit('game:end',{game:G.id,gameType:G.type,winners:G.winners.map(i=>G.ps[i].id),state:clone(G)})}}
+function endCheck(){if(!replaying&&G?.winners&&!G.ended){document.querySelector('.cheer.diss')?.remove();G.ended=true;G.t1=Date.now();persist();Oche.emit('game:end',{game:G.id,gameType:G.type,winners:G.winners.map(i=>G.ps[i].id),state:clone(G)})}}
 // «Daneben»: restliche Darts der Aufnahme als Fehlwürfe zählen und weitergeben (ein Schritt zum Rückgängigmachen)
 let inMiss=false;
 function missRest(){
   if(G?.pick!=null)return;
   if(!G||G.winners)return;const h0=hist.length;
   inMiss=true;try{while(!G.over&&!G.winners&&G.darts.length<3)throwDart({n:0,m:0,r:'miss'})}finally{inMiss=false}
-  if(OLD&&G.winners){persist();render()}
+  if(OLD&&G.winners&&!replaying){persist();render()}
   if(!G.winners)nextTurn();
-  hist.splice(h0+1);persist();
+  hist.splice(h0+1);if(!replaying)persist();
 }
 function nextTurn(){
   if(G?.pick!=null)return;
@@ -1429,17 +1435,99 @@ function nextTurn(){
     G.cur=i;
   }
   if(!G.winners){G.darts=[];G.over=false;G.msg=note;G.bad=!!note;G.lg=0;G.ts=clone(G.ps[G.cur])}
+  if(replaying)return;
   persist();render();
   Oche.emit('turn',{game:G.id,player:who,darts,next:G.winners?null:G.ps[G.cur].id,round:G.round});
   endCheck();
 }
 // Eine Aufnahme ins Protokoll: Spieler-Index, Mitglied (Team), Runde, Darts (S20/D20/T20/S25/D25, M = Fehlwurf, - = per Daneben/Weiter aufgefüllt, =x Summe), Zeit ab Start in ms, Bust
 function logTurn(i,mb,darts){const l=glog();if(!l)return;G.tn=(G.tn||0)+1;
-  l.t.push({n:G.tn,p:i,...(mb?{m:mb.id}:{}),r:G.round,d:darts.map(enc),ms:darts.map(d=>d.ms??null),...(darts[0]?.nd?{nd:darts[0].nd}:{}),...(G.bad?{b:1}:{})});glSave()}
+  l.t.push({n:G.tn,p:i,...(mb?{m:mb.id}:{}),r:G.round,d:darts.map(enc),ms:darts.map(d=>d.ms??null),...(darts[0]?.nd?{nd:darts[0].nd}:{}),...rawOf(darts),...(G.bad?{b:1}:{})});if(!replaying)glSave()}
+// x: genaue Würfe, wo die Kurzform nicht reicht (Single innen, Treffer auf eine geschlossene Cricket-Zahl)
+const rawOf=D=>{const x=D.map(d=>d.w?d.w.join():d.m===1&&d.r==='in'?d.n+',1,in':'');return x.some(Boolean)?{x}:{}};
 function undo(){if(!hist.length)return;sumStr='';mul=1;document.querySelector('.cheer')?.remove();
   {const l=glog(),last=G.darts[G.darts.length-1];if(l){l.u.push({ms:gms(),r:G.round,p:G.cur,d:last?enc(last):null})}}
   G=hist.pop();
   {const l=glog();if(l){l.t=l.t.filter(x=>x.n<=(G.tn||0));glSave()}}persist();render();Oche.emit('undo',{game:G.id,state:clone(G)})}
+
+/* ---------- Würfe nachträglich ändern (Mirko 31.12.) ----------
+   Das Spiel wird vom Startzustand (Protokoll s0) mit allen Aufnahmen neu gerechnet, so stimmen Punkte, Reihenfolge, Statistik und «Zurück». */
+function decDart(e,x){
+  if(x){const [n,m,q]=x.split(',');return {n:+n,m:+m,r:q}}
+  if(e==='-'||e==='M')return {n:0,m:0,r:'miss'};
+  const m={S:1,D:2,T:3}[e[0]];return {n:+e.slice(1),m,r:m===1?'out':m===2?'D':'T'}}
+// Alle bisherigen Aufnahmen mit den genauen Würfen, am Schluss die laufende (now)
+function allTurns(){
+  const l=glog(),seen={};
+  hist.forEach(h=>{if(h.darts.length)seen[(h.tn||0)+1]=h.darts}); // Spiele von vor diesem Update: genaue Felder aus dem Verlauf holen
+  const T=l.t.filter(t=>t.n<=(G.tn||0)).map(t=>({n:t.n,p:t.p,m:t.m,d:t.d.map((e,i)=>{const ms=t.ms?.[i]??null;
+    if(e[0]==='=')return {t:+e.slice(1),nd:t.nd||3,ms};
+    const h=seen[t.n]?.[i];if(!t.x&&h&&h.t==null&&enc({...h,r:''})===enc({...decDart(e),r:''}))return {n:h.n,m:h.m,r:h.r,ms};
+    return {...decDart(e,t.x?.[i]),ms}})}));
+  if(G.darts.length)T.push({n:(G.tn||0)+1,p:G.cur,m:curMem(G.ps[G.cur])?.id,now:1,d:G.darts.map(d=>d.t!=null?{...d}:d.w?{n:d.w[0],m:d.w[1],r:d.w[2],ms:d.ms}:{...d})});
+  return T}
+// Rechnet alles neu und gibt das Ergebnis zurück, ohne am laufenden Spiel etwas zu ändern. cut = Nummer der ersten Aufnahme, die nicht mehr passt; lost = weggefallene spätere Darts
+function rerun(T,ed){
+  const G0=G,h0=hist,l0=glog(),n0=note,out={cut:0,lost:0};
+  G=clone(l0.s0);hist=[];replaying=true;GL[G0.id]={...l0,t:[]};
+  if(G.pick!=null){G.ps.forEach((p,i)=>p.num=G0.ps[i].num);G.pick=null;G.ts=clone(G.ps[0])}
+  try{for(const t of T){
+    if(G.winners||G.cur!==t.p||curMem(G.ps[G.cur])?.id!==t.m||t.d[0]?.t!=null&&!G.ps[G.cur].open){out.cut=t.n;break}
+    let k=0;
+    for(;k<t.d.length&&!G.over&&!G.winners;k++){const d=t.d[k];
+      if(d.t!=null)addSum(d.t,G.ps[G.cur].s===d.t?d.nd:3,d.ms);else throwDart(d)}
+    if(t.n!==ed)out.lost+=t.d.length-k;
+    if(t.now||G.winners)continue;
+    // Fehlwürfe am Schluss und der Wechsel sind wie im Spiel ein einziger Schritt für «Zurück»
+    let z=0;while(z<G.darts.length&&G.darts[G.darts.length-1-z].r==='miss')z++;
+    const h=hist.length-z;nextTurn();if(z)hist.splice(h+1)}
+    out.G=G;out.hist=hist;out.t=GL[G0.id].t;
+  }finally{replaying=false;G=G0;hist=h0;GL[G0.id]=l0;note=n0}
+  return out}
+// Kern des Spielstands, um zu prüfen, ob das Neurechnen ohne Änderung genau das laufende Spiel ergibt
+const coreOf=g=>JSON.stringify([g.cur,g.round,g.leg,g.winners,g.over,g.darts.map(lab),g.ps.map(p=>Object.entries({...p,turns:0,x:0,streak:0,mem:p.mem?.map(m=>[m.id,m.nd,m.sc,m.mk])}).sort(([a],[b])=>a<b?-1:1))]);
+let canEdit={};
+function editable(){ // Ergebnis pro Spielstand merken
+  if(!G||G.winners||G.pick!=null)return false;if(canEdit.G===G&&canEdit.h===hist.length)return canEdit.ok;
+  let ok=false;try{if(glog()?.s0)ok=coreOf(rerun(allTurns()).G)===coreOf(G)}catch(e){replaying=false}
+  canEdit={G,h:hist.length,ok};return ok}
+const inOut=()=>['golf','across','gn'].includes(G.type); // hier zählt, ob das Single innen oder aussen ist
+const dLab=d=>lab(d)+(inOut()&&d.m===1&&d.n!==25?(d.r==='in'?' innen':' aussen'):'');
+function openEdit(i,k){
+  if(!editable()){confirmQ={t:G?.winners?'Das Spiel ist fertig. Tippe auf «Vertippt?», um noch etwas zu ändern.':'Bei diesem Spiel lassen sich die Würfe nicht nachträglich ändern. Mit «Zurück» geht es weiterhin.',ok:null,back:{pinfo:i}};return renderModal()}
+  const t=allTurns().filter(x=>x.p===i)[k];if(!t)return;
+  // Angezeigt wird, was gezählt hat; unveränderte Darts behalten ihren genauen Wurf
+  confirmQ={ted:{i,k,n:t.n,now:t.now,d:t.d.map(d=>({...d})),o:JSON.stringify(t.d),a:0,mul:t.d[0]?.m||1,inn:t.d[0]?.r==='in'},back:{pinfo:i}};renderModal()}
+function editView(){
+  const q=confirmQ.ted,p=G.ps[q.i],T=allTurns().find(x=>x.n===q.n),who=p.team?p.mem.find(m=>m.id===T.m)?.name:'',tot=q.d[0]?.t!=null,io=inOut(),
+    M=io?[[1,0,'Single aussen'],[1,1,'Single innen'],[2,0,'Double'],[3,0,'Triple']]:[[1,0,'Single'],[2,0,'Double'],[3,0,'Triple']],
+    sel=(m,inn)=>q.mul===m&&(m!==1||!io||!!q.inn===!!inn),cur=q.d[q.a];
+  return `<div class="modal"><div class="box ted"><h3>${esc(p.name)} · Aufnahme ${q.k+1}${who?' · '+esc(who):''}</h3>
+   ${tot?`<label style="display:grid;gap:8px">Punkte dieser Aufnahme<input type="text" inputmode="numeric" id="tedsum" maxlength="3" autocomplete="off" value="${q.d[0].t}"></label>
+     <div class="opt"><label>Darts (nur beim Ausmachen wichtig)</label><div class="chips">${[1,2,3].map(n=>`<button class="${q.d[0].nd===n?'on':''}" data-a="tednd" data-v="${n}">${n}</button>`).join('')}</div></div>`
+   :`<div class="darts">${Array.from({length:q.now?q.d.length:3},(_,j)=>`<button class="slot${q.d[j]?' f':''}${j===q.a?' on':''}" data-a="tedslot" data-v="${j}" ${j>q.d.length?'disabled':''}>${q.d[j]?dLab(q.d[j]):'–'}</button>`).join('')}</div>
+     <div class="muls" style="grid-template-columns:repeat(${M.length},1fr)">${M.map(([m,n,l])=>`<button class="m${m}${sel(m,n)?' sel':''}" data-a="tedmul" data-v="${m},${n}">${l}</button>`).join('')}</div>
+     <div class="nums">${Array.from({length:20},(_,j)=>j+1).map(n=>`<button class="${cur&&cur.n===n&&cur.m===q.mul?'on':''}" data-a="tedhit" data-v="${n}">${['','','D','T'][q.mul]+n}</button>`).join('')}</div>
+     <div class="bulls"><button data-a="tedhit" data-v="25,1">25</button><button data-a="tedhit" data-v="25,2">Bull</button><button data-a="tedhit" data-v="0">Miss</button>${G.type==='golf'&&!q.now&&q.d.length>1&&q.a===q.d.length-1?'<button data-a="teddel">Nicht geworfen</button>':''}</div>`}
+   <small class="muted">Alle Aufnahmen danach werden neu gerechnet.</small>
+   <div class="row" style="justify-content:flex-end"><button data-a="no">Abbrechen</button><button class="primary" data-a="tedsave">Speichern</button></div></div></div>`}
+const tedChanged=q=>JSON.stringify(q.d)!==q.o||q.d[0]?.t!=null&&document.getElementById('tedsum')?.value.trim()!==String(q.d[0].t);
+function saveEdit(){
+  const q=confirmQ.ted;
+  if(q.d[0]?.t!=null){const v=document.getElementById('tedsum').value.trim(),x=+v;
+    if(!/^\d+$/.test(v)||x>180||NOSUM.includes(x)){toast(v+' geht nicht mit 3 Darts');return}q.d[0].t=x}
+  if(!tedChanged(q)){popBack();return}
+  const T=allTurns(),t=T.find(x=>x.n===q.n),from=t.d;t.d=q.d;let R;
+  try{R=rerun(T,q.n)}catch(e){replaying=false;alertBox('Das hat nicht geklappt. Es wurde nichts geändert.');return}
+  // Summe, die das Leg beendet, muss mit Double machbar sein
+  if(q.d[0]?.t!=null&&G.o.out==='Double'&&!checkout(q.d[0].t,3)&&R.hist.some(h=>(h.tn||0)+1===q.n&&!h.darts.length&&h.ps[q.i].s===q.d[0].t)){toast(q.d[0].t+' kann man nicht auf Double ausmachen');return}
+  const go=()=>{const l=glog();l.t=R.t;(l.e||(l.e=[])).push({ms:gms(),n:q.n,p:q.i,a:from.map(enc),b:q.d.map(enc),...(R.cut?{cut:R.cut}:{})});
+    document.querySelector('.cheer')?.remove();sumStr='';mul=1;G=R.G;hist=R.hist;glSave();confirmQ=G.winners?null:{pinfo:q.i};persist();render();
+    Oche.emit('undo',{game:G.id,state:clone(G)});endCheck();toast('Aufnahme geändert',G.ps[q.i].name)};
+  const rest=R.cut?T.filter(x=>x.n>=R.cut).length:0;
+  if(!rest&&!R.lost)return go();
+  confirmQ={t:(rest?(R.G.winners?'Mit dieser Änderung ist das Spiel schon früher fertig':'Mit dieser Änderung stimmt die Reihenfolge der Spieler danach nicht mehr')+`. ${rest===1?'Die letzte Aufnahme fällt':'Die letzten '+rest+' Aufnahmen fallen'} weg.`
+    :`Mit dieser Änderung ${R.lost===1?'fällt 1 späterer Dart':'fallen '+R.lost+' spätere Darts'} weg, weil die Aufnahme dann schon vorher endet.`)+' Trotzdem ändern?',ok:go,yes:'Ändern',back:confirmQ};renderModal()}
 
 /* ---------- board ---------- */
 const ORDER=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
@@ -1628,21 +1716,25 @@ function bigPad(n){
   rows.push(`<button class="m0" data-a="hit" data-v="0,0,miss" ${off}>Miss<small>1 Dart verfehlt</small>${st(0,'miss')}</button>`);
   return `<div class="big1${golf?' golf':''}"><div class="bt">Ziel: <b>${n===25?'Bull':pd?'D'+n:n}</b></div>${rows.join('')}</div>`;
 }
+const NOSUM=[163,166,169,172,173,175,176,178,179]; // mit 3 Darts nicht möglich
 function submitSum(x,nd){
   const p=G.ps[G.cur];if(G.over||G.winners||G.darts.length||!p.open)return;
   const o=G.o.out,r=p.s-x;
-  if(x>180||[163,166,169,172,173,175,176,178,179].includes(x)){sumStr='';alertBox(x+' ist mit 3 Darts nicht möglich.');return}
+  if(x>180||NOSUM.includes(x)){sumStr='';alertBox(x+' ist mit 3 Darts nicht möglich.');return}
   if(r===0&&o==='Double'&&!checkout(x,3)){sumStr='';alertBox(x+' kann man nicht auf Double ausmachen.');return}
   if(r===0&&!nd){confirmQ={t:'Check! Mit wie vielen Darts?',darts:x};renderModal();return}
-  nd=nd||3;sumStr='';
-  hist.push(clone(G));G.msg='';G.bad=false;G.darts.push({t:x,nd,ms:gms()});p.nd+=nd;G.over=true;
+  nd=nd||3;sumStr='';addSum(x,nd,gms());cheer();persist();render();setTimeout(autoNext);
+  Oche.emit('dart',{game:G.id,player:p.id,total:x,darts:nd,src:'sum',msg:G.msg});
+  endCheck();
+}
+function addSum(x,nd,ms){
+  const p=G.ps[G.cur],o=G.o.out,r=p.s-x;
+  hist.push(clone(G));G.msg='';G.bad=false;G.darts.push({t:x,nd,ms});p.nd+=nd;G.over=true;
   const mb=curMem(p);if(mb){mb.nd=(mb.nd||0)+nd;if(!(r<0||(r===1&&o!=='Straight')))mb.sc=(mb.sc||0)+x}
   if(r<0||(r===1&&o!=='Straight')){G.msg='Bust!';G.bad=true}
   else{p.s=r;p.pts+=x;
     if(r===0){legWon(G,p);p.legs++;if(p.legs>=G.o.legs)G.winners=[G.cur];else{G.legEnd=true;G.msg='Leg für '+p.name+'!'}}}
-  track(null,x);cheer();persist();render();setTimeout(autoNext);
-  Oche.emit('dart',{game:G.id,player:p.id,total:x,darts:nd,src:'sum',msg:G.msg});
-  endCheck();
+  track(null,x);
 }
 const GEAR='<button class="gear" data-a="settings" title="Einstellungen" aria-label="Einstellungen"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>';
 // Einstellungen pro Gerät (Zahnrad neben der Eingabe-Auswahl)
@@ -1769,6 +1861,7 @@ const quiet=()=>SET().ov==='aus';
 let note='';
 function news(big,small){if(quiet())note=big+' '+small;else party(big,small,true)}
 function party(big,small,diss,force){
+  if(replaying)return;
   if(!diss&&quiet())return;
   tvEvent(big,small,diss);
   document.querySelector('.cheer')?.remove();clearTimeout(cheerT);
@@ -1846,7 +1939,7 @@ function judge(){
   const w=threw(p); // Teams: jeder hat seine eigene Serie
   w.streak=b?(w.streak||0)+1:0;
   const oft=SET().diss==='oft'&&G.type!=='x01',pts=['x01','high','sc'].includes(G.type); // X01: nie beim ersten Mal, wenig Punkte sind trotzdem Treffer (Mirko)
-  if(w.streak<(oft?1:2)||SET().diss==='aus'||cheered)return;
+  if(replaying||w.streak<(oft?1:2)||SET().diss==='aus'||cheered)return;
   party(w.streak>1?w.streak+(pts?'× schwach':'× daneben'):G.bad?'Bust!':pts?'Schwach!':'Daneben!',dissPick(Math.min(w.streak,4)).replace(/\{n\}/g,w.name),true);
 }
 
@@ -2358,7 +2451,7 @@ function playerInfo(i){
   const ml=q.team?`<div class="tablewrap"><table><tr><th>Spieler</th><th>Darts</th><th>Ø / 3 Darts</th></tr>${q.mem.map((x,k)=>`<tr${k===q.mi%q.mem.length?' class="nowrow"':''}><td>${esc(x.name)}${k===q.mi%q.mem.length?' (am Wurf)':''}</td><td>${x.nd||0}</td><td>${x.nd?(x.sc/x.nd*3).toFixed(1):'–'}</td></tr>`).join('')}</table></div>`:'';
   if(i===G.cur&&G.darts.length&&q.team)T[T.length-1].mb=curMem(q).name;
   return `<div class="modal"><div class="box pinfo"><div class="row">${av(curMem(q)||q,'xxl')}<div><h2>${esc(q.name)}</h2><div class="avg muted">${avgOf(q).replace(/<\/?i>/g,' ')}</div></div></div>
-   ${ml}<h3>Würfe in diesem Spiel</h3>${T.length?`<div class="tablewrap"><table><tr><th>Aufnahme</th><th>Darts</th><th>Punkte</th></tr>${T.map((t,k)=>`<tr${t.now?' class="nowrow"':''}><td>${k+1}${t.now?' (läuft)':''}${t.mb?' · '+esc(t.mb):''}</td><td>${t.d.map(esc).join(' · ')}</td><td>${t.s}${t.b?' Bust':''}</td></tr>`).reverse().join('')}</table></div>`:'<p class="muted" style="margin:0">Noch keine Würfe.</p>'}
+   ${ml}<h3>Würfe in diesem Spiel</h3>${T.length?`<small class="muted">Falsch eingegeben? Tippe auf eine Aufnahme, um sie zu ändern.</small><div class="tablewrap"><table><tr><th>Aufnahme</th><th>Darts</th><th>Punkte</th></tr>${T.map((t,k)=>`<tr class="tedrow${t.now?' nowrow':''}" data-a="tedit" data-v="${i},${k}"><td>${k+1}${t.now?' (läuft)':''}${t.mb?' · '+esc(t.mb):''}</td><td>${t.d.map(esc).join(' · ')}</td><td>${t.s}${t.b?' Bust':''}<span class="pen" aria-hidden="true">✎</span></td></tr>`).reverse().join('')}</table></div>`:'<p class="muted" style="margin:0">Noch keine Würfe.</p>'}
    <div class="row" style="justify-content:flex-end"><button class="primary" data-a="no">Schliessen</button></div></div></div>`;
 }
 function renderModal(){
@@ -2383,6 +2476,7 @@ function renderModal(){
     <p style="margin:0">Noch ist keine Kamera angebunden. Die Schnittstelle ist vorbereitet und beschrieben, auch mit einer Anleitung für Entwickler und AI-Agenten.</p>
     <p style="margin:0"><a href="https://github.com/nullkru/oche/blob/main/docs/video-api.md" target="_blank" rel="noopener">Dokumentation: docs/video-api.md auf GitHub</a></p>
     <div class="row" style="justify-content:flex-end"><button class="primary" data-a="no">OK</button></div></div></div>`;return}
+  if(confirmQ?.ted&&G){modal.innerHTML=editView();return}
   if(confirmQ?.pinfo!=null&&G){modal.innerHTML=playerInfo(confirmQ.pinfo);return}
   if(confirmQ?.darts!=null){modal.innerHTML=`<div class="modal"><div class="box"><p style="margin:0">${esc(confirmQ.t)}</p><div class="chips">${[1,2,3].filter(k=>checkout(confirmQ.darts,k)||G.o.out!=='Double').map(k=>`<button class="primary" data-a="sumdarts" data-v="${k}">${k}</button>`).join('')}<button data-a="no">Abbrechen</button></div></div></div>`;return}
   if(confirmQ){modal.innerHTML=`<div class="modal"><div class="box"><p style="margin:0">${esc(confirmQ.t)}</p>${confirmQ.code?`<label>Falls du das wirklich willst, gib folgende Zahl ein: <b>${confirmQ.code}</b><input type="text" inputmode="numeric" id="cqcode" autocomplete="off"></label><small class="muted" id="cqerr"></small>`:''}<div class="row" style="justify-content:flex-end">${confirmQ.ok?'<button data-a="no">Abbrechen</button><button class="primary" data-a="yes">'+(confirmQ.yes||'Ja')+'</button>':'<button class="primary" data-a="no">OK</button>'}</div></div></div>`;return}
@@ -2403,6 +2497,7 @@ function closePop(){
   const q=confirmQ,warn=(t,ok,back)=>{confirmQ={t,ok,yes:'OK',back};renderModal()};
   if(!q){if(view==='game'&&G?.winners)warn('Das Spiel ist noch nicht gespeichert. Jetzt speichern und zum Menü?',finishGame);return}
   if(q.re&&G&&GAMES[G.type].reOpts.some(k=>q.re.o[k]!==G.o[k]))return warn('Deine Änderungen werden nicht gespeichert.',()=>{},q);
+  if(q.ted&&tedChanged(q.ted)){const x=document.getElementById('tedsum')?.value.trim();if(/^\d+$/.test(x||''))q.ted.d[0].t=+x;return warn('Deine Änderungen werden nicht gespeichert.',()=>{},q)}
   const tc=q.set&&document.getElementById('tvcode')?.value.trim();
   if(tc)return warn('Der TV ist noch nicht verbunden. Der eingetippte Code geht verloren.',()=>{},{...q,tc});
   popBack()}
@@ -2464,6 +2559,14 @@ document.addEventListener('click',e=>{
     case'delmatch':if(isAdm())ask('Dieses Spiel löschen? Es verschwindet aus der Statistik aller Mitspieler.',()=>delMatch(v));break;
     case'resume':openRun(v);break;
     case'pinfo':confirmQ={pinfo:+v};renderModal();break;
+    case'tedit':{const [i,k]=v.split(',').map(Number);openEdit(i,k);break}
+    case'tedslot':{const q=confirmQ.ted,d=q.d[+v];q.a=+v;if(d?.m){q.mul=d.n===25?1:d.m;q.inn=d.r==='in'}renderModal();break}
+    case'tedmul':{const [m,n]=v.split(',').map(Number);confirmQ.ted.mul=m;confirmQ.ted.inn=!!n;renderModal();break}
+    case'tedhit':{const q=confirmQ.ted,[n,m0]=v.split(',').map(Number),m=n?m0||q.mul:0,ms=q.d[q.a]?.ms??null;
+      q.d[q.a]={n,m,r:!m?'miss':m===1?(n!==25&&q.inn&&inOut()?'in':'out'):m===2?'D':'T',ms};if(q.a<(q.now?q.d.length-1:2))q.a++;renderModal();break}
+    case'teddel':{const q=confirmQ.ted;q.d.pop();q.a=q.d.length-1;renderModal();break}
+    case'tednd':{const q=confirmQ.ted,x=document.getElementById('tedsum').value.trim();q.d[0].nd=+v;if(/^\d+$/.test(x))q.d[0].t=+x;renderModal();break}
+    case'tedsave':saveEdit();break;
     case'discard':{const r=runs.find(x=>x.G.id===v);if(r)ask(GAMES[r.G.type].name+' mit '+r.G.ps.map(p=>p.name).join(', ')+' verwerfen?',()=>{dropRun(v);render()});break}
     case'del':{if(!isAdm())break;const p=players.find(x=>x.id===v);if(p)askCode(p.name+' wirklich löschen? Seine Spiele bleiben, aber ohne Namen.',()=>delPlayer(v));break}
     case'setup':{const g=GAMES[v],saved=LS.get('oche.opts.'+v,{}),o={};g.opts.forEach(([k,,vs,d])=>o[k]=vs.includes(saved[k])?saved[k]:d);
