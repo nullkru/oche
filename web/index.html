@@ -163,7 +163,7 @@ button:is(:active,.held):not(:disabled){transform:scale(.96);filter:brightness(v
 :root[data-old] button,:root[data-old] .prow{transition:none}
 :root[data-old] button:is(:active,.held):not(:disabled){filter:none;opacity:.7}
 :root[data-old] #board [data-d]:is(:active,.held){filter:none}
-#board.img [data-d]{fill:#0b0c0b;fill-opacity:0}
+#board.img [data-d]{fill:#0b0c0b;fill-opacity:0}#board.img [data-d]:is(:active,.held){filter:none}
 #board.img{position:relative}#board.img>*{position:absolute;left:0;top:0;width:100%;height:100%}
 /* Text mit Kontur und sehr grosse Schrift zeichnet der Grafikchip auch als Flächen */
 :root[data-old] .marks span.hit i,:root[data-old] .g-cricket .prow:not(.mine):not(.dead) .num i{-webkit-text-stroke:0;text-shadow:.03em 0,-.03em 0}
@@ -1472,7 +1472,10 @@ function aims(){
   return[];
 }
 // OLD: Scheibe einmal als Bild zeichnen (von der CPU, alte Grafikchips verlieren sonst Farben) und nur noch durchsichtige Felder darüberlegen
-let boardImg=null,boardBusy=false;
+let boardImg=null,boardBusy=false,boardC=null;
+// Auch neuere Android-Geräte (Mirko 31.12., Foto): Der Grafikchip setzte Stücke der Felder an falsche Stellen. Darum malt dort ebenfalls die CPU
+// (Tablets melden sich im Desktop-Modus als Linux, darum Linux mit Touch)
+const cpuBoard=()=>OLD||/Android|Linux/i.test(navigator.userAgent)&&navigator.maxTouchPoints>0;
 function paintBoard(){
   if(boardImg||boardBusy)return;boardBusy=true;
   try{const S=1200,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d',{willReadFrequently:true});x.scale(S/460,S/460);x.translate(230,230);
@@ -1489,7 +1492,7 @@ function paintBoard(){
     boardImg=c;
   }catch(e){}
 }
-setTimeout(()=>{if(OLD)paintBoard()},800); // schon vor dem ersten Spiel bereit
+setTimeout(()=>{if(cpuBoard())paintBoard()},800); // schon vor dem ersten Spiel bereit
 // Hervorhebungen als kleine Zeichenflächen, je Feld einmal: k = off (zählt nicht), in/T/out/D (Ziel, gold), dot (Treffer). n = 0–19 (Platz in ORDER) oder 25.
 const boardPart={};
 function part(k,n){
@@ -1520,11 +1523,12 @@ function boardOld(t){
 }
 // Nach jedem setGame(): Zeichenfläche nur neu zeichnen, wenn sich etwas geändert hat
 function drawBoard(){
-  const c=document.querySelector('#board.img canvas');if(!c||!boardImg)return;
+  let c=document.querySelector('#board.img canvas');if(!c||!boardImg)return;
+  if(!boardC)boardC=c;else if(c!==boardC){c.replaceWith(boardC);c=boardC} // immer dieselbe Fläche weiterverwenden
   const key=JSON.stringify(boardLay)+document.documentElement.dataset.theme;if(c._key===key)return;c._key=key;
-  const x=c.getContext('2d',{willReadFrequently:true});x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,1200,1200);x.drawImage(boardImg,0,0);
+  const x=c.getContext('2d',{willReadFrequently:true});x.setTransform(1,0,0,1,0,0);x.shadowColor='transparent';x.clearRect(0,0,1200,1200);x.drawImage(boardImg,0,0);
   x.scale(1200/460,1200/460);x.translate(230,230);
-  boardLay.forEach(([k,n,cx=0,cy=0])=>{const p=part(k,n);x.drawImage(p.c,p.x+cx,p.y+cy,p.w,p.h)});
+  boardLay.forEach(([k,n,cx=0,cy=0])=>{const p=part(k,n),gl=!OLD&&k!=='off'&&k!=='dot';x.shadowBlur=gl?26:0;x.shadowColor=gl?getComputedStyle(document.documentElement).getPropertyValue('--gold').trim():'transparent';x.drawImage(p.c,p.x+cx,p.y+cy,p.w,p.h)});
 }
 // Golf: Schläge direkt auf die Felder der Zielzahl schreiben, unten links der Wert für alles andere. Nur Text, der klappt auch auf alten Grafikchips
 function golfMarks(){
@@ -1536,7 +1540,7 @@ function golfMarks(){
     +`<text class="gst" x="-228" y="216" fill="var(--mute)" style="text-anchor:start;font-size:15px">Daneben <tspan fill="var(--fg)" style="font-size:24px;font-weight:700">${g.strokes(G,{n:0,m:0})}</tspan></text>`;
 }
 function boardSVG(t){
-  if(OLD){paintBoard();if(boardImg)return boardOld(t)}
+  if(cpuBoard()){paintBoard();if(boardImg)return boardOld(t)}
   // Blade look; rings stay wider than on a real board so fingers can hit them
   const R=[[34,92,1,'in'],[92,122,3,'T'],[122,166,1,'out'],[166,198,2,'D']],A=aims();
   let s=`<svg id="board" viewBox="-230 -230 460 460" role="img" aria-label="Dartscheibe"><defs>
@@ -2213,7 +2217,7 @@ function morphKids(a,b){const B=[...b.childNodes];
   B.forEach((n,i)=>{const o=a.childNodes[i];if(!o)a.appendChild(n);else if(o.nodeName!==n.nodeName)a.replaceChild(n,o);else morph(o,n)});
   while(a.childNodes.length>B.length)a.lastChild.remove()}
 function setGame(h){
-  if(!OLD||!app.firstElementChild?.classList.contains('game')){app.innerHTML=h;if(OLD)drawBoard();return}
+  if(!OLD||!app.firstElementChild?.classList.contains('game')){app.innerHTML=h;drawBoard();return}
   const t=document.createElement('template');t.innerHTML=h;morphKids(app,t.content);drawBoard()}
 // Tipp selber erkennen. Der Browser verwirft ihn, wenn der Finger lange liegt, leicht rutscht oder sich das Bild inzwischen ändert.
 // OLD: im Spiel jeder Tipp. Sonst nur langes Drücken: Der Knopf bleibt gedrückt und zählt beim Loslassen
