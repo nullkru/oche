@@ -164,6 +164,7 @@ button:is(:active,.held):not(:disabled){transform:scale(.96);filter:brightness(v
 :root[data-old] button:is(:active,.held):not(:disabled){filter:none;opacity:.7}
 :root[data-old] #board [data-d]:is(:active,.held){filter:none}
 #board.img [data-d]{fill:#0b0c0b;fill-opacity:0}
+#board.img{position:relative}#board.img>*{position:absolute;left:0;top:0;width:100%;height:100%}
 /* Text mit Kontur und sehr grosse Schrift zeichnet der Grafikchip auch als Flächen */
 :root[data-old] .marks span.hit i,:root[data-old] .g-cricket .prow:not(.mine):not(.dead) .num i{-webkit-text-stroke:0;text-shadow:.03em 0,-.03em 0}
 :root[data-old] .cheer b{font-size:clamp(54px,11vw,104px)}
@@ -1471,9 +1472,7 @@ function aims(){
   return[];
 }
 // OLD: Scheibe einmal als Bild zeichnen (von der CPU, alte Grafikchips verlieren sonst Farben) und nur noch durchsichtige Felder darüberlegen
-let boardImg='',boardBusy=false;
-// Zeichenfläche als fertig geladenes Bild (Blob-Adresse)
-const toUrl=c=>new Promise((ok,no)=>c.toBlob(b=>{if(!b)return no();const u=URL.createObjectURL(b),im=new Image();im.onload=()=>ok(u);im.onerror=no;im.src=u},'image/png'));
+let boardImg=null,boardBusy=false;
 function paintBoard(){
   if(boardImg||boardBusy)return;boardBusy=true;
   try{const S=1200,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d',{willReadFrequently:true});x.scale(S/460,S/460);x.translate(230,230);
@@ -1487,14 +1486,13 @@ function paintBoard(){
     circ(198,grad(x.createRadialGradient(0,0,0,0,0,198),[[.55,'rgba(255,255,255,.05)'],[.9,'rgba(0,0,0,0)'],[1,'rgba(0,0,0,.32)']]),steel(198),1.3);
     [16,34,92,122,166].forEach(q=>circ(q,null,steel(q),1));
     x.strokeStyle=steel(198);x.lineWidth=.9;for(let i=0;i<20;i++){const a=(i+.5)*Math.PI/10,u=Math.sin(a),v=-Math.cos(a);x.beginPath();x.moveTo(34*u,34*v);x.lineTo(198*u,198*v);x.stroke()}
-    toUrl(c).then(b=>{boardImg=b;if(view==='game'&&G&&token&&document.getElementById('board'))render()}).catch(()=>{});
+    boardImg=c;
   }catch(e){}
 }
 setTimeout(()=>{if(OLD)paintBoard()},800); // schon vor dem ersten Spiel bereit
-// Hervorhebungen als kleine fertige Bilder, je Feld einmal: k = off (zählt nicht), in/T/out/D (Ziel, gold), dot (Treffer). n = 0–19 (Platz in ORDER) oder 25.
-// Ohne Drehung einsetzen: gedrehte Bilder schneidet der Browser wieder mit einer gezeichneten Form zu
+// Hervorhebungen als kleine Zeichenflächen, je Feld einmal: k = off (zählt nicht), in/T/out/D (Ziel, gold), dot (Treffer). n = 0–19 (Platz in ORDER) oder 25.
 const boardPart={};
-function part(k,n,cx=0,cy=0){
+function part(k,n){
   const gold=k==='off'?'':getComputedStyle(document.documentElement).getPropertyValue('--gold').trim()||'#f2b840',ink=k==='dot'?getComputedStyle(document.documentElement).getPropertyValue('--ink').trim():'',key=k+n+gold+ink;
   let p=boardPart[key];
   if(!p){const a1=(n-.5)*Math.PI/10,a2=(n+.5)*Math.PI/10,[r1,r2]={off:[34,198],in:[34,92],T:[92,122],out:[122,166],D:[166,198]}[k]||[0,0],R=k==='dot'?6:k==='D'?16:34,round=k==='dot'||n===25;
@@ -1503,21 +1501,30 @@ function part(k,n,cx=0,cy=0){
     const q=c.getContext('2d',{willReadFrequently:true}),f=round?new Path2D():new Path2D(arc(r1,r2,a1,a2));if(round)f.arc(0,0,R,0,7);q.scale(z,z);q.translate(-x,-y);
     q.fillStyle=k==='off'?'#0b0c0b':gold;q.globalAlpha=k==='off'?.7:k==='dot'?1:.42;q.fill(f);
     if(k!=='off'){q.globalAlpha=1;q.strokeStyle=k==='dot'?ink:gold;q.lineWidth=k==='dot'?1.5:3.5;q.stroke(f)}
-    p=boardPart[key]={u:c.toDataURL(),x,y,w,h}}
-  return `<image${k==='dot'?' class="hit"':''} href="${p.u}" x="${p.x+cx}" y="${p.y+cy}" width="${p.w}" height="${p.h}" preserveAspectRatio="none" pointer-events="none"/>`;
+    p=boardPart[key]={c,x,y,w,h}}
+  return p;
 }
+// Alles in EIN Bild auf einer festen Zeichenfläche (Mirko 31.12.): Einzelne Bilder in der Grafik zeigten nach einem Wurf
+// das alte Bild am neuen Ort, bis das neue geladen war. Darüber liegen nur Texte und die durchsichtigen Tippfelder.
+let boardLay=[];
 function boardOld(t){
-  const A=aims();let glow='',txt='',hit='',
-    s=`<svg id="board" class="img" viewBox="-230 -230 460 460" role="img" aria-label="Dartscheibe"><image href="${boardImg}" x="-230" y="-230" width="460" height="460" pointer-events="none"/>`;
+  const A=aims(),off=[],glow=[];let txt='',hit='';
   const aim=(n,m,k)=>A.some(x=>x.n===n&&(x.m===m||x.m===0)&&(!x.r||x.r===k));
   ORDER.forEach((n,i)=>{const a1=(i-.5)*Math.PI/10,a2=(i+.5)*Math.PI/10,a=i*Math.PI/10,on=t&&t.includes(n);
-    if(t&&!on)s+=part('off',i);
-    [[34,92,1,'in'],[92,122,3,'T'],[122,166,1,'out'],[166,198,2,'D']].forEach(([r1,r2,m,k])=>{hit+=`<path d="${arc(r1,r2,a1,a2)}" data-d="${n},${m},${k}"/>`;if(aim(n,m,k))glow+=part(k,i)});
+    if(t&&!on)off.push(['off',i]);
+    [[34,92,1,'in'],[92,122,3,'T'],[122,166,1,'out'],[166,198,2,'D']].forEach(([r1,r2,m,k])=>{hit+=`<path d="${arc(r1,r2,a1,a2)}" data-d="${n},${m},${k}"/>`;if(aim(n,m,k))glow.push([k,i])});
     txt+=`<text x="${214*Math.sin(a)}" y="${-214*Math.cos(a)}" fill="${on?'var(--gold)':t?'#6f7572':'#eef1ef'}" style="${on?'font-size:25px':''}">${n}</text>`});
-  if(aim(25,1,'out'))glow+=part('out',25);if(aim(25,2,'D'))glow+=part('D',25);if(t&&!t.includes(25))s+=part('off',25);
-  s+=`<circle r="229" data-d="0,0,miss"/>${hit}<circle r="34" data-d="25,1,out"/><circle r="16" data-d="25,2,D"/>${txt}${glow}${golfMarks()}`;
-  G.darts.forEach(d=>{if(d.x!=null)s+=part('dot',0,d.x,d.y)});
-  return s+'</svg>';
+  if(aim(25,1,'out'))glow.push(['out',25]);if(aim(25,2,'D'))glow.push(['D',25]);if(t&&!t.includes(25))off.push(['off',25]);
+  boardLay=[...off,...glow,...G.darts.filter(d=>d.x!=null).map(d=>['dot',0,d.x,d.y])];
+  return `<div id="board" class="img"><canvas width="1200" height="1200"></canvas><svg viewBox="-230 -230 460 460" role="img" aria-label="Dartscheibe"><circle r="229" data-d="0,0,miss"/>${hit}<circle r="34" data-d="25,1,out"/><circle r="16" data-d="25,2,D"/>${txt}${golfMarks()}</svg></div>`;
+}
+// Nach jedem setGame(): Zeichenfläche nur neu zeichnen, wenn sich etwas geändert hat
+function drawBoard(){
+  const c=document.querySelector('#board.img canvas');if(!c||!boardImg)return;
+  const key=JSON.stringify(boardLay)+document.documentElement.dataset.theme;if(c._key===key)return;c._key=key;
+  const x=c.getContext('2d',{willReadFrequently:true});x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,1200,1200);x.drawImage(boardImg,0,0);
+  x.scale(1200/460,1200/460);x.translate(230,230);
+  boardLay.forEach(([k,n,cx=0,cy=0])=>{const p=part(k,n);x.drawImage(p.c,p.x+cx,p.y+cy,p.w,p.h)});
 }
 // Golf: Schläge direkt auf die Felder der Zielzahl schreiben, unten links der Wert für alles andere. Nur Text, der klappt auch auf alten Grafikchips
 function golfMarks(){
@@ -1529,7 +1536,7 @@ function golfMarks(){
     +`<text class="gst" x="-228" y="216" fill="var(--mute)" style="text-anchor:start;font-size:15px">Daneben <tspan fill="var(--fg)" style="font-size:24px;font-weight:700">${g.strokes(G,{n:0,m:0})}</tspan></text>`;
 }
 function boardSVG(t){
-  if(OLD){if(boardImg)return boardOld(t);setTimeout(paintBoard,0)}
+  if(OLD){paintBoard();if(boardImg)return boardOld(t)}
   // Blade look; rings stay wider than on a real board so fingers can hit them
   const R=[[34,92,1,'in'],[92,122,3,'T'],[122,166,1,'out'],[166,198,2,'D']],A=aims();
   let s=`<svg id="board" viewBox="-230 -230 460 460" role="img" aria-label="Dartscheibe"><defs>
@@ -1676,6 +1683,7 @@ const icoUrl={};
 function icons(){
   if(!OLD)return;
   document.querySelectorAll('#app svg:not(#board),#modal svg').forEach(v=>{
+    if(v.parentNode.id==='board')return;
     const src=v._ico||v.outerHTML,cs=getComputedStyle(v),w=Math.ceil(v.getBoundingClientRect().width/8)*8;if(!w)return;
     const key=cs.color+w+document.documentElement.dataset.theme+src;if(v._key===key)return;
     if(v._ico){const t=document.createElement('template');t.innerHTML=src;v.replaceChildren(...t.content.firstChild.childNodes);v._ico=v._key=null}
@@ -1693,7 +1701,7 @@ function icoDraw(v,w){
   return new Promise((ok,no)=>{const im=new Image();im.onerror=no;im.onload=()=>{const k=document.createElement('canvas');k.width=Math.ceil(w*z);k.height=Math.ceil(h*z);k.getContext('2d',{willReadFrequently:true}).drawImage(im,0,0,k.width,k.height);const u=k.toDataURL(),pre=new Image();pre.onload=()=>ok(u);pre.onerror=no;pre.src=u};
     im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(c))})}
 new MutationObserver(icons).observe(document.body,{childList:true,subtree:true});
-function applyTheme(){setTimeout(icons,0);const t=THEMES.find(x=>x[0]===SET().theme)||THEMES[0];document.documentElement.dataset.theme=t[0]==='dunkel'?'':t[0];document.querySelector('meta[name=theme-color]')?.setAttribute('content',t[2])}
+function applyTheme(){setTimeout(()=>{icons();drawBoard()},0);const t=THEMES.find(x=>x[0]===SET().theme)||THEMES[0];document.documentElement.dataset.theme=t[0]==='dunkel'?'':t[0];document.querySelector('meta[name=theme-color]')?.setAttribute('content',t[2])}
 applyTheme();
 // Auto weiter: nach dem dritten Dart kurz warten, dann zum nächsten Spieler (wenn nichts anderes passiert ist).
 // Golf (Mirko 29.12.): schon ab dem ersten Dart. Solange noch Darts übrig sind, doppelte Wartezeit; jeder weitere Dart startet sie neu
@@ -2205,8 +2213,8 @@ function morphKids(a,b){const B=[...b.childNodes];
   B.forEach((n,i)=>{const o=a.childNodes[i];if(!o)a.appendChild(n);else if(o.nodeName!==n.nodeName)a.replaceChild(n,o);else morph(o,n)});
   while(a.childNodes.length>B.length)a.lastChild.remove()}
 function setGame(h){
-  if(!OLD||!app.firstElementChild?.classList.contains('game')){app.innerHTML=h;return}
-  const t=document.createElement('template');t.innerHTML=h;morphKids(app,t.content)}
+  if(!OLD||!app.firstElementChild?.classList.contains('game')){app.innerHTML=h;if(OLD)drawBoard();return}
+  const t=document.createElement('template');t.innerHTML=h;morphKids(app,t.content);drawBoard()}
 // Tipp selber erkennen. Der Browser verwirft ihn, wenn der Finger lange liegt, leicht rutscht oder sich das Bild inzwischen ändert.
 // OLD: im Spiel jeder Tipp. Sonst nur langes Drücken: Der Knopf bleibt gedrückt und zählt beim Loslassen
 let tp=null,eatClick=false,touch=false;
