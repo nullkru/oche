@@ -284,8 +284,9 @@ img.av{object-fit:cover;background:var(--panel2)}
 .av.xxl{width:140px;height:140px;font-size:72px}
 .winpics{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}.winpics .av{border:4px solid var(--c);box-shadow:0 0 0 3px var(--gold)}
 @media (max-width:599px),(max-height:500px){.winpics .av.xxl{width:104px;height:104px;font-size:52px}.winpics .av.xl{width:68px;height:68px;font-size:34px}}
-.pinfo h2{font-size:38px}.pinfo .row{align-items:center;gap:16px}
+.pinfo>*{flex:none}.pinfo>.row:last-child{position:sticky;bottom:-18px;margin-bottom:-18px;padding:10px 0 18px;background:var(--panel)}.pinfo .av.xxl{width:76px;height:76px;font-size:36px}.pinfo h2{font-size:32px}.pinfo .row{align-items:center;gap:16px}
 .pinfo td:nth-child(2){white-space:normal;text-align:left}
+.avgs{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.avgs div{display:grid;gap:2px;justify-items:center;text-align:center;align-content:start;padding:10px 6px;border-radius:14px;background:var(--panel2);border:1px solid var(--line)}.avgs span{font-weight:600;overflow-wrap:anywhere}.avgs b{font:700 44px/1.05 var(--disp);font-variant-numeric:tabular-nums}.avgs small{color:var(--mute);font-size:13px}.avgs .on{border-color:var(--gold)}.avgs .on span,.avgs .on b{color:var(--gold)}
 .tedrow{cursor:pointer}.tedrow td{padding-top:11px;padding-bottom:11px}.tedrow:active td{background:var(--panel2)}.pen{margin-left:10px;color:var(--mute);font-size:15px}
 .ted .slot{min-height:58px;font-size:24px;padding:4px}.ted .slot.on{border:2px solid var(--gold);color:var(--gold)}
 .ted .muls button{min-height:48px;padding:4px;color:#fff}.ted .nums{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}.ted .bulls{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}
@@ -2445,10 +2446,18 @@ function render(){
   }
   renderModal();
 }
+// Wichtigster Schnitt je Spiel: Punkte pro 3 Darts, Golf Schläge pro Loch, sonst Marks pro 3 Darts. w = Punkteschnitt als Zusatz
+function mainAvg(x,mem){
+  const n=x.nd||0,t=G.type,pt=(t==='x01'?mem?x.sc:x.pts:mem?x.sc:x.tp)||0,P=n?(pt/n*3).toFixed(1):'–';
+  if(t==='golf')return [x.h?.length?(sum(x.h)/x.h.length).toFixed(1):'–','Ø Schläge pro Loch',''];
+  if(PTSG.includes(t)||NOMPR.includes(t))return [P,'Ø Punkte pro 3 Darts',''];
+  return [n?((t==='cricket'?x.ok||0:x.mk||0)/n*3).toFixed(2):'–','Marks pro 3 Darts (MPR)',n?'Ø '+P+' Pkt':'']}
 function playerInfo(i){
   const q=G.ps[i],T=[...(q.turns||[])];
   if(i===G.cur&&G.darts.length)T.push({r:G.round,d:G.darts.map(lab),s:sum(G.darts.map(d=>d.t!=null?d.t:val(d))),now:1});
-  const ml=q.team?`<div class="tablewrap"><table><tr><th>Spieler</th><th>Darts</th><th>Ø / 3 Darts</th></tr>${q.mem.map((x,k)=>`<tr${k===q.mi%q.mem.length?' class="nowrow"':''}><td>${esc(x.name)}${k===q.mi%q.mem.length?' (am Wurf)':''}</td><td>${x.nd||0}</td><td>${x.nd?(x.sc/x.nd*3).toFixed(1):'–'}</td></tr>`).join('')}</table></div>`:'';
+  // Zuoberst der Schnitt in diesem Spiel, bei Teams für jeden Spieler (Mirko 31.12.)
+  const ml=`<div class="avgs">${(q.team?q.mem:[q]).map((x,k)=>{const [v,u,w]=mainAvg(x,q.team),on=q.team&&k===q.mi%q.mem.length;
+    return `<div class="${on?'on':''}">${q.team?`<span>${on&&i===G.cur?'▶ ':''}${esc(x.name)}</span>`:''}<b>${v}</b><small>${u}</small>${q.team?`<small>${[(x.nd||0)+(x.nd===1?' Dart':' Darts'),w].filter(Boolean).join(' · ')}</small>`:''}</div>`}).join('')}</div>`;
   if(i===G.cur&&G.darts.length&&q.team)T[T.length-1].mb=curMem(q).name;
   return `<div class="modal"><div class="box pinfo"><div class="row">${av(curMem(q)||q,'xxl')}<div><h2>${esc(q.name)}</h2><div class="avg muted">${avgOf(q).replace(/<\/?i>/g,' ')}</div></div></div>
    ${ml}<h3>Würfe in diesem Spiel</h3>${T.length?`<small class="muted">Falsch eingegeben? Tippe auf eine Aufnahme, um sie zu ändern.</small><div class="tablewrap"><table><tr><th>Aufnahme</th><th>Darts</th><th>Punkte</th></tr>${T.map((t,k)=>`<tr class="tedrow${t.now?' nowrow':''}" data-a="tedit" data-v="${i},${k}"><td>${k+1}${t.now?' (läuft)':''}${t.mb?' · '+esc(t.mb):''}</td><td>${t.d.map(esc).join(' · ')}</td><td>${t.s}${t.b?' Bust':''}<span class="pen" aria-hidden="true">✎</span></td></tr>`).reverse().join('')}</table></div>`:'<p class="muted" style="margin:0">Noch keine Würfe.</p>'}
