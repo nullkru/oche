@@ -398,6 +398,28 @@ async function route(req, env) {
     return { ok: true };
   }
 
+  // Lernbilder: korrigierte Darts, um die Erkennung zu verbessern (nur Admins, höchstens 200 pro Verein, die ältesten fallen weg)
+  if (path === '/api/cam-samples' || path.startsWith('/api/cam-samples/')) {
+    adminOnly();
+    const count = async () => ({ n: (await env.DB.prepare('SELECT COUNT(*) n FROM cam_samples WHERE club=?').bind(club).first()).n });
+    if (path === '/api/cam-samples' && m === 'GET') return count();
+    if (path === '/api/cam-samples' && m === 'DELETE') {
+      const r = await env.DB.prepare('DELETE FROM cam_samples WHERE club=?').bind(club).run();
+      await N(`Lernbilder der Kamera gelöscht (${r.meta.changes})`);
+      return { n: 0 };
+    }
+    const sx = path.match(/^\/api\/cam-samples\/([\w-]{4,40})$/);
+    if (sx && m === 'PUT') {
+      const b = await body(), jpg = v => typeof v === 'string' && v.length < 260000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v);
+      const ok = b.ok || {}, data = JSON.stringify({ ok: { n: +ok.n, m: +ok.m, r: String(ok.r || '').slice(0, 4) }, meta: b.meta ?? null });
+      if (!jpg(b.a) || !jpg(b.b) || data.length > 4000 || !(ok.m >= 0 && ok.m <= 3) || !(ok.n >= 0 && ok.n <= 25)) throw new Err(400, 'invalid', 'Ungültiges Lernbild.');
+      await env.DB.prepare('INSERT INTO cam_samples (id,club,at,data,a,b) VALUES (?1,?2,?3,?4,?5,?6) ON CONFLICT(id) DO UPDATE SET data=?4 WHERE club=?2').bind(sx[1], club, Date.now(), data, b.a, b.b).run();
+      await env.DB.prepare('DELETE FROM cam_samples WHERE club=?1 AND id NOT IN (SELECT id FROM cam_samples WHERE club=?1 ORDER BY at DESC LIMIT 200)').bind(club).run();
+      return count();
+    }
+    throw new Err(404, 'notfound', 'Nicht gefunden.');
+  }
+
   if (path === '/api/logout' && m === 'POST') {
     await env.DB.prepare('DELETE FROM sessions WHERE token=?').bind(h).run();
     return { ok: true };

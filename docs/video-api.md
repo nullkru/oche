@@ -46,8 +46,12 @@ Beispiel-Wurf: `{ "n": 20, "m": 3, "r": "T", "conf": 0.97, "src": "kamera" }` = 
   der Startadresse, weil Homescreen-Apps auf dem iPhone einen eigenen Speicher haben. Gilt der Link nicht mehr, scannt
   man den neuen QR-Code direkt in der App (`web/lib/jsqr.js`, Apache 2.0).
 - **Nachrichten** (`t`): Smartphone → Tablet `dart` (`id, n, m, r, x, y` in mm, `conf`, `pic`), `takeout`, `fell`,
-  `unknown` (etwas Neues, aber kein Dart erkannt), `st` (Status), `save` (Profil). Tablet → Smartphone `profs`, `saved`, `err`, `empty`. Der Server reicht nur weiter
-  und speichert weder Treffer noch Bilder.
+  `unknown` (etwas Neues, aber kein Dart erkannt), `st` (Status), `save` (Profil). Tablet → Smartphone `profs`, `saved`, `err`, `empty`. `fix`/`sample` (Lernbild, siehe unten).
+  Der Raum reicht nur weiter und speichert nichts.
+- **Lernen:** Wird ein Kamera-Dart am Tablet geändert (antippen, oder «Zurück» und neu tippen), schickt das Smartphone den
+  Ausschnitt vor und nach dem Wurf, und das Tablet speichert ihn mit dem richtigen Feld: `PUT /api/cam-samples/<id>`,
+  Tabelle `cam_samples` (nur Admins, höchstens 200 pro Verein). `GET`/`DELETE /api/cam-samples` = zählen/alle löschen.
+- **Gerät:** Das Smartphone misst Rechenzeit und Bildgrösse und meldet `w` = `slow` oder `res` im Status.
 - **Erkennung** (`web/cam-detect.js`, läuft ganz auf dem Smartphone): Die Scheibe wird am rot-grünen Ring gefunden
   und auf die Drähte eingerastet. Danach wird jedes ruhige Bild mit dem Bild vor dem Wurf verglichen, Schatten
   werden abgezogen, ein Pfeil-Modell eingepasst und die Spitze in Millimeter auf der Scheibe umgerechnet.

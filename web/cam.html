@@ -29,6 +29,7 @@ header h1{font:700 26px/1 'Barlow Condensed',sans-serif;text-transform:uppercase
 #msg{position:absolute;left:10px;right:10px;top:10px;display:flex;justify-content:center;pointer-events:none}
 #msg span{background:rgba(14,18,16,.85);border-radius:12px;padding:8px 14px;text-align:center;font-weight:600;max-width:520px}#msg .gut{color:#7fe0ae}#msg .warn{color:var(--gold)}
 #rdy{margin:10px 14px 0;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font:700 24px/1.15 'Barlow Condensed',sans-serif;text-align:center;color:var(--mute)}#rdy.gut{background:var(--accent);border-color:var(--accent);color:#fff}#rdy.warn{border-color:var(--gold);color:var(--gold);font-size:19px}
+#dev{margin:8px 14px 0;font-size:14px;color:var(--gold);text-align:center}
 #hits{display:flex;gap:8px;padding:10px 14px 0}
 #hits div{flex:1;min-height:52px;display:flex;align-items:center;justify-content:center;border:1px dashed var(--line);border-radius:12px;font:700 28px/1 'Barlow Condensed',sans-serif;color:var(--mute)}
 #hits div.f{border-style:solid;background:var(--panel2);color:var(--fg)}#hits div.u{border-color:var(--gold);color:var(--gold)}
@@ -58,11 +59,12 @@ p{margin:0}small{color:var(--mute);font-size:14px}
       <ul><li>Smartphone auf ein Stativ, <b>seitlich</b> neben die Wurflinie, etwa auf Höhe der Scheibe oder etwas tiefer. Nicht von oben.</li><li>Die ganze Scheibe muss im Bild sein, mit etwas Rand. Gutes, gleichmässiges Licht hilft am meisten.</li><li>Alle Darts aus der Scheibe nehmen. Am besten ans Ladekabel.</li></ul>
       <button class="p" id="go">Kamera starten</button><p id="err" role="alert"></p>
       <button id="scan">QR-Code vom Tablet scannen</button><button id="inst" hidden>Auf den Homescreen legen</button><small id="insth" hidden></small>
-      <small>Das Bild wird auf diesem Smartphone ausgewertet. Ans Tablet gehen nur die Treffer und pro Dart ein kleines Foto der Scheibe. Nichts davon wird gespeichert.</small>
+      <small>Das Bild wird auf diesem Smartphone ausgewertet. Ans Tablet gehen nur die Treffer und pro Dart ein kleines Foto der Scheibe. Gespeichert wird nur etwas, wenn du am Tablet einen Dart korrigierst: dann zwei Bilder der Scheibe, damit die Erkennung besser wird. Das lässt sich am Tablet ausschalten.</small>
     </div>
   </div>
   <div id="side">
   <div id="rdy" role="status" hidden></div>
+  <div id="dev" role="status" hidden></div>
   <div id="hits" hidden><div></div><div></div><div></div><button id="mehr" aria-label="Mehr Knöpfe" aria-expanded="false">⋯</button></div>
   <div id="scanbox" style="padding:10px 14px 14px" hidden><button id="scanx" style="width:100%">Abbrechen</button></div>
   <div id="ctl" hidden>
@@ -81,6 +83,9 @@ p{margin:0}small{color:var(--mute);font-size:14px}
   </div>
   </div>
 </div>
+<script>
+try{if(!window.WebSocket||!window.Promise)throw 0;new Function('a','return a?.b??1')}catch(e){document.getElementById('err').innerHTML='Dieses Smartphone ist für die Kamera leider zu alt. Es braucht einen neueren Browser: iPhone ab iOS 14, Android mit aktuellem Chrome.';document.getElementById('go').disabled=true}
+</script>
 <script src="/config.js"></script>
 <script src="/cam-detect.js"></script>
 <script>
@@ -109,13 +114,14 @@ function connect(){
     else if(m.t==='profs'&&Array.isArray(m.list)){profs=m.list;LS.set('oche.camprofs',profs);drawProfs()}
     else if(m.t==='saved'){say('Profil «'+m.p.name+'» gespeichert','gut',3000);prof=m.p;LS.set('oche.camprof',prof.id);drawProfs();status(true)}
     else if(m.t==='err')say(m.m||'Das hat nicht geklappt.','warn',4000);
+    else if(m.t==='fix')fix(String(m.id));
     else if(m.t==='empty'&&mode==='run')empty()};
   ws.onclose=e=>{if(ws!==me)return;ws=null;
     if(e.code===4404){dead=true;peer(false);$('err').textContent='Dieser Link gilt nicht mehr. Bitte am Tablet einen neuen QR-Code anzeigen und hier scannen.';say('Der Link gilt nicht mehr. Bitte neuen QR-Code vom Tablet scannen.','warn');return}
     if(e.code===4001){dead=true;peer(false);say('Ein anderes Smartphone ist jetzt die Kamera.','warn');return}
     peer(false);setTimeout(connect,wait);wait=Math.min(15000,wait*1.7)}}
 setInterval(()=>{if(ws&&ws.readyState===1)try{ws.send('ping')}catch(e){}},25000);
-let lastSt='';function status(force){const s={t:'st',s:mode==='run'&&det?now||det.state:mode,prof:prof?prof.name:''},j=JSON.stringify(s);if(j===lastSt&&!force)return;if(send(s))lastSt=j}
+let lastSt='',weak='';function status(force){const s={t:'st',s:mode==='run'&&det?now||det.state:mode,prof:prof?prof.name:'',w:weak},j=JSON.stringify(s);if(j===lastSt&&!force)return;if(send(s))lastSt=j}
 setInterval(()=>status(true),20000);
 
 /* ---------- Kamera ---------- */
@@ -178,7 +184,7 @@ function fit(){const e=$('view'),b=$('stage'),W=b.clientWidth,h=b.clientHeight;i
   const s=Math.min(W/vw,h/vh),z=Math.min(W/(K.w*s),h/(K.h*s));e.style.transform=z>1.03?`translate(${W/2-z*((W-vw*s)/2+(K.x+K.w/2)*s)}px,${h/2-z*((h-vh*s)/2+(K.y+K.h/2)*s)}px) scale(${z})`:''}
 if(window.ResizeObserver)new ResizeObserver(fit).observe($('stage'));else addEventListener('resize',fit);
 const more=on=>{$('ctl').classList.toggle('auf',on);$('mehr').className=on?'on':'';$('mehr').setAttribute('aria-expanded',on)};$('mehr').onclick=()=>more(!$('ctl').classList.contains('auf'));
-function setup(h){mode='setup';$('app').className='';fit();det=null;man=null;H=h||null;$('setup').hidden=false;$('run').style.display='none';$('setup').style.display='contents';$('hits').hidden=true;$('rdy').hidden=true;$('savebox').hidden=true;$('hand').className='';shown='';drawProfs();status();find()}
+function setup(h){mode='setup';$('app').className='';fit();det=null;man=null;H=h||null;$('setup').hidden=false;$('run').style.display='none';$('setup').style.display='contents';$('hits').hidden=true;$('rdy').hidden=$('dev').hidden=true;$('savebox').hidden=true;$('hand').className='';shown='';drawProfs();status();find()}
 let findT=0,shown='',turned=0;
 function find(){clearTimeout(findT);if(mode!=='setup')return;
   if(!man&&v.readyState>=2&&vw){
@@ -225,7 +231,17 @@ $('psave').onclick=()=>{const name=$('pname').value.trim();if(!name)return $('pn
 
 /* ---------- Spielen ---------- */
 const dc=document.createElement('canvas'),dx=dc.getContext('2d',{willReadFrequently:true});
-$('ok').onclick=()=>{if(!H)return;clearTimeout(findT);if(man)man=null;mode='run';$('app').className='run';more(false);$('setup').style.display='none';$('run').style.display='contents';$('hits').hidden=false;$('rdy').hidden=false;say('');begin();status()};
+$('ok').onclick=()=>{if(!H)return;clearTimeout(findT);if(man)man=null;mode='run';$('app').className='run';more(false);$('setup').style.display='none';$('run').style.display='contents';$('hits').hidden=false;$('rdy').hidden=false;$('dev').hidden=!weak;say('');begin();status()};
+// Gerät geeignet? Gemessen wird beim Spielen: Zeit pro Bild und für einen Dart, dazu die Bildgrösse
+const DEV={slow:'Dieses Smartphone ist eher langsam. Treffer kommen verzögert, und es können Darts fehlen. Ein neueres Gerät geht besser.',res:'Diese Kamera liefert nur ein kleines Bild. Treffer nahe am Draht werden ungenau.'};
+let times=[],finds=[];const mid=a=>[...a].sort((p,q)=>p-q)[a.length>>1];
+function device(ms,dart){const l=dart?finds:times;l.push(ms);if(l.length>40)l.shift();
+  const w=times.length>=25&&mid(times)>150||finds.length>=2&&mid(finds)>2500?'slow':Math.max(vw,vh)<1200?'res':'';
+  if(w!==weak&&(w||times.length>=25)){weak=w;$('dev').textContent=w?'⚠ '+DEV[w]:'';$('dev').hidden=!w;status(true)}}
+// Korrektur am Tablet: Scheibe vor und nach dem Wurf schicken. Gemerkt werden die letzten 6 Würfe, nur im Arbeitsspeicher
+let looks=[];const keep=(id,e)=>{if(!det.look)return;looks.push({id,L:det.look,W:K.W,Hh:K.Hh,meta:{e,det:det.darts.length,K:[K.x,K.y,K.w,K.h,K.s].map(q=>+q.toFixed(4)),H:K.H,v:[vw,vh],sens:det.sens,ppm:+det.ppm.toFixed(3),tilt:Math.round(det.tilt),why:det.look.why}});if(looks.length>6)looks.shift()};
+function fix(id){const q=looks.find(x=>x.id===id);if(!q)return;const c=document.createElement('canvas');c.width=q.W;c.height=q.Hh;const x=c.getContext('2d');
+  for(const [k,d] of [['a',q.L.ref],['b',q.L.cur]]){x.putImageData(new ImageData(Uint8ClampedArray.from(d),q.W,q.Hh),0,0);let p='';for(const g of [.88,.75,.6,.4]){p=c.toDataURL('image/jpeg',g);if(p.length<235000)break}send({t:'sample',id,k,pic:p,...(k==='a'?{meta:q.meta}:{})})}}
 function begin(){K=C.crop(H,vw,vh);dc.width=K.W;dc.height=K.Hh;det=new C.Detector({w:K.W,h:K.Hh,H:K.H,sens:+$('sens').value,fw:vw,fh:vh,ox:K.x,oy:K.y,sc:K.s});tally.length=0;hits();shown='';fit();loop()}
 function empty(){det.reset();tally.length=0;hits();shown='';say('Scheibe wird als leer gemerkt …','',1500)}
 $('empty').onclick=empty;$('recal').onclick=()=>setup(null);$('sens').oninput=()=>{if(det)det.sens=+$('sens').value};
@@ -239,6 +255,7 @@ let now='',loopT=0,lastV=-1,seq=0,badSince=0;const run=Date.now().toString(36);
 function loop(){clearTimeout(loopT);if(mode!=='run'||!det)return;const t0=performance.now();
   if(v.readyState>=2&&!document.hidden&&v.currentTime!==lastV){lastV=v.currentTime;
     dx.drawImage(v,K.x,K.y,K.w,K.h,0,0,K.W,K.Hh);let ev=[];try{ev=det.frame(dx.getImageData(0,0,K.W,K.Hh).data,t0)}catch(e){console.error(e)}
+    device(performance.now()-t0,ev.some(e=>e.type==='dart'||e.type==='unknown'));
     ev.forEach(on);
     now=ready(t0);
     // Smartphone leicht verschoben? Ohne Darts in der Scheibe selber neu einrasten
@@ -246,9 +263,9 @@ function loop(){clearTimeout(loopT);if(mode!=='run'||!det)return;const t0=perfor
     status();draw()}
   loopT=setTimeout(loop,Math.max(20,90-(performance.now()-t0)))}
 function on(e){
-  if(e.type==='unknown'){say('Da ist etwas Neues, aber ich erkenne keinen Dart. Bitte am Tablet eintragen.','warn',5000);send({t:'unknown'});return}
+  if(e.type==='unknown'){say('Da ist etwas Neues, aber ich erkenne keinen Dart. Bitte am Tablet eintragen.','warn',5000);const u=run+(++seq);keep(u,null);send({t:'unknown',id:u});return}
   const id=run+(++seq),o=e.type==='dart'?{t:'dart',id,n:e.n,m:e.m,r:e.r,x:e.x,y:e.y,conf:e.conf}:{t:e.type==='takeout'?'takeout':'fell',id};
-  if(e.type==='dart'){if(tally.length>=3)tally.length=0;tally.push(e);o.i=tally.length;try{navigator.vibrate&&navigator.vibrate(30)}catch(x){}o.pic=photo(e)}
+  if(e.type==='dart'){keep(id,{n:e.n,m:e.m,r:e.r,x:e.x,y:e.y,conf:e.conf});if(tally.length>=3)tally.length=0;tally.push(e);o.i=tally.length;try{navigator.vibrate&&navigator.vibrate(30)}catch(x){}o.pic=photo(e)}
   if(e.type==='takeout')tally.length=0;
   hits();if(!send(o)){delete o.pic;out.push({at:Date.now(),o})}}
 function photo(e){const s=Math.min(1,420/Math.max(K.W,K.Hh)),c=document.createElement('canvas');c.width=K.W*s;c.height=K.Hh*s;const x=c.getContext('2d');x.drawImage(dc,0,0,c.width,c.height);x.lineWidth=2.5;x.strokeStyle='#f2b840';x.beginPath();x.arc(e.u*s,e.v*s,9,0,7);x.stroke();return c.toDataURL('image/jpeg',.6)}
