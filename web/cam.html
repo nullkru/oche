@@ -21,6 +21,7 @@ header h1{font:700 26px/1 'Barlow Condensed',sans-serif;text-transform:uppercase
 video,#ov{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain}#ov{touch-action:none}
 #msg{position:absolute;left:10px;right:10px;top:10px;display:flex;justify-content:center;pointer-events:none}
 #msg span{background:rgba(14,18,16,.85);border-radius:12px;padding:8px 14px;text-align:center;font-weight:600;max-width:520px}#msg .gut{color:#7fe0ae}#msg .warn{color:var(--gold)}
+#rdy{margin:10px 14px 0;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font:700 24px/1.15 'Barlow Condensed',sans-serif;text-align:center;color:var(--mute)}#rdy.gut{background:var(--accent);border-color:var(--accent);color:#fff}#rdy.warn{border-color:var(--gold);color:var(--gold);font-size:19px}
 #hits{display:flex;gap:8px;padding:10px 14px 0}
 #hits div{flex:1;min-height:52px;display:flex;align-items:center;justify-content:center;border:1px dashed var(--line);border-radius:12px;font:700 28px/1 'Barlow Condensed',sans-serif;color:var(--mute)}
 #hits div.f{border-style:solid;background:var(--panel2);color:var(--fg)}#hits div.u{border-color:var(--gold);color:var(--gold)}
@@ -52,6 +53,7 @@ p{margin:0}small{color:var(--mute);font-size:14px}
     </div>
   </div>
   <div id="side">
+  <div id="rdy" role="status" hidden></div>
   <div id="hits" hidden><div></div><div></div><div></div></div>
   <div id="ctl" hidden>
     <div id="setup" style="display:contents">
@@ -63,7 +65,7 @@ p{margin:0}small{color:var(--mute);font-size:14px}
     </div>
     <div id="run" style="display:contents">
       <label>Empfindlich<input type="range" id="sens" min="0.6" max="1.6" step="0.1" value="1"></label>
-      <div class="row"><button id="empty">Scheibe ist leer</button><button id="recal">Neu ausrichten</button><button id="save">Profil speichern</button></div>
+      <div class="row"><button id="empty">Scheibe ist leer</button><button id="recal">Neu ausrichten</button><button id="save">Profil speichern</button><button id="rep">Bild zur Fehlersuche</button></div>
     </div>
     <div id="savebox" class="row" hidden><input id="pname" maxlength="30" placeholder="Name, z.B. Keller links" aria-label="Name des Profils" style="flex:1 1 180px;-webkit-user-select:text;user-select:text"><button class="p" id="psave">Speichern</button><button id="pcancel">Abbrechen</button></div>
   </div>
@@ -97,7 +99,7 @@ function connect(){
     if(e.code===4001){dead=true;peer(false);say('Ein anderes Smartphone ist jetzt die Kamera.','warn');return}
     peer(false);setTimeout(connect,wait);wait=Math.min(15000,wait*1.7)}}
 setInterval(()=>{if(ws&&ws.readyState===1)try{ws.send('ping')}catch(e){}},25000);
-let lastSt='';function status(force){const s={t:'st',s:mode==='run'&&det?det.state:mode,prof:prof?prof.name:''},j=JSON.stringify(s);if(j===lastSt&&!force)return;if(send(s))lastSt=j}
+let lastSt='';function status(force){const s={t:'st',s:mode==='run'&&det?now||det.state:mode,prof:prof?prof.name:''},j=JSON.stringify(s);if(j===lastSt&&!force)return;if(send(s))lastSt=j}
 setInterval(()=>status(true),20000);
 
 /* ---------- Kamera ---------- */
@@ -131,7 +133,7 @@ $('lens').onchange=async()=>{starting=true;try{await cam($('lens').value)}catch(
 $('zoom').oninput=()=>{setZoom($('zoom').value);if(mode==='setup'&&!man)H=null};
 
 /* ---------- Anzeige ---------- */
-let msgT=0;function say(t,c,ms){const e=$('msg').firstElementChild;clearTimeout(msgT);e.textContent=t||'';e.className=c||'';e.hidden=!t;if(ms)msgT=setTimeout(()=>{e.hidden=true;shown=''},ms);else msgT=0}
+let msgT=0;function say(t,c,ms){const e=$('msg').firstElementChild;clearTimeout(msgT);e.textContent=t||'';e.className=c||'';e.hidden=!t;if(ms)msgT=setTimeout(()=>{e.hidden=true;shown='';msgT=0},ms);else msgT=0}
 function grid(h,c){ox.strokeStyle=c;ox.lineWidth=Math.max(1.5,vw/900);
   for(const r of [6.35,15.9,99,107,162,170]){ox.beginPath();for(let a=0;a<=63;a++)ox.lineTo(...C.apply(h,r*Math.cos(a/10),r*Math.sin(a/10)));ox.closePath();ox.stroke()}
   ox.beginPath();for(let i=0;i<20;i++){const a=(i+.5)*Math.PI/10;ox.moveTo(...C.apply(h,15.9*Math.sin(a),-15.9*Math.cos(a)));ox.lineTo(...C.apply(h,170*Math.sin(a),-170*Math.cos(a)))}ox.stroke();
@@ -152,7 +154,7 @@ const ptsH=p=>C.fromPoints(C.CAL.map((q,i)=>[q,[p.pts[i][0]*vw,p.pts[i][1]*vh]])
 const gc=document.createElement('canvas'),gx=gc.getContext('2d',{willReadFrequently:true});
 function still(max){const s=Math.min(1,max/Math.max(vw,vh));gc.width=Math.round(vw*s);gc.height=Math.round(vh*s);gx.drawImage(v,0,0,gc.width,gc.height);return {im:gx.getImageData(0,0,gc.width,gc.height),s}}
 const scaleH=(h,s)=>C.mul([s,0,0,0,s,0,0,0,1],h).map((x,i,a)=>x/a[8]);
-function setup(h){mode='setup';det=null;man=null;H=h||null;$('setup').hidden=false;$('run').style.display='none';$('setup').style.display='contents';$('hits').hidden=true;$('savebox').hidden=true;$('hand').className='';shown='';drawProfs();status();find()}
+function setup(h){mode='setup';det=null;man=null;H=h||null;$('setup').hidden=false;$('run').style.display='none';$('setup').style.display='contents';$('hits').hidden=true;$('rdy').hidden=true;$('savebox').hidden=true;$('hand').className='';shown='';drawProfs();status();find()}
 let findT=0,shown='',turned=0;
 function find(){clearTimeout(findT);if(mode!=='setup')return;
   if(!man&&v.readyState>=2&&vw){
@@ -199,27 +201,40 @@ $('psave').onclick=()=>{const name=$('pname').value.trim();if(!name)return $('pn
 
 /* ---------- Spielen ---------- */
 const dc=document.createElement('canvas'),dx=dc.getContext('2d',{willReadFrequently:true});
-$('ok').onclick=()=>{if(!H)return;clearTimeout(findT);if(man)man=null;mode='run';$('setup').style.display='none';$('run').style.display='contents';$('hits').hidden=false;begin();status()};
+$('ok').onclick=()=>{if(!H)return;clearTimeout(findT);if(man)man=null;mode='run';$('setup').style.display='none';$('run').style.display='contents';$('hits').hidden=false;$('rdy').hidden=false;say('');begin();status()};
 function begin(){K=C.crop(H,vw,vh);dc.width=K.W;dc.height=K.Hh;det=new C.Detector({w:K.W,h:K.Hh,H:K.H,sens:+$('sens').value,fw:vw,fh:vh,ox:K.x,oy:K.y,sc:K.s});tally.length=0;hits();shown='';loop()}
 function empty(){det.reset();tally.length=0;hits();shown='';say('Scheibe wird als leer gemerkt …','',1500)}
 $('empty').onclick=empty;$('recal').onclick=()=>setup(null);$('sens').oninput=()=>{if(det)det.sens=+$('sens').value};
-const TXT={lernen:['Leere Scheibe wird gemerkt … bitte nichts bewegen.',''],bereit:['Bereit','gut'],verdeckt:['Jemand steht im Bild …',''],ziehen:['Darts werden gezogen …',''],pruefen:['Das Bild hat sich verändert. Alle Darts herausnehmen und «Scheibe ist leer» tippen.','warn']};
-let loopT=0,lastV=-1,seq=0,badSince=0;const run=Date.now().toString(36);
+// Immer sichtbar: ist die Erkennung bereit?
+const TXT={lernen:['Merke mir die leere Scheibe …',''],bereit:['● Bereit, du kannst werfen','gut'],bewegung:['Schaue …',''],verdeckt:['Jemand steht im Bild',''],ziehen:['Darts werden gezogen …',''],
+  pruefen:['Nicht bereit: Darts herausnehmen und «Scheibe ist leer» tippen','warn'],unruhig:['Nicht bereit: Das Bild ist unruhig. Wackelt das Handy, oder flackert das Licht?','warn']};
+let since=0,phase='';
+function ready(t){let s=det.state;if(s!==phase){phase=s;since=t}if((s==='bewegung'||s==='lernen')&&t-since>5000)s='unruhig';
+  const [x,c]=s==='bereit'&&det.darts.length>2?['3 Darts gezählt, bitte ziehen','gut']:TXT[s],e=$('rdy');if(e.textContent!==x){e.textContent=x;e.className=c}return s}
+let now='',loopT=0,lastV=-1,seq=0,badSince=0;const run=Date.now().toString(36);
 function loop(){clearTimeout(loopT);if(mode!=='run'||!det)return;const t0=performance.now();
   if(v.readyState>=2&&!document.hidden&&v.currentTime!==lastV){lastV=v.currentTime;
     dx.drawImage(v,K.x,K.y,K.w,K.h,0,0,K.W,K.Hh);let ev=[];try{ev=det.frame(dx.getImageData(0,0,K.W,K.Hh).data,t0)}catch(e){console.error(e)}
     ev.forEach(on);
-    const s=TXT[det.state];if(s&&!msgT)note(s[0],s[1]);
+    now=ready(t0);
     // Smartphone leicht verschoben? Ohne Darts in der Scheibe selber neu einrasten
     if(det.state==='pruefen'&&!det.darts.length){if(!badSince)badSince=t0;if(t0-badSince>1500){badSince=t0;const {im,s}=still(1280),h=scaleH(H,s);let r=C.refine(im,h);if(!r.ok||!near(r.H,h,40)){r=C.findBoard(im);if(r&&!near(r.H,h,60))r=null}if(r&&r.ok){H=scaleH(r.H,1/s);begin();say('Neu eingerastet.','gut',2000);return}}}else badSince=0;
     status();draw()}
   loopT=setTimeout(loop,Math.max(20,90-(performance.now()-t0)))}
 function on(e){
+  if(e.type==='unknown'){say('Da ist etwas Neues, aber ich erkenne keinen Dart. Bitte am Tablet eintragen.','warn',5000);send({t:'unknown'});return}
   const id=run+(++seq),o=e.type==='dart'?{t:'dart',id,n:e.n,m:e.m,r:e.r,x:e.x,y:e.y,conf:e.conf}:{t:e.type==='takeout'?'takeout':'fell',id};
   if(e.type==='dart'){if(tally.length>=3)tally.length=0;tally.push(e);o.i=tally.length;try{navigator.vibrate&&navigator.vibrate(30)}catch(x){}o.pic=photo(e)}
   if(e.type==='takeout')tally.length=0;
   hits();if(!send(o)){delete o.pic;out.push({at:Date.now(),o})}}
 function photo(e){const s=Math.min(1,420/Math.max(K.W,K.Hh)),c=document.createElement('canvas');c.width=K.W*s;c.height=K.Hh*s;const x=c.getContext('2d');x.drawImage(dc,0,0,c.width,c.height);x.lineWidth=2.5;x.strokeStyle='#f2b840';x.beginPath();x.arc(e.u*s,e.v*s,9,0,7);x.stroke();return c.toDataURL('image/jpeg',.6)}
+// Bild zur Fehlersuche: vorher, nachher, Unterschied und Messwerte. Wird nur geteilt, wenn jemand den Knopf drückt
+$('rep').onclick=()=>{if(!det||!K)return;const L=det.look,W=K.W,Hh=K.Hh,c=document.createElement('canvas'),x=c.getContext('2d');c.width=W*(L?3:1);c.height=Hh+70;x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);
+  const put=(d,i)=>x.putImageData(new ImageData(Uint8ClampedArray.from(d),W,Hh),W*i,0);
+  if(L){put(L.ref,0);put(L.cur,1);const d=new Uint8ClampedArray(W*Hh*4);for(let i=0;i<W*Hh;i++){d[i*4]=Math.min(255,L.D[i]*4);d[i*4+1]=Math.min(255,L.raw[i]*4);d[i*4+3]=255}put(d,2)}else x.drawImage(dc,0,0);
+  x.fillStyle='#fff';x.font='18px sans-serif';const info={s:det.state,still:det.still,cover:+(det.cover||0).toFixed(3),ppm:+det.ppm.toFixed(2),tilt:Math.round(det.tilt),darts:det.darts.length,why:L&&L.why,v:vw+'x'+vh,H:H.map(q=>+q.toPrecision(6))},t=JSON.stringify(info);for(let i=0;i<3;i++)x.fillText(t.slice(i*Math.ceil(t.length/3),(i+1)*Math.ceil(t.length/3)),8,Hh+20+i*22);
+  c.toBlob(async b=>{const f=new File([b],'oche-kamera.jpg',{type:'image/jpeg'});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(e){}return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000)},'image/jpeg',.9)};
 drawProfs();connect();
 </script>
 </body>

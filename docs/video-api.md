@@ -43,14 +43,17 @@ Beispiel-Wurf: `{ "n": 20, "m": 3, "r": "T", "conf": 0.97, "src": "kamera" }` = 
   QR-Code. Der Code (20 Hex) ist der Schlüssel fürs Smartphone, das Tablet hat zusätzlich einen eigenen
   Schlüssel (`k`). «Trennen» macht den Link ungültig, sonst verfällt er 60 Tage nach der letzten Nutzung.
 - **Nachrichten** (`t`): Smartphone → Tablet `dart` (`id, n, m, r, x, y` in mm, `conf`, `pic`), `takeout`, `fell`,
-  `st` (Status), `save` (Profil). Tablet → Smartphone `profs`, `saved`, `err`, `empty`. Der Server reicht nur weiter
+  `unknown` (etwas Neues, aber kein Dart erkannt), `st` (Status), `save` (Profil). Tablet → Smartphone `profs`, `saved`, `err`, `empty`. Der Server reicht nur weiter
   und speichert weder Treffer noch Bilder.
 - **Erkennung** (`web/cam-detect.js`, läuft ganz auf dem Smartphone): Die Scheibe wird am rot-grünen Ring gefunden
   und auf die Drähte eingerastet. Danach wird jedes ruhige Bild mit dem Bild vor dem Wurf verglichen, Schatten
   werden abgezogen, ein Pfeil-Modell eingepasst und die Spitze in Millimeter auf der Scheibe umgerechnet.
   Unter `conf` 0.75 zeigt das Tablet ein «?».
 - **Profile:** Tabelle `cam_profiles` pro Verein, `GET /api/cams`, `PUT`/`DELETE /api/cams/<id>`.
-- **Grenzen:** bisher nur mit gerechneten 3D-Bildern gemessen. Schwierig sind Kamera von oben oder gerade
+- **Unruhiges Bild:** Flackern (auch in Streifen), Rauschen und leichtes Wackeln werden ausgeglichen. Kommt das Bild
+  länger als 5 s nicht zur Ruhe, meldet das Smartphone `unruhig`. «Bild zur Fehlersuche» teilt vorher, nachher,
+  Unterschied und Messwerte als ein Bild, nur auf Knopfdruck.
+- **Grenzen:** gemessen mit gerechneten 3D-Bildern und einem bearbeiteten Foto einer echten Scheibe. Schwierig sind Kamera von oben oder gerade
   davor, verdeckte Pfeile, dunkles Licht und eine unsichtbare Spitze.
 
 ---

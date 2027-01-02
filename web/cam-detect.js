@@ -218,16 +218,51 @@ class Detector {
     for (let y = 0; y < this.bh; y++) for (let x = 0; x < this.bw; x++) { const p = ap(this.Hi, x * B + B / 2, y * B + B / 2); if (Math.hypot(...p) < 185) { this.on[y * this.bw + x] = 1; n++; } }
     this.nOn = n; this.reset();
   }
-  reset() { this.ref = null; this.env = null; this.darts = []; this.prev = null; this.still = 0; this.acc = null; this.hand = false; this.moveT = 0; this.bigN = 0; this.badT = 0; this.state = 'lernen'; }
+  reset() { this.ref = null; this.env = null; this.darts = []; this.prev = null; this.still = 0; this.acc = null; this.hand = false; this.moveT = 0; this.bigN = 0; this.badT = 0; this.state = 'lernen'; this.look = null; }
   blocks(d) {
-    const { w, h, bw, bh } = this, o = new Float32Array(bw * bh * 3), c = new Uint16Array(bw * bh);
-    for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) { const b = (y >> 3) * bw + (x >> 3), p = (y * w + x) * 4; o[b * 3] += d[p]; o[b * 3 + 1] += d[p + 1]; o[b * 3 + 2] += d[p + 2]; c[b]++; }
+    const { w, h, bw, bh } = this, o = new Float32Array(bw * bh * 3), c = new Uint16Array(bw * bh), lo = new Uint8Array(bw * bh).fill(255), hi = new Uint8Array(bw * bh);
+    for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) { const b = (y >> 3) * bw + (x >> 3), p = (y * w + x) * 4, g = d[p + 1]; o[b * 3] += d[p]; o[b * 3 + 1] += g; o[b * 3 + 2] += d[p + 2]; c[b]++; if (g < lo[b]) lo[b] = g; if (g > hi[b]) hi[b] = g; }
     for (let i = 0; i < c.length; i++) { o[i * 3] /= c[i]; o[i * 3 + 1] /= c[i]; o[i * 3 + 2] /= c[i]; }
+    o.edge = new Uint8Array(c.length); for (let i = 0; i < c.length; i++) o.edge[i] = hi[i] - lo[i]; // Kanten im Block: dort macht kleinstes Wackeln viel aus
     return o;
   }
-  // Helligkeitsunterschied des ganzen Bildes (Belichtungsautomatik) je Farbe
-  gain(a, b) { return [0, 1, 2].map(c => { const r = []; for (let i = c; i < a.length; i += 3) if (b[i] > 20 && a[i] > 12 && a[i] < 245 && b[i] < 245) r.push(a[i] / b[i]); if (r.length < 30) return 1; r.sort((x, y) => x - y); return Math.min(2, Math.max(.5, r[r.length >> 1])); }); }
-  changed(a, b, g, th) { let n = 0, on = 0; for (let i = 0; i < a.length; i += 3) { const d = Math.max(Math.abs(a[i] - b[i] * g[0]), Math.abs(a[i + 1] - b[i + 1] * g[1]), Math.abs(a[i + 2] - b[i + 2] * g[2])); if (d > th) { n++; if (this.on[i / 3]) on++; } } return [n, on / this.nOn]; }
+  // Helligkeit von a gegenüber b: je Farbe fürs ganze Bild (Belichtungsautomatik), dazu je Zeile und Spalte (flackerndes LED-Licht gibt Streifen)
+  gain(a, b) {
+    const { bw, bh } = this, med = r => { r.sort((x, y) => x - y); return r[r.length >> 1]; }, lim = (v, k) => Math.min(k, Math.max(1 / k, v));
+    const g = [0, 1, 2].map(c => { const r = []; for (let i = c; i < a.length; i += 3) if (b[i] > 20 && a[i] > 12 && a[i] < 245 && b[i] < 245) r.push(a[i] / b[i]); return r.length < 30 ? 1 : lim(med(r), 2); });
+    const q = new Float32Array(bw * bh); for (let i = 0; i < q.length; i++) { const u = a[i * 3] + a[i * 3 + 1] + a[i * 3 + 2], v = b[i * 3] * g[0] + b[i * 3 + 1] * g[1] + b[i * 3 + 2] * g[2]; q[i] = v > 90 && u > 50 && u < 735 && v < 735 ? u / v : 0; }
+    g.row = new Float32Array(bh).fill(1); g.col = new Float32Array(bw).fill(1);
+    for (let y = 0; y < bh; y++) { const r = []; for (let x = 0; x < bw; x++) if (q[y * bw + x]) r.push(q[y * bw + x]); if (r.length > 12) g.row[y] = lim(med(r), 1.3); }
+    for (let x = 0; x < bw; x++) { const r = []; for (let y = 0; y < bh; y++) if (q[y * bw + x]) r.push(q[y * bw + x] / g.row[y]); if (r.length > 12) g.col[x] = lim(med(r), 1.3); }
+    return g;
+  }
+  // Wie viele Blöcke sind anders? Die Schwelle steigt mit dem Rauschen des Bildes und an Kanten
+  changed(a, b, g, th, soft = .16) {
+    const { bw } = this, N = a.length / 3, d = new Float32Array(N), s = [];
+    for (let i = 0; i < N; i++) { const k = g.row[(i / bw) | 0] * g.col[i % bw], j = i * 3; d[i] = Math.max(Math.abs(a[j] - b[j] * g[0] * k), Math.abs(a[j + 1] - b[j + 1] * g[1] * k), Math.abs(a[j + 2] - b[j + 2] * g[2] * k)); if (i % 3 === 0) s.push(d[i]); }
+    s.sort((x, y) => x - y); const T = Math.max(th, Math.min(th + 16, 4.5 * s[s.length >> 1])); let n = 0, on = 0;
+    for (let i = 0; i < N; i++) if (d[i] > T + soft * Math.max(a.edge[i], b.edge[i])) { n++; if (this.on[i]) on++; }
+    return [n, on / this.nOn];
+  }
+  // Ganzes Bild leicht verschoben (Stativ gibt nach, Fokus atmet)? Verschiebung in Pixeln gegenüber dem Vergleichsbild
+  shift(cur) {
+    const { w, h } = this, r = this.ref.d; let sx = 0, sy = 0;
+    for (let it = 0; it < 4; it++) {
+      let a = 0, b = 0, c = 0, e = 0, f = 0;
+      for (let y = 8; y < h - 8; y += 3) for (let x = 8; x < w - 8; x += 3) {
+        const p = (y * w + x) * 4 + 1, gx = (r[p + 4] - r[p - 4]) / 2, gy = (r[p + w * 4] - r[p - w * 4]) / 2; if (gx * gx + gy * gy < 200) continue;
+        const X = x + sx, Y = y + sy, xi = Math.floor(X), yi = Math.floor(Y), u = X - xi, v = Y - yi, q = (yi * w + xi) * 4 + 1, val = (cur[q] * (1 - u) + cur[q + 4] * u) * (1 - v) + (cur[q + w * 4] * (1 - u) + cur[q + w * 4 + 4] * u) * v, t = val - r[p];
+        if (Math.abs(t) > 70) continue; a += gx * gx; b += gx * gy; c += gy * gy; e += gx * t; f += gy * t;
+      }
+      const D = a * c - b * b; if (D < 1) break; const dx = (c * e - b * f) / D, dy = (a * f - b * e) / D; sx -= dx; sy -= dy; if (Math.hypot(sx, sy) > 5) return [0, 0]; if (Math.hypot(dx, dy) < .03) break;
+    }
+    return [sx, sy];
+  }
+  move(cur, [sx, sy]) {
+    const { w, h } = this, o = new Uint8ClampedArray(cur.length);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const X = Math.min(w - 1.01, Math.max(0, x + sx)), Y = Math.min(h - 1.01, Math.max(0, y + sy)), xi = X | 0, yi = Y | 0, u = X - xi, v = Y - yi, q = (yi * w + xi) * 4, p = (y * w + x) * 4; for (let c = 0; c < 3; c++) o[p + c] = (cur[q + c] * (1 - u) + cur[q + c + 4] * u) * (1 - v) + (cur[q + c + w * 4] * (1 - u) + cur[q + c + w * 4 + 4] * u) * v; o[p + 3] = 255; }
+    return o;
+  }
   setRef(img, bl) {
     const { w, h } = this, d = img; this.ref = { d: Uint8ClampedArray.from(d), bl };
     // Hüllkurve 3×3: kleine Verschiebungen (Vibration beim Einschlag) zählen nicht als Unterschied
@@ -240,8 +275,8 @@ class Detector {
   frame(d, t) {
     const bl = this.blocks(d), ev = [];
     if (this.prev) {
-      const [n] = this.changed(bl, this.prev, this.gain(bl, this.prev), 7);
-      if (n > 2) { this.still = 0; this.acc = null; if (!this.moveT) this.moveT = t; } else this.still++;
+      const [n] = this.changed(bl, this.prev, this.gain(bl, this.prev), 7, .28);
+      if (n > Math.max(4, bl.length / 3 * .005)) { this.still = 0; this.acc = null; if (!this.moveT) this.moveT = t; } else this.still++;
     }
     this.prev = bl;
     if (this.ref) { // Hand vor der Scheibe?
@@ -252,14 +287,15 @@ class Detector {
     if (this.still < 2) { this.state = this.ref ? 'bewegung' : 'lernen'; return ev; }
     this.moveT = 0;
     if (!this.acc) this.acc = { s: new Uint16Array(d.length), n: 0 }; // ruhige Bilder mitteln: weniger Rauschen
-    if (this.acc.n < 4) { const s = this.acc.s; for (let i = 0; i < d.length; i++) s[i] += d[i]; this.acc.n++; if (this.acc.n < 3) return ev; } else if (this.state === 'bereit') { if (t - (this.refT || 0) < 2000) return ev; this.acc = null; return ev; } else if (t - (this.lookT || 0) < 500) return ev;
-    const cur = new Uint8ClampedArray(d.length), k = this.acc.n; for (let i = 0; i < d.length; i++) cur[i] = this.acc.s[i] / k;
+    if (this.acc.n < 4) { const s = this.acc.s; for (let i = 0; i < d.length; i++) s[i] += d[i]; this.acc.n++; if (this.acc.n < 4) return ev; } else if (this.state === 'bereit') { if (t - (this.refT || 0) < 2000) return ev; this.acc = null; return ev; } else if (t - (this.lookT || 0) < 500) return ev;
+    let cur = new Uint8ClampedArray(d.length); const k = this.acc.n; for (let i = 0; i < d.length; i++) cur[i] = this.acc.s[i] / k;
+    if (this.ref) { const m = this.shift(cur); if (Math.hypot(...m) > .15) cur = this.move(cur, m); }
     const cb = this.blocks(cur); this.lookT = t;
     if (!this.ref) { this.setRef(cur, cb); this.empty = cb; this.refT = t; this.state = 'bereit'; return ev; }
     const g = this.gain(cb, this.ref.bl);
     const [n, f] = this.changed(cb, this.ref.bl, g, 5);
     const learn = () => { this.setRef(cur, cb); if (!this.darts.length) this.empty = cb; this.refT = t; this.badT = 0; this.state = 'bereit'; };
-    if (!n) { this.hand = false; learn(); return ev; }
+    if (n < 8) { this.hand = false; learn(); return ev; }
     if (f > .33) { this.state = 'verdeckt'; if (!this.badT) this.badT = t; if (t - this.badT > 6000) this.state = 'pruefen'; return ev; }
     const D = this.diff(cur, g);
     // Pfeile gezogen? Jeder gezählte Pfeil muss an seinem Platz verschwunden sein
@@ -280,17 +316,19 @@ class Detector {
       if (!this.darts.length && f < .25 && t - this.badT > 400 || this.darts.length && t - this.badT > 2500 && f < .05) { this.hand = false; learn(); } else this.state = 'ziehen';
       return ev;
     }
-    const found = this.find(D, cur);
+    const found = this.find(D); this.look = { ref: this.ref.d, cur, D: D.D, raw: D.raw, why: this.why };
     for (const q of found) { this.darts.push(q); ev.push({ type: 'dart', x: +q.x.toFixed(1), y: +q.y.toFixed(1), ...score(q.x, q.y), conf: q.conf, u: q.tip[0], v: q.tip[1] }); }
     if (found.length) { learn(); return ev; }
-    if (!this.badT) this.badT = t;
-    if (t - this.badT > 1500) { if (f < .04) learn(); else this.state = 'pruefen'; } // kleine Reste (Licht, Loch in der Scheibe) übernehmen
+    // Nichts Pfeilartiges: einmal melden (mit Grund), kleine Reste (Licht, Loch in der Scheibe) ins Vergleichsbild übernehmen
+    if (!this.badT) { this.badT = t; if (this.why && this.why.area > 120) ev.push({ type: 'unknown', ...this.why }); }
+    if (t - this.badT > 1500) { if (f < .04) learn(); else this.state = 'pruefen'; }
     return ev;
   }
-  diff(cur, g) {
+  diff(cur, g0) {
     const N = this.w * this.h, { lo, hi } = this.env, rf = this.ref.d, raw = new Uint8Array(N), D = new Uint8Array(N);
+    const { w } = this, rows = smooth(g0.row, this.h), cols = smooth(g0.col, w), g = [0, 0, 0];
     for (let i = 0; i < N; i++) {
-      const p = i * 4, q = i * 3; let m = 0;
+      const p = i * 4, q = i * 3, k = rows[(i / w) | 0] * cols[i % w]; let m = 0; g[0] = g0[0] * k; g[1] = g0[1] * k; g[2] = g0[2] * k;
       for (let c = 0; c < 3; c++) { const v = cur[p + c], a = v - hi[q + c] * g[c], b = lo[q + c] * g[c] - v; if (a > m) m = a; if (b > m) m = b; }
       raw[i] = m; if (m < 6) { D[i] = 0; continue; }
       // Schatten: alle Farben gleichmässig dunkler. Zählt nicht als Pfeil
@@ -318,7 +356,7 @@ class Detector {
     const { w, h, ppm, Hi } = this, T = Math.max(13, 24 / this.sens), m = new Uint8Array(w * h);
     for (let i = 0; i < m.length; i++) m[i] = Q.D[i] > T ? 1 : 0;
     const { lab, list } = components(dilate(m, w, h), w, h), P = {}; for (let i = 0; i < m.length; i++) if (m[i]) (P[lab[i]] || (P[lab[i]] = [])).push(i);
-    const C = Object.values(P).filter(c => c.length > 50 * ppm * ppm).sort((a, b) => b.length - a.length).slice(0, 5); if (!C.length) return [];
+    const C = Object.values(P).filter(c => c.length > 50 * ppm * ppm).sort((a, b) => b.length - a.length).slice(0, 5); this.why = { area: C.length ? Math.round(C.flat().length / ppm / ppm) : 0, J: 0 }; if (!C.length) return [];
     const all = C.flat(), st = Math.max(1, all.length / 260); this.cloud = []; for (let i = 0; i < all.length; i += st) { const q = all[i | 0]; this.cloud.push(q % w, (q / w) | 0); }
     const hyp = [], add = q => { if (Math.hypot(q[0], q[1]) < 260) hyp.push({ p: q, J: this.rate(Q, q).J }); };
     for (const c of C) {
@@ -332,7 +370,7 @@ class Detector {
     }
     hyp.sort((a, b) => b.J - a.J);
     let best = null; const seen = []; for (const q of hyp) { if (seen.some(o => Math.hypot(o[0] - q.p[0], o[1] - q.p[1]) < 10)) continue; seen.push(q.p); const r = this.climb(Q, q.p); if (!best || r.J > best.J) best = r; if (seen.length >= 8) break; }
-    this.lastJ = best && best.J; if (!best || best.J < .28) return [];
+    this.lastJ = best && best.J; if (best) this.why.J = +best.J.toFixed(2); if (!best || best.J < .12) return [];
     const q = this.tip(best, Q, m); return q ? [q] : [];
   }
   lift(u, v, z) { // Bildpunkt → Punkt z mm vor der Scheibe
@@ -355,19 +393,21 @@ class Detector {
     // Wo hört das dicke Barrel auf? Davor kommt nur noch die dünne Stahlspitze
     const wide = s => { let n = 0; for (let j = -6 * ppm; j <= 6 * ppm; j++) { const c = k * s + c0 + j, X = Math.round(a[0] + s * ux - c * uy), Y = Math.round(a[1] + s * uy + c * ux); if (X >= 0 && Y >= 0 && X < w && Y < h && Q.D[Y * w + X] > 16) n++; } return n > 4.4 * ppm + .5; };
     let sB = null; for (let s = 75 * per, r = 0; s > end - 1; s--) { if (wide(s)) { if (++r >= 4) sB = s; } else r = 0; }
-    let blind = !seen; const usual = this.tl.length ? [...this.tl].sort((p, q) => p - q)[this.tl.length >> 1] : 27;
-    if (sB != null && seen) { const t = (sB - end) / per; if (t > 18 && t < 40) { this.tl.push(t); if (this.tl.length > 15) this.tl.shift(); } else { // zu lang: dahinter liegt oft der Schatten in gleicher Richtung. Dann zählt nur, was sicher kein Schatten ist
-      let eD = null; if (t > 1.4 * usual) for (let s = end, r = 0; s < sB && eD == null; s += .5) { r = see(s, Q.D) > 16 ? r + 1 : 0; if (r >= 5) eD = s - 2; }
-      if (eD != null && (sB - eD) / per > .7 * usual) end = eD; else if (t < (this.tl.length > 3 ? .75 : .6) * usual || t > 1.4 * usual) { end = sB - usual * per; blind = true; } } } // Spitze unsichtbar: übliche Länge annehmen
+    let blind = !seen; const usual = this.tl.length ? [...this.tl].sort((p, q) => p - q)[this.tl.length >> 1] : 15; // sichtbare Stahlspitze in mm, lernt mit
+    if (sB != null && seen) { const t = (sB - end) / per; if (t > 6 && t < 34) { this.tl.push(t); if (this.tl.length > 15) this.tl.shift(); } else { // zu lang: dahinter liegt oft der Schatten in gleicher Richtung. Dann zählt nur, was sicher kein Schatten ist
+      let eD = null; if (t > 34) for (let s = end, r = 0; s < sB && eD == null; s += .5) { r = see(s, Q.D) > 16 ? r + 1 : 0; if (r >= 5) eD = s - 2; }
+      if (eD != null && (sB - eD) / per > .7 * usual) end = eD; else if (t < 6 || t > 34) { end = sB - usual * per; blind = true; } } } // Spitze unsichtbar: übliche Länge annehmen
     const c = k * end + c0, X = a[0] + end * ux - c * uy, Y = a[1] + end * uy + c * ux, [x, y] = ap(Hi, X, Y), R = Math.hypot(x, y); if (!(R < 260)) return null;
     const px = [], f = at(160), fl = Math.hypot(f[0] - a[0], f[1] - a[1]), B0 = 22 * ppm;
     for (let j = Math.max(0, Math.floor(Math.min(a[1], f[1]) - B0)); j < Math.min(h, Math.max(a[1], f[1]) + B0); j++) for (let i = Math.max(0, Math.floor(Math.min(a[0], f[0]) - B0)); i < Math.min(w, Math.max(a[0], f[0]) + B0); i++) { const q = j * w + i; if (!m[q]) continue; const dx = i - a[0], dy = j - a[1], al = dx * ux + dy * uy, ac = Math.abs(-dx * uy + dy * ux); if (al > -4 * ppm && al < fl && ac < (al < .6 * fl ? 6 : 24) * ppm) px.push(q); }
     if (px.length < 50 * ppm * ppm) return null;
     if (this.darts.some(q => { let n = 0; for (const o of px) if (q.set.has(o)) n++; return n / px.length > .6; })) return null; // nur ein steckender Pfeil, der sich bewegt hat
-    const q = Math.min(1, .45 + J) * (blind ? .7 : sB == null ? .8 : 1), e2 = Math.min(1, wireDist(x, y) / 4);
+    const q = Math.min(J < .28 ? .55 : 1, .45 + J) * (blind ? .7 : sB == null ? .8 : 1), e2 = Math.min(1, wireDist(x, y) / 4);
     return { x, y, tip: [X, Y], dir: [ux, uy], px, set: new Set(px), conf: +(q * (.4 + .6 * (1 - (1 - e2) ** 2))).toFixed(2), J };
   }
 }
+// Blockwerte auf Pixel verteilen
+function smooth(a, n) { const o = new Float32Array(n); for (let i = 0; i < n; i++) { const f = Math.min(a.length - 1, Math.max(0, (i - 3.5) / B)), k = Math.min(a.length - 2, f | 0); o[i] = a.length < 2 ? a[0] : a[k] + (a[k + 1] - a[k]) * (f - k); } return o; }
 // Schwerpunkt, Hauptachse und Ausdehnung einer Pixelmenge
 function line(px, w, D) {
   let n = 0, sx = 0, sy = 0; for (const p of px) { const v = D[p]; n += v; sx += v * (p % w); sy += v * (p / w | 0); }
