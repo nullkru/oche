@@ -1,11 +1,13 @@
 # Video-System anbinden (Treffererkennung)
 
 Diese Seite beschreibt, wie ein Kamera- oder Videosystem mit automatischer Treffererkennung
-an Oche angebunden werden kann. Es gibt zwei Wege:
+an Oche angebunden werden kann. Eingebaut ist das **Smartphone als Kamera** (Weg C). Für andere
+Systeme gibt es zwei weitere Wege:
 
 | Weg | Status | Wann sinnvoll |
 |-----|--------|---------------|
 | **A. Browser-Plugin** (`window.Oche`) | ✅ vorhanden | Erkennung läuft auf demselben Gerät wie die App oder kann per lokalem Netz/WebSocket an den Browser senden |
+| **C. Smartphone** (`/cam`) | ✅ vorhanden (Testversion) | Ein Smartphone neben der Scheibe, ohne Installation, verbunden per QR-Code oder Link |
 | **B. Server-API** (`/api/video/v1/…`) | 📝 geplant (nur Spezifikation) | Erkennung läuft auf einem anderen Gerät (z.B. Raspberry Pi mit Kamera am Board) und soll direkt mit dem Server reden |
 
 Für den Anfang reicht fast immer **Weg A**. Weg B ist hier als Vertrag festgehalten, damit
@@ -26,6 +28,29 @@ später nichts umgebaut werden muss.
 | `game` | ID des laufenden Spiels. Gleich wie die ID des gespeicherten Spiels in der Statistik |
 
 Beispiel-Wurf: `{ "n": 20, "m": 3, "r": "T", "conf": 0.97, "src": "kamera" }` = Triple 20.
+
+---
+
+## Weg C: Smartphone als Kamera (vorhanden)
+
+```
+ Smartphone /cam#<code> ──(WebSocket)──▶ Durable Object CamRoom ──(WebSocket)──▶ Tablet mit Oche
+   cam.html + cam-detect.js                worker/src/cam.js                       index.html, camMsg()
+```
+
+- **Kopplung:** Das eingeloggte Tablet öffnet mit `POST /api/cam/<code>` einen Raum und zeigt den Link als
+  QR-Code. Der Code (20 Hex) ist der Schlüssel fürs Smartphone, das Tablet hat zusätzlich einen eigenen
+  Schlüssel (`k`). «Trennen» macht den Link ungültig, sonst verfällt er 60 Tage nach der letzten Nutzung.
+- **Nachrichten** (`t`): Smartphone → Tablet `dart` (`id, n, m, r, x, y` in mm, `conf`, `pic`), `takeout`, `fell`,
+  `st` (Status), `save` (Profil). Tablet → Smartphone `profs`, `saved`, `err`, `empty`. Der Server reicht nur weiter
+  und speichert weder Treffer noch Bilder.
+- **Erkennung** (`web/cam-detect.js`, läuft ganz auf dem Smartphone): Die Scheibe wird am rot-grünen Ring gefunden
+  und auf die Drähte eingerastet. Danach wird jedes ruhige Bild mit dem Bild vor dem Wurf verglichen, Schatten
+  werden abgezogen, ein Pfeil-Modell eingepasst und die Spitze in Millimeter auf der Scheibe umgerechnet.
+  Unter `conf` 0.75 zeigt das Tablet ein «?».
+- **Profile:** Tabelle `cam_profiles` pro Verein, `GET /api/cams`, `PUT`/`DELETE /api/cams/<id>`.
+- **Grenzen:** bisher nur mit gerechneten 3D-Bildern gemessen. Schwierig sind Kamera von oben oder gerade
+  davor, verdeckte Pfeile, dunkles Licht und eine unsichtbare Spitze.
 
 ---
 

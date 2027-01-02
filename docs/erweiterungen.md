@@ -36,6 +36,7 @@ genau einem Spiel in der Statistik zuordnen.
 
 ```js
 Oche.throwDart({ n: 20, m: 3, src: 'kamera' });  // Wurf eintragen, true wenn angenommen
+Oche.throwDart({ n: 20, m: 3, x: 2, y: -103 });  // x/y in mm ab Mitte (optional): Punkt auf der Scheibe, u: 1 = unsicher («?»)
 Oche.next();                                      // Aufnahme abschliessen
 Oche.undo();
 Oche.state;     // Kopie des laufenden Spiels (oder null)

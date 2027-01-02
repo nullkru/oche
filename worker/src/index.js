@@ -1,6 +1,8 @@
 // Oche API: Cloudflare Worker + D1
 import { TV_CODE, TV_MAX } from './tv.js';
 export { TvRoom } from './tv.js';
+import { CAM_CODE } from './cam.js';
+export { CamRoom } from './cam.js';
 const SESSION_DAYS = 90;
 const enc = new TextEncoder();
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -366,6 +368,34 @@ async function route(req, env) {
     return { n: r.n };
   }
 
+  // Smartphone als Kamera: Tablet öffnet den Raum, das Smartphone kommt über den Link dazu (WebSocket unten)
+  if (path.startsWith('/api/cam/') && m === 'POST') {
+    const code = path.slice(9), b = await body();
+    if (!CAM_CODE.test(code)) throw new Err(400, 'invalid', 'Ungültiger Link.');
+    if (!await env.CAM.get(env.CAM.idFromName(code)).open(String(b.k || ''), !!b.off)) throw new Err(409, 'taken', 'Dieser Link gehört zu einem anderen Gerät.');
+    return { ok: true };
+  }
+  // Kamera-Profile des Vereins: Aufstellung und Kalibrierung, damit sie beim nächsten Mal bereit sind
+  if (path === '/api/cams' && m === 'GET')
+    return (await env.DB.prepare('SELECT id,data FROM cam_profiles WHERE club=? ORDER BY updated DESC LIMIT 50').bind(club).all()).results.map(r => ({ ...JSON.parse(r.data), id: r.id }));
+  const camx = path.match(/^\/api\/cams\/([\w-]{4,40})$/);
+  if (camx && m === 'PUT') {
+    const b = await body(), num = (v, lo, hi, d) => Number.isFinite(+v) && v !== null ? Math.min(hi, Math.max(lo, +v)) : d;
+    const name = String(b.name || '').trim().slice(0, 30);
+    if (!name || !Array.isArray(b.pts) || b.pts.length !== 4 || !b.pts.every(q => Array.isArray(q) && q.length === 2 && q.every(v => Number.isFinite(v) && v > -2 && v < 3))) throw new Err(400, 'invalid', 'Ungültiges Profil.');
+    const old = await env.DB.prepare('SELECT club FROM cam_profiles WHERE id=?').bind(camx[1]).first();
+    if (old && old.club !== club) throw new Err(404, 'notfound', 'Profil nicht gefunden.');
+    if (!old && (await env.DB.prepare('SELECT COUNT(*) n FROM cam_profiles WHERE club=?').bind(club).first()).n >= 50) throw new Err(400, 'full', 'Höchstens 50 Profile pro Verein.');
+    const data = { name, pts: b.pts, ar: num(b.ar, .2, 5, 1), zoom: num(b.zoom, 0, 20, 0), sens: num(b.sens, .5, 2, 1), lens: String(b.lens || '').slice(0, 120) };
+    await env.DB.prepare('INSERT INTO cam_profiles (id,club,data,updated) VALUES (?1,?2,?3,?4) ON CONFLICT(id) DO UPDATE SET data=?3, updated=?4').bind(camx[1], club, JSON.stringify(data), Date.now()).run();
+    return { ...data, id: camx[1] };
+  }
+  if (camx && m === 'DELETE') {
+    const r = await env.DB.prepare('DELETE FROM cam_profiles WHERE id=? AND club=? RETURNING data').bind(camx[1], club).first();
+    if (r) await N(`Kamera-Profil gelöscht: ${JSON.parse(r.data).name}`);
+    return { ok: true };
+  }
+
   if (path === '/api/logout' && m === 'POST') {
     await env.DB.prepare('DELETE FROM sessions WHERE token=?').bind(h).run();
     return { ok: true };
@@ -584,6 +614,12 @@ export default {
       const code = url.pathname.slice(8);
       if (!TV_CODE.test(code)) return new Response('Code ungültig', { status: 400 });
       return env.TV.get(env.TV.idFromName(code)).fetch(req);
+    }
+    // Smartphone-Kamera und Tablet: Verbindung in den gemeinsamen Raum (der Code bzw. Schlüssel wird dort geprüft)
+    if (url.pathname.startsWith('/api/cam/') && req.headers.get('Upgrade') === 'websocket') {
+      const code = url.pathname.slice(9);
+      if (!CAM_CODE.test(code)) return new Response('Link ungültig', { status: 400 });
+      return env.CAM.get(env.CAM.idFromName(code)).fetch(req);
     }
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     try {

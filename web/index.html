@@ -173,6 +173,10 @@ button:is(:active,.held):not(:disabled){transform:scale(.96);filter:brightness(v
 .slot .dicon{width:1.6em;height:.56em;margin-right:.25em;opacity:.85}
 .slot{grid-auto-flow:column;align-items:center;justify-content:center;background:var(--panel);border:1px dashed var(--line);border-radius:14px;min-height:64px;display:grid;place-items:center;font:700 32px var(--disp);color:var(--mute)}
 .slot.f{border-style:solid;color:var(--fg);background:var(--panel2)}
+button.slot{padding:0;width:100%}.slot.unsure{border:2px solid var(--gold)}.slot small{color:var(--gold);font-size:.7em;margin-left:.25em}
+.camst{position:relative}.camst::after{content:'';position:absolute;right:5px;top:5px;width:10px;height:10px;border-radius:50%;background:var(--red)}.camst.ok::after{background:var(--accent)}.camst.warn::after{background:var(--gold)}
+.cambox .qr{background:#fff;border-radius:14px;padding:14px;width:min(240px,60vw);margin:0 auto;display:block}.cambox img.cpic{max-width:100%;max-height:34vh;border-radius:12px;display:block;margin:0 auto}
+.cambox code{display:block;overflow-wrap:anywhere;font-size:14px;background:var(--panel2);border-radius:10px;padding:10px;color:var(--fg)}.cambox ol{margin:0;padding-left:20px;display:grid;gap:6px}.cambox .cprof{display:flex;align-items:center;gap:8px}.cambox .cprof span{flex:1;overflow-wrap:anywhere}
 .msg{min-height:28px;text-align:center;font:600 22px var(--disp);letter-spacing:.04em;color:var(--gold)}
 .msg.bad{color:var(--red)}
 .msg .tsum{color:var(--fg);opacity:.85}
@@ -539,6 +543,9 @@ let players=LS.get('oche.players',[]), matches=LS.get('oche.matches',[]), db=nul
    Doku: docs/erweiterungen.md. Plugins hängen sich mit Oche.on(...) an Ereignisse
    und können mit Oche.throwDart(...) Würfe einspeisen (z.B. automatische Erkennung). */
 const bus={}, panels=[];
+// Position auf einer echten Scheibe (mm) → gezeichnete Scheibe (dort sind Bull, Triple und Double breiter)
+const MMR=[[0,0],[6.35,16],[15.9,34],[99,92],[107,122],[162,166],[170,198],[225,226]];
+function mmPos(x,y){const r=Math.hypot(x,y);if(r<.1)return {x:0,y:0};let i=1;while(i<MMR.length-1&&r>MMR[i][0])i++;const [a,b]=MMR[i-1],[c,d]=MMR[i],k=Math.min(226,b+(r-a)/(c-a)*(d-b))/r;return {x:+(x*k).toFixed(1),y:+(y*k).toFixed(1)}}
 const Oche={
   version:1,
   on(ev,f){(bus[ev]||(bus[ev]=[])).push(f);return()=>{bus[ev]=bus[ev].filter(x=>x!==f)}},
@@ -549,7 +556,7 @@ const Oche={
   games:()=>[...TYPES,...TRAIN].map(k=>({id:k,name:GAMES[k].name,training:!!GAMES[k].train})),
   // d = {n: 1-20 oder 25 (0 = daneben), m: 0-3}
   throwDart(d){if(view!=='game'||!G||G.over||G.winners)return false;const n=+d.n,m=+d.m;
-    if(!(m>=0&&m<=3&&(n===0||n===25||n>=1&&n<=20)))return false;throwDart({n:m?n:0,m:n?m:0,r:d.r||(m===1?'out':m===2?'D':m===3?'T':'miss'),src:d.src||'plugin'});return true},
+    if(!(m>=0&&m<=3&&(n===0||n===25||n>=1&&n<=20)))return false;throwDart({n:m?n:0,m:n?m:0,r:d.r||(m===1?'out':m===2?'D':m===3?'T':'miss'),src:d.src||'plugin',...(d.u?{u:1}:{}),...(Number.isFinite(d.x)&&Number.isFinite(d.y)?mmPos(d.x,d.y):{})});return true},
   next(){if(view==='game'&&G)nextTurn()},
   undo(){if(view==='game'&&G)undo()},
   // eigenes Feld im Spielbildschirm, f(G) liefert HTML (z.B. Kamerastatus)
@@ -742,7 +749,7 @@ function loadMe(){api('me').then(u=>{setMe(u);if(view==='home'||view==='help')re
 function setSession(t,u){
   // Nach dem Login immer im eigenen Verein starten (Mirk: oche-420)
   LS.set('oche.club',null);
-  if(!t&&tv)tvForget();
+  if(!t&&tv)tvForget();if(!t&&cam)camForget();
   token=t;LS.set('oche.token',t);setMe(u&&u.id?{id:u.id,name:u.name,login:u.login,google:u.google,admin:u.admin,photo:u.photo,player:u.player,owner:u.owner,club:u.club,shared:u.shared}:null);
   if(t){authErr='';pendingCred=null;view='home';startSync()}
   render();
@@ -794,7 +801,7 @@ function authView(){
   drawGoogle();
 }
 function boot(){
-  if(token)startSync();
+  if(token){startSync();camStart()}
   // Erweiterungen laden (siehe config.js)
   (window.OCHE_PLUGINS||[]).forEach(u=>{const sc=document.createElement('script');sc.src=u;sc.async=false;document.head.appendChild(sc)});
   api('config').then(c=>{googleId=c.googleClientId;if(!googleId)return;
@@ -1523,7 +1530,7 @@ function saveEdit(){
   // Summe, die das Leg beendet, muss mit Double machbar sein
   if(q.d[0]?.t!=null&&G.o.out==='Double'&&!checkout(q.d[0].t,3)&&R.hist.some(h=>(h.tn||0)+1===q.n&&!h.darts.length&&h.ps[q.i].s===q.d[0].t)){toast(q.d[0].t+' kann man nicht auf Double ausmachen');return}
   const go=()=>{const l=glog();l.t=R.t;(l.e||(l.e=[])).push({ms:gms(),n:q.n,p:q.i,a:from.map(enc),b:q.d.map(enc),...(R.cut?{cut:R.cut}:{})});
-    document.querySelector('.cheer')?.remove();sumStr='';mul=1;G=R.G;hist=R.hist;glSave();confirmQ=G.winners?null:{pinfo:q.i};persist();render();
+    document.querySelector('.cheer')?.remove();sumStr='';mul=1;G=R.G;hist=R.hist;glSave();confirmQ=G.winners||q.slot?null:{pinfo:q.i};persist();render();
     Oche.emit('undo',{game:G.id,state:clone(G)});endCheck();toast('Aufnahme geändert',G.ps[q.i].name)};
   const rest=R.cut?T.filter(x=>x.n>=R.cut).length:0;
   if(!rest&&!R.lost)return go();
@@ -2049,6 +2056,93 @@ async function stayAwake(){
   wbusy=false;if(!wakeOn())stayAwake()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)stayAwake()});
 document.addEventListener('click',()=>{if(wakeOn()&&(!wlock||wlock.released))stayAwake()});
+/* ---------- Smartphone als Kamera ----------
+   Das Smartphone öffnet per QR-Code oder Link die Seite /cam, erkennt dort die Treffer (cam-detect.js) und schickt sie
+   über den Server (worker/src/cam.js) hierher. Hier laufen sie durch dieselbe Logik wie ein Tipp (Oche.throwDart). */
+let cam=LS.get('oche.cam',null),camWs=null,camOn=false,camSt='',camProf='',camPic=null,camProfs=LS.get('oche.camprofs',[]),camWait=1000,camT=0,camQ=[],camSeen=[],camTurn='';
+const camUrl=()=>location.origin+'/cam#'+cam.code;
+const hex=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(b=>b.toString(16).padStart(2,'0')).join('');
+const CAMICO='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10.5l6-3.5v10l-6-3.5z"/></svg>';
+const camText=()=>!cam?'':!camOn?'Smartphone nicht verbunden':({bereit:'Bereit',bewegung:'Bereit',lernen:'Merkt sich die leere Scheibe …',ziehen:'Darts werden gezogen …',verdeckt:'Jemand steht im Bild',pruefen:'Bild hat sich verändert: Darts herausnehmen und «Scheibe ist leer» tippen',setup:'Smartphone wird ausgerichtet',start:'Am Smartphone «Kamera starten» tippen'})[camSt]||'Verbunden';
+const camCls=()=>!camOn?'':['bereit','bewegung','lernen','ziehen','verdeckt'].includes(camSt)?' ok':' warn';
+const camIcon=()=>cam?`<button class="camst${camCls()}" data-a="caminfo" title="Kamera: ${esc(camText())}" aria-label="Kamera: ${esc(camText())}">${CAMICO}</button>`:'';
+function camDraw(){document.querySelectorAll('.camst').forEach(e=>{e.className='camst'+camCls();e.title='Kamera: '+camText();e.setAttribute('aria-label',e.title)});if(confirmQ?.cam)renderModal()}
+function camSend(o){if(camWs?.readyState===1&&camOn){camWs.send(JSON.stringify(o));return true}toast('Smartphone ist nicht verbunden');return false}
+function camOpen(){confirmQ={cam:1,back:confirmQ?.set?confirmQ:null};renderModal();if(token)api('cams').then(l=>{camProfs=l;LS.set('oche.camprofs',l);camDraw();camPush()}).catch(()=>{})}
+const camPush=()=>{if(camOn&&camWs?.readyState===1)camWs.send(JSON.stringify({t:'profs',list:camProfs}))};
+async function camPair(){const c={code:hex(10),key:hex(16)};
+  try{await api('cam/'+c.code,'POST',{k:c.key})}catch(e){alertBox(e.message);return}
+  cam=c;LS.set('oche.cam',cam);camSt='';camPic=null;camConnect();if(view==='game'||confirmQ)confirmQ={cam:1};render()}
+function camForget(){cam=null;LS.set('oche.cam',null);clearTimeout(camT);camOn=false;camSt='';camPic=null;camQ=[];const w=camWs;camWs=null;w?.close()}
+function camOff(){const c=cam;camForget();if(c&&token)api('cam/'+c.code,'POST',{k:c.key,off:1}).catch(()=>{});render()}
+async function camStart(){if(!cam||!token)return;
+  try{await api('cam/'+cam.code,'POST',{k:cam.key})}catch(e){if(e.code==='taken'){camForget();render();return}} // Link verlängern
+  api('cams').then(l=>{camProfs=l;LS.set('oche.camprofs',l);camPush()}).catch(()=>{});camConnect()}
+function camConnect(){
+  clearTimeout(camT);if(!cam||!token)return;const old=camWs;camWs=null;old?.close();
+  const w=new WebSocket((API||location.origin).replace(/^http/,'ws')+'/api/cam/'+cam.code+'?r=tab&k='+cam.key);camWs=w;
+  w.onopen=()=>{camWait=1000};
+  w.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(m&&typeof m==='object')camMsg(m)};
+  w.onclose=e=>{if(camWs!==w)return;camWs=null;camOn=false;camDraw();
+    if(e.code===4001)return; // Oche ist in einem anderen Fenster offen, das jetzt die Kamera hat. Zurück beim nächsten Hinsehen
+    camT=setTimeout(e.code===4404?camStart:camConnect,camWait);camWait=Math.min(30000,camWait*1.7)}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cam&&token&&!camWs)camConnect()});
+setInterval(()=>{if(camWs?.readyState===1)try{camWs.send('ping')}catch(e){}},25000);
+async function camMsg(m){
+  if(m.t==='peer'){camOn=!!m.on;if(!camOn)camSt='';else camPush();camDraw()}
+  else if(m.t==='st'){const s=String(m.s||''),p=String(m.prof||'').slice(0,30);if(s!==camSt||p!==camProf){camSt=s;camProf=p;camDraw()}}
+  else if(m.t==='save'&&m.p&&typeof m.p==='object'&&/^[\w-]{4,40}$/.test(m.p.id)){const w=camWs;
+    try{const p=await api('cams/'+m.p.id,'PUT',m.p);camProfs=[p,...camProfs.filter(x=>x.id!==p.id)];LS.set('oche.camprofs',camProfs);camPush();w?.send(JSON.stringify({t:'saved',p}));toast('Kamera-Profil gespeichert',p.name);camDraw()}
+    catch(e){try{w?.send(JSON.stringify({t:'err',m:e.message||'Speichern hat nicht geklappt.'}))}catch(x){}}}
+  else if((m.t==='dart'||m.t==='takeout')&&typeof m.id==='string'){
+    if(camSeen.includes(m.id))return;camSeen.push(m.id);if(camSeen.length>40)camSeen.shift();
+    if(m.t==='dart'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(m.pic||''))camPic={src:m.pic,l:''};
+    camQ.push({m,at:Date.now()});camFlush()}
+}
+// Ist gerade ein Pop-up offen (z.B. beim Korrigieren), warten die Treffer, bis es zu ist
+let camF=0;
+function camFlush(){clearTimeout(camF);
+  while(camQ.length){if(confirmQ&&!confirmQ.cam&&!confirmQ.set){camF=setTimeout(camFlush,400);return}
+    const {m,at}=camQ.shift();if(Date.now()-at>120000||view!=='game'||!G||G.winners)continue;
+    const turn=()=>G.id+'.'+(G.tn||0);
+    if(m.t==='dart'){const d={n:+m.n,m:+m.m,r:['in','out','T','D','miss'].includes(m.r)?m.r:undefined,x:+m.x,y:+m.y,src:'kamera',u:+m.conf<.75?1:0};camTurn=turn();
+      if(camPic)camPic.l=lab(d);if(Oche.throwDart(d)&&confirmQ?.cam)renderModal()}
+    // Darts gezogen: Aufnahme abschliessen, aber nur die, zu der die Darts gehören
+    else if(SET().camnext!=='aus'&&G.darts.length&&camTurn===turn())nextTurn()}}
+async function camDel(id){try{await api('cams/'+id,'DELETE');camProfs=camProfs.filter(p=>p.id!==id);LS.set('oche.camprofs',camProfs);camPush()}catch(e){alertBox(e.message);return}confirmQ={cam:1};renderModal()}
+function camView(){
+  const on=SET().camnext!=='aus',qr=!camOn||confirmQ.qr,list=camProfs.length?`<div class="opt"><label>Gespeicherte Profile</label>${camProfs.map(p=>`<div class="cprof"><span>${esc(p.name)}${camOn&&p.name===camProf?' · <b>aktiv</b>':''}</span><button data-a="camdel" data-v="${esc(p.id)}" aria-label="Profil ${esc(p.name)} löschen">✕</button></div>`).join('')}<small class="muted">Ein Profil merkt sich Standort, Linse, Zoom und Ausrichtung. Auswählen und speichern geht am Smartphone.</small></div>`:'';
+  return `<div class="modal"><div class="box cambox"><h3>Smartphone als Kamera</h3>
+  ${!cam?`<p style="margin:0">Stell ein Smartphone neben die Scheibe. Es erkennt die Darts und trägt sie hier ins Spiel ein. Ziehst du die Darts heraus, ist der nächste Spieler dran.</p>
+    <small class="muted">Testversion: Die Kamera liegt nicht immer richtig. Unsichere Treffer haben ein «?». Tippe auf einen Dart, um ihn zu ändern.</small>${list}
+    <div class="row" style="justify-content:flex-end"><button data-a="no">Schliessen</button><button class="primary" data-a="campair">Smartphone verbinden</button></div>`
+  :`<b role="status">${camOn?'● ':''}${esc(camText())}${camOn&&camProf?' · Profil «'+esc(camProf)+'»':''}</b>
+    ${qr?`<ol><li>Diesen Code mit dem Smartphone scannen (Kamera-App).</li><li>«Kamera starten» tippen und die Scheibe ausrichten.</li></ol>${qrSvg(camUrl())}<code class="copy">${esc(camUrl())}</code><div class="chips"><button data-a="camshare">${navigator.share?'Link teilen':'Link kopieren'}</button></div>`
+    :`${camPic?`<img class="cpic" src="${camPic.src}" alt="Letzter erkannter Dart">${camPic.l?`<small class="muted" style="text-align:center">Zuletzt erkannt: <b>${esc(camPic.l)}</b></small>`:''}`:'<small class="muted">Nach dem ersten Dart siehst du hier, was die Kamera erkannt hat.</small>'}
+      <div class="chips"><button data-a="camempty">Scheibe ist leer</button><button data-a="camqr">QR-Code zeigen</button></div>`}
+    <div class="opt"><label>Darts ziehen = nächster Spieler</label><div class="chips"><button class="${on?'':'on'}" data-a="camnext" data-v="aus">Aus</button><button class="${on?'on':''}" data-a="camnext" data-v="ein">Ein</button></div></div>${list}
+    <small class="muted">Testversion: Stimmt ein Dart nicht, tippe im Spiel darauf und ändere ihn.</small>
+    <div class="row" style="justify-content:flex-end"><button class="danger" data-a="camoff">Trennen</button><button class="primary" data-a="no">Fertig</button></div>`}</div></div>`}
+// QR-Code für den Link (Version 4, Fehlerkorrektur M, bis 62 Zeichen). Selber gerechnet, damit der Link das Gerät nicht verlässt
+function qrSvg(text){
+  const data=new TextEncoder().encode(text),N=33;if(data.length>62)return '';
+  const bits=[],put=(v,n)=>{for(let i=n-1;i>=0;i--)bits.push(v>>i&1)};put(4,4);put(data.length,8);data.forEach(b=>put(b,8));put(0,Math.min(4,512-bits.length));while(bits.length%8)bits.push(0);
+  const cw=[];for(let i=0;i<bits.length;i+=8)cw.push(parseInt(bits.slice(i,i+8).join(''),2));for(let i=0;cw.length<64;i++)cw.push(i%2?17:236);
+  const E=[],L=[];for(let i=0,x=1;i<255;i++){E[i]=x;L[x]=i;x<<=1;if(x>255)x^=285}const mul=(a,b)=>a&&b?E[(L[a]+L[b])%255]:0;
+  let g=[1];for(let i=0;i<18;i++){const n=new Array(g.length+1).fill(0);g.forEach((c,j)=>{n[j]^=c;n[j+1]^=mul(c,E[i])});g=n}
+  const ecc=d=>{const r=[...d,...new Array(18).fill(0)];for(let i=0;i<d.length;i++){const f=r[i];if(f)g.forEach((c,j)=>r[i+j]^=mul(c,f))}return r.slice(d.length)};
+  const A=cw.slice(0,32),B=cw.slice(32),ea=ecc(A),eb=ecc(B),all=[];for(let i=0;i<32;i++)all.push(A[i],B[i]);for(let i=0;i<18;i++)all.push(ea[i],eb[i]);
+  const M=Array.from({length:N},()=>new Array(N).fill(null)),set=(r,c,v)=>{if(r>=0&&c>=0&&r<N&&c<N)M[r][c]=v};
+  for(const [r,c] of [[0,0],[0,N-7],[N-7,0]])for(let i=-1;i<8;i++)for(let j=-1;j<8;j++){const k=Math.max(Math.abs(i-3),Math.abs(j-3));set(r+i,c+j,k===4||k===2?0:1)}
+  for(let i=-2;i<3;i++)for(let j=-2;j<3;j++)set(26+i,26+j,Math.max(Math.abs(i),Math.abs(j))===1?0:1);
+  for(let i=8;i<N-8;i++)M[6][i]=M[i][6]=i%2?0:1;
+  let f=0<<3,d=f<<10;for(let i=14;i>=10;i--)if(d>>i&1)d^=1335<<(i-10);f=(f<<10|d)^21522; // Fehlerkorrektur M, Maske 0
+  for(let i=0;i<15;i++){const b=f>>i&1;if(i<6)M[i][8]=b;else if(i<8)M[i+1][8]=b;else M[N-15+i][8]=b;if(i<8)M[8][N-1-i]=b;else if(i===8)M[8][7]=b;else M[8][14-i]=b}
+  M[N-8][8]=1;
+  const S=all.flatMap(b=>[7,6,5,4,3,2,1,0].map(i=>b>>i&1));let k=0,up=true;
+  for(let c=N-1;c>0;c-=2){if(c===6)c--;for(let i=0;i<N;i++){const r=up?N-1-i:i;for(const q of [c,c-1])if(M[r][q]===null){const b=k<S.length?S[k]:0;k++;M[r][q]=b^((r+q)%2===0?1:0)}}up=!up}
+  let p='';M.forEach((r,y)=>r.forEach((b,x)=>{if(b)p+=`M${x} ${y}h1v1h-1z`}));
+  return `<svg class="qr" viewBox="0 0 ${N} ${N}" role="img" aria-label="QR-Code mit dem Link für das Smartphone" shape-rendering="crispEdges"><path d="${p}" fill="#000"/></svg>`}
 /* ---------- TV-Anzeige ----------
    Das Tablet schickt den Spielstand als reine Daten (nur Text) an den Server, der TV (tv.html) zeichnet ihn.
    Kopplung per Google Cast oder per Code, den oche.figg.ch/tv anzeigt. tvLive = TV ist wirklich da:
@@ -2433,12 +2527,12 @@ function render(){
     const g=GAMES[G.type],p=G.ps[G.cur],[a,b0]=g.info(G),b=curMem(p)?'Am Wurf: '+esc(curMem(p).name)+' · '+b0:b0;
     const midTop=document.querySelector('.playing .mid')?.scrollTop??null; // null: Spiel wird neu geöffnet
     setGame(`<div class="game g-${G.type}"><div class="side">
-      <div class="top"><button data-a="home" aria-label="Menü">☰ Menü</button><h2${varOf(G.type,G.o)?' class="hv"':''}>${g.name}${vTag(G.type,G.o)}</h2><button data-a="rules" aria-label="Regeln">?</button>${inMenu()}</div>
+      <div class="top"><button data-a="home" aria-label="Menü">☰ Menü</button><h2${varOf(G.type,G.o)?' class="hv"':''}>${g.name}${vTag(G.type,G.o)}</h2>${camIcon()}<button data-a="rules" aria-label="Regeln">?</button>${inMenu()}</div>
       <div class="info"><b>${a}</b><span>${b}</span></div>
       <div class="mid"><div class="scores" style="--z:${fit.id===G.id?fit.z:1}">${G.ps.map((q,i)=>`<div class="sc${i===G.cur?' act':''}${g.alive&&!g.alive(q)?' out':''}" style="--c:${col(q.color)}" data-a="pinfo" data-v="${i}">${av(curMem(q)||q)}<div class="who"><b>${esc(q.name)}${i===leader()?CROWN:''}${G.type==='cricket'&&q.team&&i===G.cur?`<span class="now">${esc(curMem(q).name)}</span>`:''}</b>${q.team?`<small class="tm">${q.mem.map((m,k)=>k===q.mi%q.mem.length?'<b>'+(i===G.cur?'▶ ':'')+esc(m.name)+'</b>':esc(m.name)).join(' · ')}</small>`:''}<span class="avg">${avgOf(q)}</span><small>${G.type==='cricket'?'':g.sub(G,q)}</small>${G.type==='cricket'?g.sub(G,q):''}</div><span class="big">${g.big(q,G)}</span></div>`).join('')}</div>
       ${g.extra&&G.type!=='x01'?g.extra(G):''}${panels.map(f=>{try{return f(clone(G))||''}catch(e){return ''}}).join('')}</div>
       ${G.type==='x01'?g.extra(G):''}
-      <div class="darts">${[0,1,2].map(i=>G.darts[i]?`<div class="slot f">${lab(G.darts[i])}</div>`:`<div class="slot"><svg class="dicon" viewBox="0 0 34 12" aria-hidden="true"><g fill="currentColor"><path d="M.9 .6L7 .6Q7.5 .6 7.8 1L11.4 5.3L11.4 6.7L7.8 11Q7.5 11.4 7 11.4L.9 11.4Q.1 11.4 .1 10.6L.1 1.4Q.1 .6 .9 .6Z"/><rect x="11.4" y="5.2" width="6.4" height="1.6" rx=".3" opacity=".6"/><rect x="18.2" y="5" width="5.6" height="2"/><rect x="17.8" y="4.3" width=".6" height="3.4" rx=".2"/><rect x="18.40" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="19.15" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="19.90" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="20.65" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="21.40" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="22.15" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="22.90" y="4.4" width=".5" height="3.2" rx=".1"/><path d="M23.6 4.4L26.3 4.5L27.6 5.3L27.6 6.7L26.3 7.5L23.6 7.6Z"/><path d="M27.6 5.45L34 5.9L34 6.1L27.6 6.55Z"/></g></svg>${i+1}</div>`).join('')}</div>
+      <div class="darts">${[0,1,2].map(i=>G.darts[i]?G.darts[i].src==='kamera'?`<button class="slot f${G.darts[i].u?' unsure':''}" data-a="camfix" title="Stimmt nicht? Antippen und ändern">${lab(G.darts[i])}${G.darts[i].u?'<small>?</small>':''}</button>`:`<div class="slot f">${lab(G.darts[i])}</div>`:`<div class="slot"><svg class="dicon" viewBox="0 0 34 12" aria-hidden="true"><g fill="currentColor"><path d="M.9 .6L7 .6Q7.5 .6 7.8 1L11.4 5.3L11.4 6.7L7.8 11Q7.5 11.4 7 11.4L.9 11.4Q.1 11.4 .1 10.6L.1 1.4Q.1 .6 .9 .6Z"/><rect x="11.4" y="5.2" width="6.4" height="1.6" rx=".3" opacity=".6"/><rect x="18.2" y="5" width="5.6" height="2"/><rect x="17.8" y="4.3" width=".6" height="3.4" rx=".2"/><rect x="18.40" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="19.15" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="19.90" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="20.65" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="21.40" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="22.15" y="4.4" width=".5" height="3.2" rx=".1"/><rect x="22.90" y="4.4" width=".5" height="3.2" rx=".1"/><path d="M23.6 4.4L26.3 4.5L27.6 5.3L27.6 6.7L26.3 7.5L23.6 7.6Z"/><path d="M27.6 5.45L34 5.9L34 6.1L27.6 6.55Z"/></g></svg>${i+1}</div>`).join('')}</div>
       <div class="msg${G.bad?' bad':''}" aria-live="polite">${esc(G.msg)}${turnSum()}</div>
       <div class="act-row"><button class="undo" data-a="undo" ${hist.length?'':'disabled'}>${UNDO}Zurück</button><button data-a="miss" ${G.over?'disabled':''} title="Restliche Darts daneben, nächster Spieler">Daneben →</button><button class="primary" data-a="next" ${G.darts.length?'':'disabled'}>${G.setEnd?'Nächstes Set':G.legEnd?'Nächstes Leg':'Weiter →'}</button></div>
     </div><div class="boardbox">${inputArea(g)}</div></div>`);
@@ -2477,14 +2571,11 @@ function renderModal(){
     <div class="opt"><label>Sprüche bei Fehlwürfen</label><div class="chips">${ch('diss','aus','Aus')}${ch('diss','moderat','Moderat')}${ch('diss','oft','Oft')}</div><small class="muted">Moderat: nur bei einigen Spielen, ab dem 2. Mal. Oft: bei jedem Spiel, ab dem 1. Mal (X01 ab dem 2.).</small></div>
     <div class="opt"><label>Bildschirm an lassen</label><div class="chips">${ch('wake','aus','Aus')}${ch('wake','tv','Mit TV')}${ch('wake','immer','Immer')}</div><small class="muted">Mit TV: kein Bildschirmschoner, solange der TV verbunden ist. Immer: solange Oche offen ist (braucht mehr Akku).</small></div>
     <div class="opt" id="tvopt">${tvOpt()}</div>
+    <div class="opt"><label>Kamera</label><div class="chips"><button data-a="caminfo">${cam?'Kamera verwalten':'Smartphone als Kamera verbinden'}</button></div><small class="muted">Ein Smartphone neben der Scheibe erkennt die Darts und trägt sie hier ein.</small></div>
     <div class="opt"><label>Farben</label><div class="chips">${THEMES.map(([k,l])=>ch('theme',k,l)).join('')}</div></div>
     <small class="muted">Gilt nur auf diesem Gerät.${OLD?' Modus für ältere Geräte ist aktiv: schnellere Eingabe, weniger Effekte.':''}</small>
     <div class="row" style="justify-content:flex-end"><button class="primary" data-a="no">Fertig</button></div></div></div>`;return}
-  if(confirmQ?.cam){modal.innerHTML=`<div class="modal"><div class="box"><h3>Video-System (in Vorbereitung)</h3>
-    <p style="margin:0">Später kann hier eine Kamera mit automatischer Treffererkennung angebunden werden. Erkannte Darts werden dann direkt ins laufende Spiel eingetragen, mit der gleichen Spiellogik und Statistik wie beim Tippen. Highlights wie 180 oder hohe Checkouts lassen sich später als Clip dem Spiel zuordnen.</p>
-    <p style="margin:0">Noch ist keine Kamera angebunden. Die Schnittstelle ist vorbereitet und beschrieben, auch mit einer Anleitung für Entwickler und AI-Agenten.</p>
-    <p style="margin:0"><a href="https://github.com/nullkru/oche/blob/main/docs/video-api.md" target="_blank" rel="noopener">Dokumentation: docs/video-api.md auf GitHub</a></p>
-    <div class="row" style="justify-content:flex-end"><button class="primary" data-a="no">OK</button></div></div></div>`;return}
+  if(confirmQ?.cam){modal.innerHTML=camView();return}
   if(confirmQ?.ted&&G){modal.innerHTML=editView();return}
   if(confirmQ?.pinfo!=null&&G){modal.innerHTML=playerInfo(confirmQ.pinfo);return}
   if(confirmQ?.darts!=null){modal.innerHTML=`<div class="modal"><div class="box"><p style="margin:0">${esc(confirmQ.t)}</p><div class="chips">${[1,2,3].filter(k=>checkout(confirmQ.darts,k)||G.o.out!=='Double').map(k=>`<button class="primary" data-a="sumdarts" data-v="${k}">${k}</button>`).join('')}<button data-a="no">Abbrechen</button></div></div></div>`;return}
@@ -2630,7 +2721,15 @@ document.addEventListener('click',e=>{
     case'tvcode':tvJoin(document.getElementById('tvcode')?.value);break;
     case'tvoff':tvOff();break;
     case'setopt':{const [k,x]=v.split(','),S=SET();S[k]=k==='auto'?x==='1':x;LS.set('oche.set',S);applyTheme();renderModal();if(k==='wake'){stayAwake();tvSoon()}if(k==='snd'&&x==='ein'){audio();loadSnd();play('gameon')}break}
-    case'caminfo':confirmQ={cam:1};renderModal();break;
+    case'caminfo':document.querySelector('.inmenu.open')?.classList.remove('open');camOpen();break;
+    case'campair':camPair();break;
+    case'camqr':confirmQ={cam:1,qr:!confirmQ?.qr};renderModal();break;
+    case'camshare':{const u=camUrl();if(navigator.share)navigator.share({title:'Oche Kamera',url:u}).catch(()=>{});else navigator.clipboard?.writeText(u).then(()=>toast('Link kopiert')).catch(()=>{});break}
+    case'camempty':if(camSend({t:'empty'}))toast('Scheibe als leer gemerkt');break;
+    case'camnext':{const S=SET();S.camnext=v;LS.set('oche.set',S);renderModal();break}
+    case'camoff':confirmQ={t:'Smartphone trennen? Der Link wird ungültig. Gespeicherte Profile bleiben.',yes:'Trennen',ok:camOff,back:{cam:1}};renderModal();break;
+    case'camdel':{const p=camProfs.find(x=>x.id===v);if(p){confirmQ={t:'Kamera-Profil «'+p.name+'» löschen? Es gilt für den ganzen Verein.',yes:'Löschen',ok:()=>camDel(p.id),back:{cam:1}};renderModal()}break}
+    case'camfix':openEdit(G.cur,allTurns().filter(x=>x.p===G.cur).length-1);if(confirmQ?.ted)confirmQ.ted.slot=1;if(confirmQ)confirmQ.back=null;break;
     case'fact':{let i;do{i=Math.random()*FACTS.length|0}while(i===lastFact&&FACTS.length>1);lastFact=i;alertBox('🎯 Dart-Fakt\n\n'+FACTS[i]);break}
     case'appupdate':appUpdate();break;
     case'help':view='help';render();scrollTo(0,0);loadChangelog();break;

@@ -31,6 +31,15 @@ migrations_dir = "migrations"
 name = "TV"
 class_name = "TvRoom"
 
+# Smartphone als Kamera: ein Raum pro Tablet, reicht erkannte Treffer vom Smartphone ans Tablet weiter (worker/src/cam.js)
+[[durable_objects.bindings]]
+name = "CAM"
+class_name = "CamRoom"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["TvRoom"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["CamRoom"]
