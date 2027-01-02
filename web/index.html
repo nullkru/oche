@@ -2060,26 +2060,28 @@ document.addEventListener('click',()=>{if(wakeOn()&&(!wlock||wlock.released))sta
    Das Smartphone öffnet per QR-Code oder Link die Seite /cam, erkennt dort die Treffer (cam-detect.js) und schickt sie
    über den Server (worker/src/cam.js) hierher. Hier laufen sie durch dieselbe Logik wie ein Tipp (Oche.throwDart). */
 let cam=LS.get('oche.cam',null),camWs=null,camOn=false,camSt='',camProf='',camPic=null,camProfs=LS.get('oche.camprofs',[]),camWait=1000,camT=0,camQ=[],camSeen=[],camTurn='';
+// Vorerst nur für Admins (Mirko 2.1.2027), der Server prüft das auch
+const camOk=()=>!!meInfo?.admin;
 const camUrl=()=>location.origin+'/cam#'+cam.code;
 const hex=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(b=>b.toString(16).padStart(2,'0')).join('');
 const CAMICO='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10.5l6-3.5v10l-6-3.5z"/></svg>';
 const camText=()=>!cam?'':!camOn?'Smartphone nicht verbunden':({bereit:'Bereit',bewegung:'Bereit',lernen:'Merkt sich die leere Scheibe …',ziehen:'Darts werden gezogen …',verdeckt:'Jemand steht im Bild',pruefen:'Bild hat sich verändert: Darts herausnehmen und «Scheibe ist leer» tippen',setup:'Smartphone wird ausgerichtet',start:'Am Smartphone «Kamera starten» tippen'})[camSt]||'Verbunden';
 const camCls=()=>!camOn?'':['bereit','bewegung','lernen','ziehen','verdeckt'].includes(camSt)?' ok':' warn';
-const camIcon=()=>cam?`<button class="camst${camCls()}" data-a="caminfo" title="Kamera: ${esc(camText())}" aria-label="Kamera: ${esc(camText())}">${CAMICO}</button>`:'';
+const camIcon=()=>cam&&camOk()?`<button class="camst${camCls()}" data-a="caminfo" title="Kamera: ${esc(camText())}" aria-label="Kamera: ${esc(camText())}">${CAMICO}</button>`:'';
 function camDraw(){document.querySelectorAll('.camst').forEach(e=>{e.className='camst'+camCls();e.title='Kamera: '+camText();e.setAttribute('aria-label',e.title)});if(confirmQ?.cam)renderModal()}
 function camSend(o){if(camWs?.readyState===1&&camOn){camWs.send(JSON.stringify(o));return true}toast('Smartphone ist nicht verbunden');return false}
-function camOpen(){confirmQ={cam:1,back:confirmQ?.set?confirmQ:null};renderModal();if(token)api('cams').then(l=>{camProfs=l;LS.set('oche.camprofs',l);camDraw();camPush()}).catch(()=>{})}
+function camOpen(){if(!camOk())return;confirmQ={cam:1,back:confirmQ?.set?confirmQ:null};renderModal();if(token)api('cams').then(l=>{camProfs=l;LS.set('oche.camprofs',l);camDraw();camPush()}).catch(()=>{})}
 const camPush=()=>{if(camOn&&camWs?.readyState===1)camWs.send(JSON.stringify({t:'profs',list:camProfs}))};
 async function camPair(){const c={code:hex(10),key:hex(16)};
   try{await api('cam/'+c.code,'POST',{k:c.key})}catch(e){alertBox(e.message);return}
   cam=c;LS.set('oche.cam',cam);camSt='';camPic=null;camConnect();if(view==='game'||confirmQ)confirmQ={cam:1};render()}
 function camForget(){cam=null;LS.set('oche.cam',null);clearTimeout(camT);camOn=false;camSt='';camPic=null;camQ=[];const w=camWs;camWs=null;w?.close()}
 function camOff(){const c=cam;camForget();if(c&&token)api('cam/'+c.code,'POST',{k:c.key,off:1}).catch(()=>{});render()}
-async function camStart(){if(!cam||!token)return;
-  try{await api('cam/'+cam.code,'POST',{k:cam.key})}catch(e){if(e.code==='taken'){camForget();render();return}} // Link verlängern
+async function camStart(){if(!cam||!token||!camOk())return;
+  try{await api('cam/'+cam.code,'POST',{k:cam.key})}catch(e){if(e.code==='taken'||e.code==='forbidden'){camForget();render();return}} // Link verlängern
   api('cams').then(l=>{camProfs=l;LS.set('oche.camprofs',l);camPush()}).catch(()=>{});camConnect()}
 function camConnect(){
-  clearTimeout(camT);if(!cam||!token)return;const old=camWs;camWs=null;old?.close();
+  clearTimeout(camT);if(!cam||!token||!camOk())return;const old=camWs;camWs=null;old?.close();
   const w=new WebSocket((API||location.origin).replace(/^http/,'ws')+'/api/cam/'+cam.code+'?r=tab&k='+cam.key);camWs=w;
   w.onopen=()=>{camWait=1000};
   w.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(m&&typeof m==='object')camMsg(m)};
@@ -2454,7 +2456,7 @@ function render(){
   if(!token&&view!=='help'){modal.innerHTML='';return authView()}
   if(view==='help'){app.innerHTML=helpView();return}
   if(view==='home'){
-    app.innerHTML=`<div class="top"><h1 data-a="fact" title="Dart-Fakt" style="cursor:pointer">${LOGO}${meInfo&&(meInfo.viewName||meInfo.clubName)?`<span class="clubtag">${esc(meInfo.viewName||meInfo.clubName)}</span>`:''}</h1><button class="icon cam" data-a="caminfo" title="Video-System" aria-label="Video-System"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10.5l6-3.5v10l-6-3.5z"/></svg></button><button data-a="players">Spieler</button><button data-a="stats">Statistik</button>${meInfo?.admin?'<button data-a="admin">Admin</button>':''}${GEAR.replace('class="gear"','class="icon cam"')}<button class="pick" data-a="profile" title="Mein Profil" aria-label="Mein Profil">${meInfo?av(meInfo):'Profil'}</button></div>${clubBar()}
+    app.innerHTML=`<div class="top"><h1 data-a="fact" title="Dart-Fakt" style="cursor:pointer">${LOGO}${meInfo&&(meInfo.viewName||meInfo.clubName)?`<span class="clubtag">${esc(meInfo.viewName||meInfo.clubName)}</span>`:''}</h1>${camOk()?`<button class="icon cam" data-a="caminfo" title="Video-System" aria-label="Video-System"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10.5l6-3.5v10l-6-3.5z"/></svg></button>`:''}<button data-a="players">Spieler</button><button data-a="stats">Statistik</button>${meInfo?.admin?'<button data-a="admin">Admin</button>':''}${GEAR.replace('class="gear"','class="icon cam"')}<button class="pick" data-a="profile" title="Mein Profil" aria-label="Mein Profil">${meInfo?av(meInfo):'Profil'}</button></div>${clubBar()}
     <div class="tiles">${TYPES.map(k=>{const g=GAMES[k];return `<button class="tile${k==='x01'?' hot':''}" data-a="setup" data-v="${k}"><span class="k">${g.k}</span><b>${g.name}</b><small>${g.desc}</small></button>`}).join('')}</div>
     <h3 class="sect">Training</h3>
     <div class="tiles">${TRAIN.map(k=>{const g=GAMES[k];return `<button class="tile train" data-a="setup" data-v="${k}"><span class="k">${g.k}</span><b>${g.name}</b><small>${g.desc}</small></button>`}).join('')}</div>
@@ -2571,7 +2573,7 @@ function renderModal(){
     <div class="opt"><label>Sprüche bei Fehlwürfen</label><div class="chips">${ch('diss','aus','Aus')}${ch('diss','moderat','Moderat')}${ch('diss','oft','Oft')}</div><small class="muted">Moderat: nur bei einigen Spielen, ab dem 2. Mal. Oft: bei jedem Spiel, ab dem 1. Mal (X01 ab dem 2.).</small></div>
     <div class="opt"><label>Bildschirm an lassen</label><div class="chips">${ch('wake','aus','Aus')}${ch('wake','tv','Mit TV')}${ch('wake','immer','Immer')}</div><small class="muted">Mit TV: kein Bildschirmschoner, solange der TV verbunden ist. Immer: solange Oche offen ist (braucht mehr Akku).</small></div>
     <div class="opt" id="tvopt">${tvOpt()}</div>
-    <div class="opt"><label>Kamera</label><div class="chips"><button data-a="caminfo">${cam?'Kamera verwalten':'Smartphone als Kamera verbinden'}</button></div><small class="muted">Ein Smartphone neben der Scheibe erkennt die Darts und trägt sie hier ein.</small></div>
+    ${camOk()?`<div class="opt"><label>Kamera</label><div class="chips"><button data-a="caminfo">${cam?'Kamera verwalten':'Smartphone als Kamera verbinden'}</button></div><small class="muted">Ein Smartphone neben der Scheibe erkennt die Darts und trägt sie hier ein.</small></div>`:''}
     <div class="opt"><label>Farben</label><div class="chips">${THEMES.map(([k,l])=>ch('theme',k,l)).join('')}</div></div>
     <small class="muted">Gilt nur auf diesem Gerät.${OLD?' Modus für ältere Geräte ist aktiv: schnellere Eingabe, weniger Effekte.':''}</small>
     <div class="row" style="justify-content:flex-end"><button class="primary" data-a="no">Fertig</button></div></div></div>`;return}

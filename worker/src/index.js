@@ -371,11 +371,13 @@ async function route(req, env) {
   // Smartphone als Kamera: Tablet öffnet den Raum, das Smartphone kommt über den Link dazu (WebSocket unten)
   if (path.startsWith('/api/cam/') && m === 'POST') {
     const code = path.slice(9), b = await body();
+    if (!b.off) adminOnly(); // vorerst nur für Admins (trennen darf man immer)
     if (!CAM_CODE.test(code)) throw new Err(400, 'invalid', 'Ungültiger Link.');
     if (!await env.CAM.get(env.CAM.idFromName(code)).open(String(b.k || ''), !!b.off)) throw new Err(409, 'taken', 'Dieser Link gehört zu einem anderen Gerät.');
     return { ok: true };
   }
   // Kamera-Profile des Vereins: Aufstellung und Kalibrierung, damit sie beim nächsten Mal bereit sind
+  if (path === '/api/cams' || path.startsWith('/api/cams/')) adminOnly(); // vorerst nur für Admins
   if (path === '/api/cams' && m === 'GET')
     return (await env.DB.prepare('SELECT id,data FROM cam_profiles WHERE club=? ORDER BY updated DESC LIMIT 50').bind(club).all()).results.map(r => ({ ...JSON.parse(r.data), id: r.id }));
   const camx = path.match(/^\/api\/cams\/([\w-]{4,40})$/);

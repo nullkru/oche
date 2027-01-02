@@ -38,6 +38,7 @@ Beispiel-Wurf: `{ "n": 20, "m": 3, "r": "T", "conf": 0.97, "src": "kamera" }` = 
    cam.html + cam-detect.js                worker/src/cam.js                       index.html, camMsg()
 ```
 
+- **Zugang:** vorerst nur für Admins (`camOk()` in der App, `adminOnly()` im Server).
 - **Kopplung:** Das eingeloggte Tablet öffnet mit `POST /api/cam/<code>` einen Raum und zeigt den Link als
   QR-Code. Der Code (20 Hex) ist der Schlüssel fürs Smartphone, das Tablet hat zusätzlich einen eigenen
   Schlüssel (`k`). «Trennen» macht den Link ungültig, sonst verfällt er 60 Tage nach der letzten Nutzung.
