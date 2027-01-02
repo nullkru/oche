@@ -3,11 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Oche Kamera</title>
+<title>Oche Remote</title>
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0e1210">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Oche Remote">
 <link rel="icon" type="image/png" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="manifest" id="mf" href="/cam.webmanifest">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@600;700&display=swap">
 <style>
 :root{--bg:#0e1210;--panel:#19201c;--panel2:#232d27;--line:#34413a;--fg:#f1ecdd;--mute:#9aa89e;--accent:#1fa463;--red:#e0463e;--gold:#f2b840;color-scheme:dark}
@@ -18,13 +24,15 @@ header{display:flex;align-items:center;gap:10px;padding:10px 14px}
 header h1{font:700 26px/1 'Barlow Condensed',sans-serif;text-transform:uppercase;margin:0;flex:1}header i{color:var(--red);font-style:normal}
 #tab{font-size:14px;color:var(--mute);display:flex;align-items:center;gap:6px}#tab::before{content:'';width:10px;height:10px;border-radius:50%;background:var(--red)}#tab.ok::before{background:var(--accent)}
 #stage{position:relative;flex:1;min-height:0;background:#000;overflow:hidden}
-video,#ov{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain}#ov{touch-action:none}
+#view{position:absolute;top:0;left:0;width:100%;height:100%;transform-origin:0 0}
+#view video,#ov{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain}.wach{position:fixed;width:1px;height:1px;opacity:.01;pointer-events:none}#ov{touch-action:none}
 #msg{position:absolute;left:10px;right:10px;top:10px;display:flex;justify-content:center;pointer-events:none}
 #msg span{background:rgba(14,18,16,.85);border-radius:12px;padding:8px 14px;text-align:center;font-weight:600;max-width:520px}#msg .gut{color:#7fe0ae}#msg .warn{color:var(--gold)}
 #rdy{margin:10px 14px 0;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font:700 24px/1.15 'Barlow Condensed',sans-serif;text-align:center;color:var(--mute)}#rdy.gut{background:var(--accent);border-color:var(--accent);color:#fff}#rdy.warn{border-color:var(--gold);color:var(--gold);font-size:19px}
 #hits{display:flex;gap:8px;padding:10px 14px 0}
 #hits div{flex:1;min-height:52px;display:flex;align-items:center;justify-content:center;border:1px dashed var(--line);border-radius:12px;font:700 28px/1 'Barlow Condensed',sans-serif;color:var(--mute)}
 #hits div.f{border-style:solid;background:var(--panel2);color:var(--fg)}#hits div.u{border-color:var(--gold);color:var(--gold)}
+#hits button{flex:none;width:52px;padding:0;font-size:22px}.run header{padding:5px 14px}.run header h1{font-size:20px}.run #ctl{padding-top:0}.run #ctl:not(.auf)>#run{display:none!important}
 #ctl{padding:10px 14px 14px;display:flex;flex-direction:column;gap:10px}#side{max-height:55%;overflow:auto;flex:none}
 .row{display:flex;gap:8px;flex-wrap:wrap}.row>button{flex:1 1 auto}
 button,select,input{font:600 16px Barlow,system-ui,sans-serif;color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:12px;min-height:46px;padding:0 14px}
@@ -40,7 +48,7 @@ p{margin:0}small{color:var(--mute);font-size:14px}
 <div id="app">
   <header><h1>Oche<i>.</i> Kamera</h1><span id="tab" role="status">Tablet: getrennt</span></header>
   <div id="stage">
-    <video id="v" playsinline muted autoplay></video><canvas id="ov"></canvas>
+    <div id="view"><video id="v" playsinline muted autoplay></video><canvas id="ov"></canvas></div>
     <div id="msg" role="status"><span hidden></span></div>
     <div id="start">
       <svg viewBox="0 0 360 170" role="img" aria-label="Von oben gesehen: Die Scheibe hängt an der Wand, das Smartphone steht seitlich davor, etwa 35 Grad neben der Wurflinie.">
@@ -49,12 +57,14 @@ p{margin:0}small{color:var(--mute);font-size:14px}
       </svg>
       <ul><li>Smartphone auf ein Stativ, <b>seitlich</b> neben die Wurflinie, etwa auf Höhe der Scheibe oder etwas tiefer. Nicht von oben.</li><li>Die ganze Scheibe muss im Bild sein, mit etwas Rand. Gutes, gleichmässiges Licht hilft am meisten.</li><li>Alle Darts aus der Scheibe nehmen. Am besten ans Ladekabel.</li></ul>
       <button class="p" id="go">Kamera starten</button><p id="err" role="alert"></p>
+      <button id="scan">QR-Code vom Tablet scannen</button><button id="inst" hidden>Auf den Homescreen legen</button><small id="insth" hidden></small>
       <small>Das Bild wird auf diesem Smartphone ausgewertet. Ans Tablet gehen nur die Treffer und pro Dart ein kleines Foto der Scheibe. Nichts davon wird gespeichert.</small>
     </div>
   </div>
   <div id="side">
   <div id="rdy" role="status" hidden></div>
-  <div id="hits" hidden><div></div><div></div><div></div></div>
+  <div id="hits" hidden><div></div><div></div><div></div><button id="mehr" aria-label="Mehr Knöpfe" aria-expanded="false">⋯</button></div>
+  <div id="scanbox" style="padding:10px 14px 14px" hidden><button id="scanx" style="width:100%">Abbrechen</button></div>
   <div id="ctl" hidden>
     <div id="setup" style="display:contents">
       <label id="lprof">Profil<select id="prof"></select></label>
@@ -77,15 +87,21 @@ p{margin:0}small{color:var(--mute);font-size:14px}
 'use strict';
 const C=CamDetect,$=id=>document.getElementById(id),v=$('v'),ov=$('ov'),ox=ov.getContext('2d');
 const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,x){try{localStorage.setItem(k,JSON.stringify(x))}catch(e){}}};
-const code=(/^#([0-9a-f]{20})$/.exec(location.hash)||[])[1]||LS.get('oche.camcode','');if(code)LS.set('oche.camcode',code);
+const code=(/^#([0-9a-f]{20})$/.exec(location.hash)||[])[1]||LS.get('oche.camcode','')||(/[?&]c=([0-9a-f]{20})(&|$)/.exec(location.search)||[])[1]||'';if(code)LS.set('oche.camcode',code);
 addEventListener('hashchange',()=>location.reload());
+// Homescreen: Die App hat auf dem iPhone einen eigenen Speicher, darum steckt der Code in ihrer Startadresse
+if(code)$('mf').href='/cam.webmanifest?c='+code;
+const isApp=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches,isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+if(!isApp&&code&&isIOS){$('insth').hidden=false;$('insth').innerHTML='<b>Als App:</b> In Safari auf «Teilen» tippen, dann «Zum Home-Bildschirm». «Oche Remote» startet danach direkt mit diesem Tablet verbunden.'}
+let inst=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();inst=e;$('inst').hidden=isApp||!code});
+$('inst').onclick=async()=>{if(!inst)return;inst.prompt();await inst.userChoice.catch(()=>{});inst=null;$('inst').hidden=true};
 
 /* ---------- Verbindung zum Tablet ---------- */
 let ws=null,tabOn=false,dead=false,wait=1000,profs=LS.get('oche.camprofs',[]),out=[];
 const send=o=>{if(ws&&ws.readyState===1&&tabOn){ws.send(JSON.stringify(o));return true}return false};
-function peer(on){tabOn=on;const e=$('tab');e.className=on?'ok':'';e.textContent=dead?'Link ungültig':on?'Tablet verbunden':'Tablet: getrennt';if(on){status(true);const t=Date.now();out.filter(x=>t-x.at<20000).forEach(x=>send(x.o));out=[]}}
+function peer(on){tabOn=on;const e=$('tab');e.className=on?'ok':'';e.textContent=dead?(code?'Link ungültig':'Nicht verbunden'):on?'Tablet verbunden':'Tablet: getrennt';if(on){status(true);const t=Date.now();out.filter(x=>t-x.at<20000).forEach(x=>send(x.o));out=[]}}
 function connect(){
-  if(!code){dead=true;peer(false);$('err').textContent='Diese Seite bitte über den Link oder QR-Code vom Tablet öffnen (Oche → Kamera-Symbol).';return}
+  if(!code){dead=true;peer(false);$('err').textContent='Noch mit keinem Tablet verbunden. Am Tablet auf das Kamera-Symbol tippen und hier den QR-Code scannen.';return}
   const base=(window.OCHE_API||location.origin).replace(/^http/,'ws');ws=new WebSocket(base+'/api/cam/'+code+'?r=cam');const me=ws;
   ws.onopen=()=>{wait=1000};
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
@@ -95,7 +111,7 @@ function connect(){
     else if(m.t==='err')say(m.m||'Das hat nicht geklappt.','warn',4000);
     else if(m.t==='empty'&&mode==='run')empty()};
   ws.onclose=e=>{if(ws!==me)return;ws=null;
-    if(e.code===4404){dead=true;peer(false);$('err').textContent='Dieser Link gilt nicht mehr. Bitte am Tablet einen neuen QR-Code anzeigen.';say('Der Link gilt nicht mehr. Bitte neuen QR-Code vom Tablet scannen.','warn');return}
+    if(e.code===4404){dead=true;peer(false);$('err').textContent='Dieser Link gilt nicht mehr. Bitte am Tablet einen neuen QR-Code anzeigen und hier scannen.';say('Der Link gilt nicht mehr. Bitte neuen QR-Code vom Tablet scannen.','warn');return}
     if(e.code===4001){dead=true;peer(false);say('Ein anderes Smartphone ist jetzt die Kamera.','warn');return}
     peer(false);setTimeout(connect,wait);wait=Math.min(15000,wait*1.7)}}
 setInterval(()=>{if(ws&&ws.readyState===1)try{ws.send('ping')}catch(e){}},25000);
@@ -118,7 +134,10 @@ async function cam(id){
 const size0=()=>{vw=v.videoWidth;vh=v.videoHeight;ov.width=vw;ov.height=vh};
 let restartT=0;function restart(){clearTimeout(restartT);restartT=setTimeout(async()=>{if(mode==='start'||document.hidden)return;try{await cam($('lens').value);if(mode==='run')setup(H)}catch(e){}},800)}
 v.addEventListener('resize',()=>{if(mode==='start'||!v.videoWidth||v.videoWidth===vw&&v.videoHeight===vh)return;size0();setup(null);say('Smartphone gedreht. Scheibe wird neu gesucht.','warn',3000)});
-async function wake(){try{if(navigator.wakeLock&&!document.hidden)wl=await navigator.wakeLock.request('screen')}catch(e){}}
+let wv=null;function wachVid(){if(!isApp||!isIOS)return; // vor iOS 18.4 wirkt Wake Lock in Homescreen-Apps nicht
+  if(!wv){wv=document.createElement('video');wv.muted=wv.loop=true;wv.setAttribute('muted','');wv.setAttribute('playsinline','');wv.setAttribute('aria-hidden','true');wv.className='wach';wv.src='/video/wach.mp4';document.body.appendChild(wv)}
+  const p=wv.play();p&&p.catch(()=>{})}
+async function wake(){wachVid();try{if(navigator.wakeLock&&!document.hidden)wl=await navigator.wakeLock.request('screen')}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden||mode==='start')return;wake();if(!track||track.readyState==='ended')restart();else v.play().catch(()=>{});if(mode==='run'&&det)det.still=0});
 const setZoom=async z=>{try{await track.applyConstraints({advanced:[{zoom:+z}]})}catch(e){}};
 $('go').onclick=async()=>{
@@ -146,7 +165,7 @@ function draw(){
     if(man)man.forEach((p,i)=>{ox.beginPath();ox.arc(p[0],p[1],vw/50,0,7);ox.fillStyle='rgba(242,184,64,.35)';ox.fill();ox.lineWidth=vw/500;ox.strokeStyle='#f2b840';ox.stroke();ox.beginPath();ox.arc(p[0],p[1],vw/500,0,7);ox.fillStyle='#fff';ox.fill();ox.fillStyle='#f2b840';ox.font='700 '+Math.round(vw/38)+'px sans-serif';ox.textAlign='center';ox.fillText([20,6,3,11][i],p[0],p[1]-vw/32)})}
   else if(mode==='run'&&det){det.darts.forEach((d,i)=>{const [x,y]=C.apply(H,d.x,d.y);ox.beginPath();ox.arc(x,y,vw/90,0,7);ox.lineWidth=vw/350;ox.strokeStyle='#f2b840';ox.stroke()})}}
 const tally=[];
-function hits(){[...$('hits').children].forEach((e,i)=>{const d=tally[i];e.className=d?d.conf<.75?'f u':'f':'';e.textContent=d?lab(d)+(d.conf<.75?' ?':''):''})}
+function hits(){[...$('hits').querySelectorAll('div')].forEach((e,i)=>{const d=tally[i];e.className=d?d.conf<.75?'f u':'f':'';e.textContent=d?lab(d)+(d.conf<.75?' ?':''):''})}
 const lab=d=>d.m===0?'Miss':d.n===25?(d.m===2?'Bull':'25'):['','','D','T'][d.m]+d.n;
 
 /* ---------- Scheibe finden und Profile ---------- */
@@ -154,7 +173,12 @@ const ptsH=p=>C.fromPoints(C.CAL.map((q,i)=>[q,[p.pts[i][0]*vw,p.pts[i][1]*vh]])
 const gc=document.createElement('canvas'),gx=gc.getContext('2d',{willReadFrequently:true});
 function still(max){const s=Math.min(1,max/Math.max(vw,vh));gc.width=Math.round(vw*s);gc.height=Math.round(vh*s);gx.drawImage(v,0,0,gc.width,gc.height);return {im:gx.getImageData(0,0,gc.width,gc.height),s}}
 const scaleH=(h,s)=>C.mul([s,0,0,0,s,0,0,0,1],h).map((x,i,a)=>x/a[8]);
-function setup(h){mode='setup';det=null;man=null;H=h||null;$('setup').hidden=false;$('run').style.display='none';$('setup').style.display='contents';$('hits').hidden=true;$('rdy').hidden=true;$('savebox').hidden=true;$('hand').className='';shown='';drawProfs();status();find()}
+// Beim Spielen auf die Scheibe zoomen, damit sie den Platz füllt (nur die Anzeige, nicht die Auswertung)
+function fit(){const e=$('view'),b=$('stage'),W=b.clientWidth,h=b.clientHeight;if(mode!=='run'||!K||!vw||!W){e.style.transform='';return}
+  const s=Math.min(W/vw,h/vh),z=Math.min(W/(K.w*s),h/(K.h*s));e.style.transform=z>1.03?`translate(${W/2-z*((W-vw*s)/2+(K.x+K.w/2)*s)}px,${h/2-z*((h-vh*s)/2+(K.y+K.h/2)*s)}px) scale(${z})`:''}
+if(window.ResizeObserver)new ResizeObserver(fit).observe($('stage'));else addEventListener('resize',fit);
+const more=on=>{$('ctl').classList.toggle('auf',on);$('mehr').className=on?'on':'';$('mehr').setAttribute('aria-expanded',on)};$('mehr').onclick=()=>more(!$('ctl').classList.contains('auf'));
+function setup(h){mode='setup';$('app').className='';fit();det=null;man=null;H=h||null;$('setup').hidden=false;$('run').style.display='none';$('setup').style.display='contents';$('hits').hidden=true;$('rdy').hidden=true;$('savebox').hidden=true;$('hand').className='';shown='';drawProfs();status();find()}
 let findT=0,shown='',turned=0;
 function find(){clearTimeout(findT);if(mode!=='setup')return;
   if(!man&&v.readyState>=2&&vw){
@@ -201,8 +225,8 @@ $('psave').onclick=()=>{const name=$('pname').value.trim();if(!name)return $('pn
 
 /* ---------- Spielen ---------- */
 const dc=document.createElement('canvas'),dx=dc.getContext('2d',{willReadFrequently:true});
-$('ok').onclick=()=>{if(!H)return;clearTimeout(findT);if(man)man=null;mode='run';$('setup').style.display='none';$('run').style.display='contents';$('hits').hidden=false;$('rdy').hidden=false;say('');begin();status()};
-function begin(){K=C.crop(H,vw,vh);dc.width=K.W;dc.height=K.Hh;det=new C.Detector({w:K.W,h:K.Hh,H:K.H,sens:+$('sens').value,fw:vw,fh:vh,ox:K.x,oy:K.y,sc:K.s});tally.length=0;hits();shown='';loop()}
+$('ok').onclick=()=>{if(!H)return;clearTimeout(findT);if(man)man=null;mode='run';$('app').className='run';more(false);$('setup').style.display='none';$('run').style.display='contents';$('hits').hidden=false;$('rdy').hidden=false;say('');begin();status()};
+function begin(){K=C.crop(H,vw,vh);dc.width=K.W;dc.height=K.Hh;det=new C.Detector({w:K.W,h:K.Hh,H:K.H,sens:+$('sens').value,fw:vw,fh:vh,ox:K.x,oy:K.y,sc:K.s});tally.length=0;hits();shown='';fit();loop()}
 function empty(){det.reset();tally.length=0;hits();shown='';say('Scheibe wird als leer gemerkt …','',1500)}
 $('empty').onclick=empty;$('recal').onclick=()=>setup(null);$('sens').oninput=()=>{if(det)det.sens=+$('sens').value};
 // Immer sichtbar: ist die Erkennung bereit?
@@ -235,6 +259,18 @@ $('rep').onclick=()=>{if(!det||!K)return;const L=det.look,W=K.W,Hh=K.Hh,c=docume
   x.fillStyle='#fff';x.font='18px sans-serif';const info={s:det.state,still:det.still,cover:+(det.cover||0).toFixed(3),ppm:+det.ppm.toFixed(2),tilt:Math.round(det.tilt),darts:det.darts.length,why:L&&L.why,v:vw+'x'+vh,H:H.map(q=>+q.toPrecision(6))},t=JSON.stringify(info);for(let i=0;i<3;i++)x.fillText(t.slice(i*Math.ceil(t.length/3),(i+1)*Math.ceil(t.length/3)),8,Hh+20+i*22);
   c.toBlob(async b=>{const f=new File([b],'oche-kamera.jpg',{type:'image/jpeg'});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(e){}return}
     const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000)},'image/jpeg',.9)};
+/* ---------- QR-Code vom Tablet scannen ---------- */
+let scT=0;const script=u=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=no;document.head.appendChild(e)});
+function scanEnd(){clearTimeout(scT);scT=0;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;v.srcObject=null;say('');$('scanbox').hidden=true;$('start').hidden=false}
+$('scanx').onclick=scanEnd;
+$('scan').onclick=async()=>{const b=$('scan');b.disabled=true;$('err').textContent='';
+  try{if(!window.jsQR)await script('/lib/jsqr.js');
+    if(!navigator.mediaDevices)throw {name:'NoCam'};await cam();$('start').hidden=true;$('scanbox').hidden=false;say('Halte den QR-Code vom Tablet ins Bild (Oche → Kamera-Symbol).','');
+    const look=()=>{if(v.readyState>=2&&vw){const {im}=still(800),q=window.jsQR(im.data,im.width,im.height,{inversionAttempts:'attemptBoth'});
+        if(q&&q.data){const m=/\/cam#([0-9a-f]{20})$/.exec(q.data);if(m){scanEnd();LS.set('oche.camcode',m[1]);history.replaceState(null,'','/cam');location.reload();return}say('Das ist kein Oche-Code. Am Tablet auf das Kamera-Symbol tippen.','warn')}}
+      scT=setTimeout(look,180)};scT=setTimeout(look,200)
+  }catch(e){scanEnd();$('err').textContent=e.name==='NotAllowedError'?'Oche darf die Kamera nicht benutzen. Bitte für diese Seite erlauben und nochmals versuchen.':'Das Scannen klappt gerade nicht. Bitte Internet und Kamera prüfen.'}
+  b.disabled=false};
 drawProfs();connect();
 </script>
 </body>

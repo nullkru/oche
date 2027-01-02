@@ -42,6 +42,9 @@ Beispiel-Wurf: `{ "n": 20, "m": 3, "r": "T", "conf": 0.97, "src": "kamera" }` = 
 - **Kopplung:** Das eingeloggte Tablet öffnet mit `POST /api/cam/<code>` einen Raum und zeigt den Link als
   QR-Code. Der Code (20 Hex) ist der Schlüssel fürs Smartphone, das Tablet hat zusätzlich einen eigenen
   Schlüssel (`k`). «Trennen» macht den Link ungültig, sonst verfällt er 60 Tage nach der letzten Nutzung.
+- **Homescreen:** `/cam.webmanifest?c=<code>` (vom Worker) macht aus der Seite die App «Oche Remote». Der Code steckt in
+  der Startadresse, weil Homescreen-Apps auf dem iPhone einen eigenen Speicher haben. Gilt der Link nicht mehr, scannt
+  man den neuen QR-Code direkt in der App (`web/lib/jsqr.js`, Apache 2.0).
 - **Nachrichten** (`t`): Smartphone → Tablet `dart` (`id, n, m, r, x, y` in mm, `conf`, `pic`), `takeout`, `fell`,
   `unknown` (etwas Neues, aber kein Dart erkannt), `st` (Status), `save` (Profil). Tablet → Smartphone `profs`, `saved`, `err`, `empty`. Der Server reicht nur weiter
   und speichert weder Treffer noch Bilder.

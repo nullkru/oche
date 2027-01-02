@@ -599,6 +599,14 @@ export default {
       return Response.redirect(url.toString(), 301);
     }
     if (!url.pathname.startsWith('/api/')) {
+      // «Oche Remote» auf dem Homescreen: der Code des Tablets steckt in der Startadresse
+      if (url.pathname === '/cam.webmanifest') {
+        const c = url.searchParams.get('c') || '', icon = (n, s, x) => ({ src: '/icons/' + n, sizes: s, type: 'image/png', ...x });
+        return Response.json({ id: '/cam', name: 'Oche Remote', short_name: 'Oche Remote', description: 'Smartphone als Kamera für Oche', lang: 'de',
+          start_url: CAM_CODE.test(c) ? '/cam?c=' + c : '/cam', scope: '/cam', display: 'standalone', orientation: 'any', background_color: '#0e1210', theme_color: '#0e1210',
+          icons: [icon('icon-192.png', '192x192'), icon('icon-512.png', '512x512'), icon('icon-maskable-512.png', '512x512', { purpose: 'maskable' })] },
+        { headers: { 'Content-Type': 'application/manifest+json', 'Cache-Control': 'no-store' } });
+      }
       if (!env.ASSETS) return new Response('Not found', { status: 404 });
       let res = await env.ASSETS.fetch(req);
       // unbekannte Pfade: App ausliefern

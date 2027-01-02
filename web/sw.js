@@ -20,7 +20,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin === location.origin) {
-    if (url.pathname.startsWith('/api/') || url.pathname === '/tv' || url.pathname === '/tv.html' || url.pathname === '/cam' || url.pathname === '/cam.html' || url.pathname.startsWith('/video/')) return; // TV- und Kamera-Seite: nie statt der App cachen
+    if (url.pathname.startsWith('/api/') || url.pathname === '/tv' || url.pathname === '/tv.html' || url.pathname === '/cam' || url.pathname === '/cam.html' || url.pathname === '/cam.webmanifest' || url.pathname.startsWith('/lib/') || url.pathname.startsWith('/video/')) return; // TV- und Kamera-Seite: nie statt der App cachen
     const key = req.mode === 'navigate' ? '/' : req;
     // cache:'no-cache' = immer beim Server nachfragen, nie eine alte Kopie aus dem Browser-Cache nehmen
     e.respondWith(fetch(req, { cache: 'no-cache' }).then(res => {
